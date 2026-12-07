@@ -25,6 +25,8 @@ chmod +x skernel
 
 SKERNEL 把 WARNING 及以上级别的日志（包括框架的异常报告）写到 STDERR，STDOUT 只承载命令本身的输出；例如 `list --format=json` 在 STDOUT 上输出的就是纯 JSON。
 
+在支持颜色的终端上，SKERNEL 会给输出着色：命令结果为绿色，回退、重启这类提示为黄色，错误显示在红底上，日志记录按级别着色。SKERNEL 显示的 Composer 和 static-php-cli 输出，与 SKERNEL 自己的输出同时着色。输出到管道或文件时保持纯文本。`--ansi` 强制着色，`--no-ansi` 关闭着色；也遵循 `NO_COLOR` 和 `FORCE_COLOR` 环境变量。
+
 命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
 
 各命令处理的是当前目录中的 SuperKernel 应用，或全局选项 `-d`/`--working-dir` 指定的目录中的应用。

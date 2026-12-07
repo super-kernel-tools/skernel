@@ -9,6 +9,7 @@ use Src\Update\SelfUpdater;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -40,12 +41,12 @@ final class SelfUpdateCommand extends Command
         $tag = $this->selfUpdater->update($binary, (string) $this->getApplication()?->getVersion());
 
         if (null === $tag) {
-            $output->writeln('SKERNEL is up to date.', OutputInterface::OUTPUT_RAW);
+            $output->writeln('<info>SKERNEL is up to date.</info>');
 
             return self::SUCCESS;
         }
 
-        $output->writeln(sprintf('SKERNEL updated to %s.', $tag), OutputInterface::OUTPUT_RAW);
+        $output->writeln(sprintf('<info>SKERNEL updated to %s.</info>', OutputFormatter::escape($tag)));
 
         // The PHAR of this process has been replaced, so loading one more class from it would read the wrong bytes.
         exit(self::SUCCESS);

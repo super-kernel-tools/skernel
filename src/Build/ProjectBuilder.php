@@ -8,6 +8,7 @@ use SKERNEL\Generator\Diagnostic\DiagnosticFormatter;
 use Src\Process\PhpScript;
 use Src\Project\Project;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function sprintf;
@@ -79,8 +80,10 @@ final readonly class ProjectBuilder
             throw new RuntimeException(sprintf('The project build failed with exit status %d.', $status));
         }
 
-        foreach (DiagnosticFormatter::format($diagnostics) as $line) {
-            $output->writeln($line, OutputInterface::OUTPUT_RAW);
+        foreach (DiagnosticFormatter::format($diagnostics) as $index => $line) {
+            $line = OutputFormatter::escape($line);
+            // The first line is the header that says how many classes were skipped.
+            $output->writeln(0 === $index ? '<comment>' . $line . '</comment>' : $line);
         }
     }
 }

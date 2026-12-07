@@ -9,6 +9,7 @@ use Src\Filesystem\Directory;
 use Src\Project\JsonFile;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -68,22 +69,23 @@ final readonly class PrebuiltRuntime
             $published = Download::contents($url . '.sha256');
         } catch (DownloadNotFoundException) {
             $output->writeln(sprintf(
-                'No prebuilt PHP %s runtime for %s with the extensions %s was found; building it with static-php-cli.',
-                $runtime->version,
-                $platform,
-                implode(', ', $extensions->names),
-            ), OutputInterface::OUTPUT_RAW);
+                '<comment>No prebuilt PHP %s runtime for %s with the extensions %s was found; building it with '
+                . 'static-php-cli.</comment>',
+                OutputFormatter::escape($runtime->version),
+                OutputFormatter::escape($platform),
+                OutputFormatter::escape(implode(', ', $extensions->names)),
+            ));
 
             return false;
         } catch (RuntimeException $exception) {
             $output->writeln(sprintf(
-                'The prebuilt runtimes could not be reached: %s Building PHP %s for %s with the extensions %s with '
-                . 'static-php-cli.',
-                $exception->getMessage(),
-                $runtime->version,
-                $platform,
-                implode(', ', $extensions->names),
-            ), OutputInterface::OUTPUT_RAW);
+                '<comment>The prebuilt runtimes could not be reached: %s Building PHP %s for %s with the extensions %s '
+                . 'with static-php-cli.</comment>',
+                OutputFormatter::escape($exception->getMessage()),
+                OutputFormatter::escape($runtime->version),
+                OutputFormatter::escape($platform),
+                OutputFormatter::escape(implode(', ', $extensions->names)),
+            ));
 
             return false;
         }

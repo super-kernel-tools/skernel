@@ -8,6 +8,7 @@ use Src\Build\ProjectBuilder;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -46,10 +47,10 @@ final class BuildCommand extends Command
             (string) $this->getApplication()?->getVersion(),
             $errorOutput,
         );
-        $output->writeln(
-            sprintf('Build artifacts written to %s/.cache.', $project->vendorDirectory),
-            OutputInterface::OUTPUT_RAW,
-        );
+        $output->writeln(sprintf(
+            '<info>Build artifacts written to %s/.cache.</info>',
+            OutputFormatter::escape($project->vendorDirectory),
+        ));
 
         return self::SUCCESS;
     }

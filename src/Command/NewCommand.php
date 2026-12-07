@@ -6,11 +6,13 @@ namespace Src\Command;
 
 use FilesystemIterator;
 use Src\Composer\ComposerLocator;
+use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Src\Project\AbsolutePath;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -81,6 +83,7 @@ final class NewCommand extends Command
             '--no-interaction',
             '--no-progress',
             '--ignore-platform-reqs',
+            AnsiOption::matching($errorOutput),
         ], $current, $errorOutput, 'Composer');
 
         if (0 !== $status) {
@@ -95,7 +98,7 @@ final class NewCommand extends Command
             ) : $message);
         }
 
-        $output->writeln(sprintf('Project created in %s.', $directory), OutputInterface::OUTPUT_RAW);
+        $output->writeln(sprintf('<info>Project created in %s.</info>', OutputFormatter::escape($directory)));
 
         return self::SUCCESS;
     }

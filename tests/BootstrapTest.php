@@ -185,7 +185,7 @@ final class BootstrapTest extends TestCase
             self::assertFileExists($root . '/vendor/.cache/packages.ser');
             self::assertStringEqualsFile(
                 $home . '/composer-arguments',
-                $root . " dump-autoload --no-interaction --dev\n",
+                $root . " dump-autoload --no-interaction --dev --no-ansi\n",
             );
         } finally {
             putenv('SKERNEL_HOME');

@@ -9,6 +9,7 @@ use Src\Configuration\RunConfiguration;
 use Src\Process\Executable;
 use Src\Project\Project;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
@@ -179,9 +180,9 @@ final readonly class ProjectRunner
 
                 if (null !== $process && !$running && !$reported) {
                     $errorOutput->writeln(sprintf(
-                        'The application exited with status %d; waiting for a change.',
+                        '<comment>The application exited with status %d; waiting for a change.</comment>',
                         $process->getExitCode() ?? 1,
-                    ), OutputInterface::OUTPUT_RAW);
+                    ));
                     $reported = true;
                 }
 
@@ -191,7 +192,7 @@ final readonly class ProjectRunner
 
                     if ($current !== $snapshot) {
                         $snapshot = $current;
-                        $errorOutput->writeln('The project changed; restarting.', OutputInterface::OUTPUT_RAW);
+                        $errorOutput->writeln('<comment>The project changed; restarting.</comment>');
                         $process?->stop(self::STOP_TIMEOUT);
 
                         try {
@@ -200,8 +201,8 @@ final readonly class ProjectRunner
                         } catch (RuntimeException $exception) {
                             $process = null;
                             $errorOutput->writeln(
-                                $exception->getMessage() . ' Waiting for a change.',
-                                OutputInterface::OUTPUT_RAW,
+                                '<error>' . OutputFormatter::escape($exception->getMessage())
+                                . ' Waiting for a change.</error>',
                             );
                         }
                     }

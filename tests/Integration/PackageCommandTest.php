@@ -180,7 +180,7 @@ final class PackageCommandTest extends TestCase
             'Package written to ' . $this->project . '/target/demo.phar.',
         ], $output);
         self::assertSame(
-            'install --no-interaction --no-progress --ignore-platform-reqs --no-dev',
+            'install --no-interaction --no-progress --ignore-platform-reqs --no-dev --no-ansi',
             file_get_contents($this->directory . '/composer-arguments'),
         );
         $this->assertDumpedInTheStagedCopy('--no-dev');
@@ -219,7 +219,7 @@ final class PackageCommandTest extends TestCase
             'Package written to ' . $this->project . '/target/demo.',
         ], $output);
         self::assertSame(
-            'install --no-interaction --no-progress --ignore-platform-reqs',
+            'install --no-interaction --no-progress --ignore-platform-reqs --no-ansi',
             file_get_contents($this->directory . '/composer-arguments'),
         );
         $this->assertDumpedInTheStagedCopy('--dev');
@@ -350,7 +350,7 @@ final class PackageCommandTest extends TestCase
     {
         $line = (string) file_get_contents($this->directory . '/dump-arguments');
 
-        self::assertStringEndsWith('/project dump-autoload --no-interaction ' . $mode . "\n", $line);
+        self::assertStringEndsWith('/project dump-autoload --no-interaction ' . $mode . " --no-ansi\n", $line);
         self::assertStringStartsNotWith($this->project . ' ', $line);
         self::assertSame(1, substr_count($line, "\n"));
     }

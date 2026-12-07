@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Package;
 
+use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -39,6 +40,8 @@ final readonly class DependencyInstaller
         if (!$dev) {
             $command[] = '--no-dev';
         }
+
+        $command[] = AnsiOption::matching($output);
 
         return ProcessRunner::run($command, $directory, $output, sprintf('the Composer binary %s', $composer[0]), [
             'COMPOSER_MIRROR_PATH_REPOS' => '1',

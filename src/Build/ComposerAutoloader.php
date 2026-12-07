@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Build;
 
+use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Src\Project\JsonFile;
 use Src\Project\Project;
@@ -44,6 +45,7 @@ final class ComposerAutoloader
             $command[] = $dev ? '--dev' : '--no-dev';
         }
 
+        $command[] = AnsiOption::matching($output);
         $status = ProcessRunner::run(
             $command,
             $project->directory,
