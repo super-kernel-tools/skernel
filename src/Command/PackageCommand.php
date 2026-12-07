@@ -17,6 +17,7 @@ use Src\Toolchain\ManagedPhp;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -136,7 +137,7 @@ final class PackageCommand extends Command
             Directory::remove($staging);
         }
 
-        $output->writeln(sprintf('Package written to %s.', $target), OutputInterface::OUTPUT_RAW);
+        $output->writeln(sprintf('<info>Package written to %s.</info>', OutputFormatter::escape($target)));
 
         return self::SUCCESS;
     }

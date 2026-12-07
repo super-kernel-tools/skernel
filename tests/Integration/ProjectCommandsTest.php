@@ -172,6 +172,14 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
     }
 
+    public function testColorsTheResultWhenColorsAreForced(): void
+    {
+        self::assertSame([
+            "\033[32mNothing to clean.\033[39m",
+        ], $this->skernel('clean --ansi -d ' . escapeshellarg($this->project), $status));
+        self::assertSame(0, $status);
+    }
+
     public function testCleanWorksOnAProjectWhoseDependenciesAreNotInstalled(): void
     {
         Directory::remove($this->project . '/vendor');
@@ -193,7 +201,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
         self::assertStringEqualsFile(
             $this->directory . '/composer-arguments',
-            $this->project . " dump-autoload --no-interaction --no-dev\n",
+            $this->project . " dump-autoload --no-interaction --no-dev --no-ansi\n",
         );
 
         self::assertSame([
@@ -236,7 +244,7 @@ final class ProjectCommandsTest extends TestCase
             self::assertStringContainsString('The project changed; restarting.', $process->getErrorOutput());
             self::assertSame(2, substr_count(
                 (string) file_get_contents($this->directory . '/composer-arguments'),
-                $this->project . " dump-autoload --no-interaction --no-dev\n",
+                $this->project . " dump-autoload --no-interaction --no-dev --no-ansi\n",
             ));
 
             $this->write($this->project . '/composer.json', (string) json_encode([
@@ -299,7 +307,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
         self::assertStringEqualsFile(
             $this->directory . '/composer-arguments',
-            $this->project . " dump-autoload --no-interaction --no-dev\n",
+            $this->project . " dump-autoload --no-interaction --no-dev --no-ansi\n",
         );
     }
 
@@ -411,7 +419,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
         self::assertStringEqualsFile(
             $this->directory . '/composer-arguments',
-            "configured dump-autoload --no-interaction --no-dev\n",
+            "configured dump-autoload --no-interaction --no-dev --no-ansi\n",
         );
     }
 
@@ -462,7 +470,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
         self::assertSame(
             'create-project super-kernel/skeleton ' . $target
-            . " --stability=dev --no-interaction --no-progress --ignore-platform-reqs\n",
+            . " --stability=dev --no-interaction --no-progress --ignore-platform-reqs --no-ansi\n",
             file_get_contents($this->directory . '/arguments'),
         );
     }

@@ -37,12 +37,30 @@ final class NewCommandTest extends ToolchainTestCase
     {
         $this->composer('');
 
-        self::assertSame(Command::SUCCESS, $this->new('1.0.0-alpha.3'));
+        $tester = $this->new('1.0.0-alpha.3');
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringEqualsFile(
             $this->home . '/arguments',
             'create-project super-kernel/skeleton ' . $this->home . '/my-app 1.0.0-alpha.3 --no-interaction'
-            . " --no-progress --ignore-platform-reqs\n",
+            . " --no-progress --ignore-platform-reqs --no-ansi\n",
         );
+        self::assertSame('Project created in ' . $this->home . "/my-app.\n", $tester->getDisplay());
+    }
+
+    /** @throws Exception If Console command initialization or execution fails */
+    public function testColorsComposerAndTheResultOnADecoratedOutput(): void
+    {
+        $this->composer('');
+        $tester = $this->new('1.0.0-alpha.3', true);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->home . '/arguments',
+            'create-project super-kernel/skeleton ' . $this->home . '/my-app 1.0.0-alpha.3 --no-interaction'
+            . " --no-progress --ignore-platform-reqs --ansi\n",
+        );
+        self::assertSame("\033[32mProject created in " . $this->home . "/my-app.\033[39m\n", $tester->getDisplay());
     }
 
     /** @throws Exception If Console command initialization or execution fails */
@@ -50,11 +68,11 @@ final class NewCommandTest extends ToolchainTestCase
     {
         $this->composer('');
 
-        self::assertSame(Command::SUCCESS, $this->new(null));
+        self::assertSame(Command::SUCCESS, $this->new(null)->getStatusCode());
         self::assertStringEqualsFile(
             $this->home . '/arguments',
             'create-project super-kernel/skeleton ' . $this->home . '/my-app --stability=dev --no-interaction'
-            . " --no-progress --ignore-platform-reqs\n",
+            . " --no-progress --ignore-platform-reqs --no-ansi\n",
         );
     }
 
@@ -95,11 +113,11 @@ final class NewCommandTest extends ToolchainTestCase
     /**
      * Runs `new my-app` in the temporary home with the stand-in Composer, in an application with the given version.
      *
-     * @return int The exit status
+     * @return ApplicationTester The tester that ran the command, holding its exit status and output
      *
      * @throws Exception If Console command initialization or execution fails
      */
-    private function new(?string $version): int
+    private function new(?string $version, bool $decorated = false): ApplicationTester
     {
         $application = null === $version ? new Application('SKERNEL') : new Application('SKERNEL', $version);
         $application->setAutoExit(false);
@@ -119,11 +137,16 @@ final class NewCommandTest extends ToolchainTestCase
         $command->setName('new');
         $application->addCommand($command);
 
-        return new ApplicationTester($application)->run([
+        $tester = new ApplicationTester($application);
+        $tester->run([
             'command'       => 'new',
             'directory'     => 'my-app',
             '--working-dir' => $this->home,
             '--composer'    => $this->home . '/bin/composer',
+        ], [
+            'decorated' => $decorated,
         ]);
+
+        return $tester;
     }
 }

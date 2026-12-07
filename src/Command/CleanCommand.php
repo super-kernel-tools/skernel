@@ -9,6 +9,7 @@ use Src\Project\ProjectLocator;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -38,13 +39,13 @@ final class CleanCommand extends Command
         ] as $directory) {
             if (is_dir($directory)) {
                 Directory::remove($directory);
-                $output->writeln(sprintf('Removed %s.', $directory), OutputInterface::OUTPUT_RAW);
+                $output->writeln(sprintf('<info>Removed %s.</info>', OutputFormatter::escape($directory)));
                 $removed = true;
             }
         }
 
         if (!$removed) {
-            $output->writeln('Nothing to clean.', OutputInterface::OUTPUT_RAW);
+            $output->writeln('<info>Nothing to clean.</info>');
         }
 
         return self::SUCCESS;

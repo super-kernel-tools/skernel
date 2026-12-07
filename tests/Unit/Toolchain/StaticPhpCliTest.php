@@ -34,7 +34,7 @@ final class StaticPhpCliTest extends ToolchainTestCase
             '--for-extensions=phar',
         ], $job, $output));
         self::assertSame(
-            'download --for-extensions=phar|' . self::target() . '|' . $packages . '|' . $job . "/source\n",
+            'download --for-extensions=phar --no-ansi|' . self::target() . '|' . $packages . '|' . $job . "/source\n",
             $output->fetch(),
         );
     }
@@ -50,8 +50,8 @@ final class StaticPhpCliTest extends ToolchainTestCase
             'download',
         ], $job, $output));
         self::assertSame(
-            'install-pkg pkg-config|' . self::target() . '|' . $packages . '|' . $job . "/source\n"
-            . 'download|' . self::target() . '|' . $packages . '|' . $job . "/source\n",
+            'install-pkg pkg-config --no-ansi|' . self::target() . '|' . $packages . '|' . $job . "/source\n"
+            . 'download --no-ansi|' . self::target() . '|' . $packages . '|' . $job . "/source\n",
             $output->fetch(),
         );
     }

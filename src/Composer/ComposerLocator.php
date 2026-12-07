@@ -6,6 +6,7 @@ namespace Src\Composer;
 
 use Src\Process\Executable;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\ExecutableFinder;
@@ -96,9 +97,9 @@ final readonly class ComposerLocator
         }
 
         $output->writeln(sprintf(
-            'No working Composer 2 was found; using Composer %s in the SKERNEL home.',
-            $this->managedComposer->version(),
-        ), OutputInterface::OUTPUT_RAW);
+            '<comment>No working Composer 2 was found; using Composer %s in the SKERNEL home.</comment>',
+            OutputFormatter::escape($this->managedComposer->version()),
+        ));
 
         return $this->managedComposer->command($prebuilt, $output);
     }

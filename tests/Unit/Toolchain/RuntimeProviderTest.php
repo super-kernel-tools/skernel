@@ -151,8 +151,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertSame([
             'download --with-php=8.4 --for-extensions=phar '
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
-            . '--without-suggestions --retry=2',
-            'build phar --build-cli --build-micro --with-micro-fake-cli',
+            . '--without-suggestions --retry=2 --no-ansi',
+            'build phar --build-cli --build-micro --with-micro-fake-cli --no-ansi',
         ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
         self::assertFileExists($runtime->micro);
     }
@@ -167,8 +167,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'download --with-php=8.4 --for-extensions=swoole '
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
             . '--custom-url=swoole:https://pecl.php.net/get/swoole-6.2.4.tgz '
-            . '--without-suggestions --retry=2',
-            'build swoole --build-cli --build-micro --with-micro-fake-cli',
+            . '--without-suggestions --retry=2 --no-ansi',
+            'build swoole --build-cli --build-micro --with-micro-fake-cli --no-ansi',
         ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
         $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
         self::assertSame([

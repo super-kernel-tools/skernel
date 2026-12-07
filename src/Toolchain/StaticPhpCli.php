@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use PharData;
 use Src\Filesystem\Directory;
+use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -182,6 +183,7 @@ final readonly class StaticPhpCli
                 $executable,
                 'install-pkg',
                 'pkg-config',
+                AnsiOption::matching($output),
             ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
 
             if (0 !== $status) {
@@ -195,6 +197,7 @@ final readonly class StaticPhpCli
         return ProcessRunner::run([
             $executable,
             ...$arguments,
+            AnsiOption::matching($output),
         ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
     }
 
@@ -241,6 +244,7 @@ final readonly class StaticPhpCli
                 'install-pkg',
                 $package,
                 '--custom-url=' . $package . ':file://' . $archive,
+                AnsiOption::matching($output),
             ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
         } finally {
             @unlink($archive);

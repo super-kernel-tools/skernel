@@ -210,6 +210,21 @@ final class ProjectBuilderTest extends TestCase
         );
     }
 
+    public function testColorsTheHeaderOfSkippedClassesOnADecoratedOutput(): void
+    {
+        $project = $this->project(false, false);
+        $this->source('Broken', '#[Missing] final class Broken {}');
+        $output = new BufferedOutput(decorated: true);
+        $this->builder()->build($project, PHP_BINARY, $this->command(), '1.0.0', $output);
+
+        self::assertSame(
+            "container\n"
+            . "\033[33mSKERNEL skipped 1 class whose attributes could not be collected:\033[39m\n"
+            . "  acme/app App\\Broken: Error: Attribute class \"App\\Missing\" not found\n",
+            $output->fetch(),
+        );
+    }
+
     public function testRegeneratesTheComposerAutoloaderBeforeCollectingAttributes(): void
     {
         $project = $this->project(false, false, authoritative: true);
@@ -220,7 +235,7 @@ final class ProjectBuilderTest extends TestCase
         self::assertSame("container\n", $output->fetch());
         self::assertStringEqualsFile(
             $this->directory . '/composer-arguments',
-            $project->directory . " dump-autoload --no-interaction --no-dev\n",
+            $project->directory . " dump-autoload --no-interaction --no-dev --no-ansi\n",
         );
     }
 
@@ -231,7 +246,7 @@ final class ProjectBuilderTest extends TestCase
 
         self::assertStringEqualsFile(
             $this->directory . '/composer-arguments',
-            $project->directory . " dump-autoload --no-interaction --dev\n",
+            $project->directory . " dump-autoload --no-interaction --dev --no-ansi\n",
         );
     }
 

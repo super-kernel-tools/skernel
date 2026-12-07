@@ -25,6 +25,8 @@ Running SKERNEL without a command, or with `list`, prints the SKERNEL logo above
 
 SKERNEL writes log records of WARNING and above, including the framework's exception reports, to STDERR, so STDOUT carries only command output; for example, `list --format=json` writes plain JSON to STDOUT.
 
+On a terminal that supports colors, SKERNEL colors its output: a command's result is green, notices such as a fallback or a restart are yellow, errors are shown on red, and log records color their level. The output of Composer and static-php-cli that SKERNEL shows is colored exactly when SKERNEL's own output is. Output into a pipe or a file stays plain text. `--ansi` forces colors and `--no-ansi` turns them off; the `NO_COLOR` and `FORCE_COLOR` environment variables are honored.
+
 A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's synopsis when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
 
 Commands work on the SuperKernel application in the current directory, or in the directory given with the global `-d`/`--working-dir` option.
