@@ -474,12 +474,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/context.git",
-                "reference": "fe42f4bef5d91b140ba67d6c22af8a576c5c93b2"
+                "reference": "462f1fb8680a6c13a2c6ce307061fe0dd4a63dea"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/context/zipball/fe42f4bef5d91b140ba67d6c22af8a576c5c93b2",
-                "reference": "fe42f4bef5d91b140ba67d6c22af8a576c5c93b2",
+                "url": "https://api.github.com/repos/super-kernel/context/zipball/462f1fb8680a6c13a2c6ce307061fe0dd4a63dea",
+                "reference": "462f1fb8680a6c13a2c6ce307061fe0dd4a63dea",
                 "shasum": ""
             },
             "require": {
@@ -513,7 +513,7 @@
                 "issues": "https://github.com/super-kernel/context/issues",
                 "source": "https://github.com/super-kernel/context/tree/main"
             },
-            "time": "2026-11-11T02:19:51+00:00"
+            "time": "2026-12-09T01:49:51+00:00"
         },
         {
             "name": "super-kernel/contract",
@@ -789,12 +789,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/logger.git",
-                "reference": "e8b69a59a7c092d6d6e7caf2d6791b259dcf2894"
+                "reference": "18c95b6fe599a4d9a3d52c7e130dfb7ff8059708"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/logger/zipball/e8b69a59a7c092d6d6e7caf2d6791b259dcf2894",
-                "reference": "e8b69a59a7c092d6d6e7caf2d6791b259dcf2894",
+                "url": "https://api.github.com/repos/super-kernel/logger/zipball/18c95b6fe599a4d9a3d52c7e130dfb7ff8059708",
+                "reference": "18c95b6fe599a4d9a3d52c7e130dfb7ff8059708",
                 "shasum": ""
             },
             "require": {
@@ -802,6 +802,7 @@
                 "php": ">=8.4.27 <8.5",
                 "psr/log": "^3.0.2",
                 "super-kernel/attribute": "self.version",
+                "super-kernel/context": "self.version",
                 "super-kernel/contract": "self.version"
             },
             "require-dev": {
@@ -824,7 +825,7 @@
                 "issues": "https://github.com/super-kernel/logger/issues",
                 "source": "https://github.com/super-kernel/logger/tree/main"
             },
-            "time": "2026-11-11T02:20:53+00:00"
+            "time": "2026-12-09T01:50:54+00:00"
         },
         {
             "name": "super-kernel/metadata",
