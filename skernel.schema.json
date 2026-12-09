@@ -26,7 +26,7 @@
             "default": true
         },
         "composer": {
-            "description": "The Composer that build, run, and package use: a path, relative to the project root when it contains a /, or a name looked up in PATH; by default the first working Composer 2 or else SKERNEL's own.",
+            "description": "The Composer that build, run, package, and composer use: a path, relative to the project root when it contains a /, or a name looked up in PATH; by default the first working Composer 2 or else SKERNEL's own, and SKERNEL's own for composer.",
             "type": "string",
             "minLength": 1
         },
