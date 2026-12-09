@@ -7,7 +7,7 @@
 `super-kernel/skernel` is SKERNEL, the command-line project tool for SuperKernel applications. It is itself built as a SuperKernel console application and is distributed as a standalone binary.
 
 > [!NOTE]
-> SKERNEL is under active development. It provides the `new`, `run`, `build`, `package`, `clean`, and `self-update` commands. Its console also offers SKERNEL's `help` and `list` commands, Symfony Console's `completion` command, and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
+> SKERNEL is under active development. It provides the `new`, `composer`, `run`, `build`, `package`, `clean`, and `self-update` commands. Its console also offers SKERNEL's `help` and `list` commands, Symfony Console's `completion` command, and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
 
 ## Installation
 
@@ -58,7 +58,7 @@ A project's settings for SKERNEL's commands are read from `skernel.json` in the 
 | --- | --- | --- |
 | `php` | `build`, `run`, `package` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
 | `prebuilt` | `build`, `run`, `package` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
-| `composer` | `build`, `run`, `package` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new) |
+| `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
 | `run.watch` | `run` | `false` |
 | `run.watch-files` | `run` | `["*.php", ".env", ".env.*", "composer.json", "composer.lock"]` |
 | `package.runtime` | `package` | the managed micro runtime |
@@ -137,6 +137,24 @@ Project created in /path/to/my-app.
 ```
 
 A directory that exists and is not empty, a Composer that is not found or fails, or a managed PHP that cannot be provided prints a short message on STDERR and exits with status 1. When Composer fails for a released SKERNEL, the message also names the skeleton version it asked for and says to run `skernel self-update` and create the project again if Composer could not find that version.
+
+### composer
+
+```text
+composer [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`composer` runs Composer in the project directory with the given arguments, so that the project's dependencies change without a PHP or a Composer on the machine. Options for Composer go after `--`, as in `skernel composer -- require monolog/monolog -W`; arguments alone need none, as in `skernel composer update`. The project needs a `composer.json` but no installed dependencies, so `skernel composer install` works in a fresh clone.
+
+It uses the Composer that the configuration file's `composer` setting names, or else SKERNEL's own, which runs on a managed PHP of the 8.4 branch, as described under [`new`](#new). It never uses a Composer found in `PATH`, whose PHP may be another version. Composer checks the PHP version but not the `ext-*` requirements, because SKERNEL builds a project's managed PHP with the extensions that its installation requires. For that, SKERNEL sets `COMPOSER_IGNORE_PLATFORM_REQ=ext-*`, and Composer reports it on STDERR:
+
+```text
+COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.
+```
+
+Set `COMPOSER_IGNORE_PLATFORM_REQ` or `COMPOSER_IGNORE_PLATFORM_REQS` yourself to choose otherwise. Composer gets the terminal when there is one, so its questions and colors work; otherwise its STDOUT and STDERR become SKERNEL's. SKERNEL's `--ansi`, `--no-ansi`, and `--no-interaction` are passed on, and SKERNEL exits with Composer's exit status. `composer` does not build: after a command that changes the dependencies, run `skernel build`, or `skernel run`, which builds first.
+
+A missing `composer.json`, an invalid configuration file, or a Composer or managed PHP that cannot be provided or started prints a short message on STDERR and exits with status 1.
 
 ### run
 

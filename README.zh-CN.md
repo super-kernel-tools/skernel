@@ -7,7 +7,7 @@
 `super-kernel/skernel` 即 SKERNEL，是 SuperKernel 应用的命令行项目工具。它本身也是用 SuperKernel 构建的控制台应用，以独立的二进制文件发布。
 
 > [!NOTE]
-> SKERNEL 仍在积极开发中。目前提供 `new`、`run`、`build`、`package`、`clean` 和 `self-update` 命令。控制台另有 SKERNEL 自己的 `help` 和 `list` 命令、Symfony Console 的 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
+> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`run`、`build`、`package`、`clean` 和 `self-update` 命令。控制台另有 SKERNEL 自己的 `help` 和 `list` 命令、Symfony Console 的 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
 
 ## 安装
 
@@ -58,7 +58,7 @@ SKERNEL 把 WARNING 及以上级别的日志（包括框架的异常报告）写
 | --- | --- | --- |
 | `php` | `build`、`run`、`package` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
 | `prebuilt` | `build`、`run`、`package` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
-| `composer` | `build`、`run`、`package` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同 |
+| `composer` | `build`、`run`、`package`、`composer` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同；[`composer`](#composer) 使用 SKERNEL 自己的 |
 | `run.watch` | `run` | `false` |
 | `run.watch-files` | `run` | `["*.php", ".env", ".env.*", "composer.json", "composer.lock"]` |
 | `package.runtime` | `package` | 受管 micro 运行时 |
@@ -137,6 +137,24 @@ Project created in /path/to/my-app.
 ```
 
 目录已存在且不为空、找不到 Composer 或 Composer 执行失败、无法提供受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。已发布的 SKERNEL 在 Composer 执行失败时，提示中还会写明它请求的骨架版本，并说明：如果 Composer 找不到该版本，请运行 `skernel self-update` 后重新创建项目。
+
+### composer
+
+```text
+composer [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`composer` 在项目目录中用给定的参数运行 Composer，因此不需要本机的 PHP 或 Composer 就能修改项目的依赖。给 Composer 的选项放在 `--` 之后，例如 `skernel composer -- require monolog/monolog -W`；只有参数时不需要，例如 `skernel composer update`。项目需要有 `composer.json`，但不必已安装依赖，所以在刚克隆的项目中也可以运行 `skernel composer install`。
+
+它使用配置文件的 `composer` 设置指定的 Composer，否则使用 SKERNEL 自己的 Composer，后者运行在 8.4 分支的受管 PHP 上，详见 [`new`](#new)。它从不使用在 `PATH` 中找到的 Composer，因为那个 Composer 的 PHP 可能是别的版本。Composer 检查 PHP 版本，但不检查 `ext-*` 要求，因为 SKERNEL 会用项目安装所需的扩展构建项目的受管 PHP。为此 SKERNEL 设置 `COMPOSER_IGNORE_PLATFORM_REQ=ext-*`，Composer 会在 STDERR 上报告这一点：
+
+```text
+COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.
+```
+
+如需另作选择，请自己设置 `COMPOSER_IGNORE_PLATFORM_REQ` 或 `COMPOSER_IGNORE_PLATFORM_REQS`。有终端时 Composer 直接使用终端，因此它的提问和颜色都能正常工作；否则它的 STDOUT 和 STDERR 成为 SKERNEL 的输出。SKERNEL 的 `--ansi`、`--no-ansi` 和 `--no-interaction` 会传给 Composer，SKERNEL 以 Composer 的退出码退出。`composer` 不会构建项目：在修改依赖的命令之后，请运行 `skernel build`，或者运行会先构建的 `skernel run`。
+
+缺少 `composer.json`、配置文件无效、无法提供或启动 Composer 或受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
 ### run
 
