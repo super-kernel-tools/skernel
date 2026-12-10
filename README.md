@@ -19,6 +19,30 @@ chmod +x skernel
 ./skernel --version
 ```
 
+### Shell completion
+
+SKERNEL completes its commands and their options in bash, zsh, and fish. With `skernel` in your `PATH`, add the line for your shell to its configuration file and start a new shell.
+
+In bash, add it to `~/.bashrc`; the script needs the `bash-completion` package:
+
+```bash
+eval "$(skernel completion bash)"
+```
+
+In zsh, add it to `~/.zshrc` after `compinit`:
+
+```zsh
+eval "$(skernel completion zsh)"
+```
+
+In fish, add it to `~/.config/fish/config.fish`:
+
+```fish
+eval "$(skernel completion fish)"
+```
+
+Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel help completion` also describes installing the script as a file.
+
 ## Console
 
 Running SKERNEL without a command, or with `list`, prints the SKERNEL logo above the plain-text overview of the available commands. The raw, JSON, XML, and Markdown listings, namespace listings, and command help omit the logo. `--version` prints `SKERNEL`, followed by the version when the package declares one.
@@ -244,7 +268,7 @@ The newest tag is always the [latest release](https://github.com/super-kernel-to
 
 ## Requirements
 
-- PHP `>=8.4.27 <8.5` with the `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
+- PHP `>=8.4.27 <8.5` with the `filter`, `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
 - Network access the first time a managed PHP is needed, and static-php-cli's build tools when it is built on the machine instead of downloaded prebuilt, as described under [Managed PHP](#managed-php).
 
 ## Running from source
