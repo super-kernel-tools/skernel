@@ -59,6 +59,15 @@ SKERNEL 把 WARNING 及以上级别的日志（包括框架的异常报告）写
 
 在支持颜色的终端上，SKERNEL 会给输出着色：命令结果为绿色，回退、重启这类提示为黄色，错误显示在红底上，日志记录按级别着色。SKERNEL 显示的 Composer 和 static-php-cli 输出，与 SKERNEL 自己的输出同时着色。输出到管道或文件时保持纯文本。`--ansi` 强制着色，`--no-ansi` 关闭着色；也遵循 `NO_COLOR` 和 `FORCE_COLOR` 环境变量。
 
+每次下载之前，SKERNEL 会在 STDERR 上说明下载什么、从哪个主机下载。输出着色时，随后用进度条显示已收到多少、速度多快，直到下载结束：
+
+```text
+Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
+  6.2 MB of 17.8 MB [=========>------------------]  34%  1.2 MB/s
+```
+
+连续三秒没有收到数据时，进度条不再显示速度，而是显示已有多久没有数据。纯文本输出则每十秒写一行同样的信息，因此很快完成的下载不会多出内容。按 Ctrl+C 会停止下载，不会留下未完成的文件。
+
 命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法，例如 `skernel new [--composer COMPOSER] [--] <directory>`。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
 
 各命令处理的是当前目录中的 SuperKernel 应用，或全局选项 `-d`/`--working-dir` 指定的目录中的应用。
@@ -111,7 +120,7 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 构建运行时之前，SKERNEL 先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖、加与不加 `super-kernel/redis` 的组合，以及 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链和构建选项都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
 
 ```text
-Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64.
+Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
 ```
 
 下载的归档必须与发布的 SHA-256 摘要一致，清单必须写明项目需要的内容，两个二进制文件必须与清单中的摘要一致，其中的 PHP 还必须能在本机运行，并报告项目安装接受的扩展版本，SKERNEL 才会安装它；否则命令停止。没有这样的运行时发布时，SKERNEL 就自己构建运行时：
@@ -146,9 +155,9 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 
 下载预构建的运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，所以镜像无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
 
-下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。
+下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 
-查询版本索引、列表或摘要的请求没有收到响应或收到服务器错误时，会在 1 秒和 2 秒后各再试一次；缺少文件之类的明确回答不再重试。下载在服务器声明的长度之前中断时，命令停止并说明已收到多少，再次运行即可重试。
+服务器须在 20 秒内接受连接并开始回应。查询版本索引、列表或摘要的请求没有收到响应或收到服务器错误时，会在 1 秒和 2 秒后各再试一次，并给出提示；缺少文件之类的明确回答不再重试。下载连续 60 秒没有收到数据，或在服务器声明的长度之前中断时，命令停止并说明已收到多少，再次运行即可重试。
 
 ## 命令
 

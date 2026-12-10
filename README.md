@@ -59,6 +59,15 @@ SKERNEL writes log records of WARNING and above, including the framework's excep
 
 On a terminal that supports colors, SKERNEL colors its output: a command's result is green, notices such as a fallback or a restart are yellow, errors are shown on red, and log records color their level. The output of Composer and static-php-cli that SKERNEL shows is colored exactly when SKERNEL's own output is. Output into a pipe or a file stays plain text. `--ansi` forces colors and `--no-ansi` turns them off; the `NO_COLOR` and `FORCE_COLOR` environment variables are honored.
 
+Before each download, SKERNEL says on STDERR what it downloads and from which host. Where it colors its output, a progress bar then shows how much has arrived and how fast, until the download ends:
+
+```text
+Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
+  6.2 MB of 17.8 MB [=========>------------------]  34%  1.2 MB/s
+```
+
+When no data arrives for three seconds, the bar shows for how long instead of the speed. Plain-text output gets a line with the same information every ten seconds, so a short download adds none. Ctrl+C stops a download and leaves no partial file behind.
+
 A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's usage, such as `skernel new [--composer COMPOSER] [--] <directory>`, when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
 
 Commands work on the SuperKernel application in the current directory, or in the directory given with the global `-d`/`--working-dir` option.
@@ -111,7 +120,7 @@ When the installation limits the version of `ext-swoole` or `ext-redis`, through
 Before SKERNEL builds a runtime, it looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the runtimes of a project that `new` creates, with and without its development requirements and with and without `super-kernel/redis`, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, and build options of the build SKERNEL would do:
 
 ```text
-Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64.
+Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
 ```
 
 SKERNEL installs the download only when the archive matches its published SHA-256 digest, its manifest names what the project needs, both binaries match the digests in the manifest, and its PHP runs on the machine and reports extension versions that the installation accepts; otherwise the command stops. When no such runtime is published, SKERNEL builds the runtime:
@@ -146,9 +155,9 @@ Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel
 
 Downloading a prebuilt runtime needs only network access. Building a runtime needs network access and the build tools that static-php-cli requires, such as a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, static-php-cli's output on STDERR names what is missing, and the job's directory is kept for inspection. The static-php-cli binary and Zig are verified against their pinned SHA-256 digests before they run, so a mirror can neither alter nor replace Zig. php.net and PECL answers and the Zig mirror list are cached for a day and reused when those sites cannot be reached.
 
-Downloads go through the proxy that the environment names, as with curl: `https_proxy` or `HTTPS_PROXY` for HTTPS, `http_proxy` or `HTTP_PROXY` for HTTP, and `no_proxy` or `NO_PROXY` for the comma-separated hosts, with their subdomains, that bypass it. static-php-cli and Composer, which SKERNEL runs, read the same variables.
+Downloads go through the proxy that the environment names, as with curl: `https_proxy` or `HTTPS_PROXY` for HTTPS, `http_proxy` or `HTTP_PROXY` for HTTP, and `no_proxy` or `NO_PROXY` for the comma-separated hosts, with their subdomains, that bypass it. static-php-cli and Composer, which SKERNEL runs, read the same variables. When a server cannot be reached through a proxy, the message names the proxy, without its credentials.
 
-A request for a release index, a list, or a digest that receives no response or a server error is tried twice more, after one second and after two; an answer such as a missing file is final. A download that ends before the length the server announced stops the command and says how much arrived, so that running it again retries it.
+A server has 20 seconds to accept a connection and to begin its answer. A request for a release index, a list, or a digest that receives no response or a server error is tried twice more, after one second and after two, and SKERNEL says so; an answer such as a missing file is final. A download that receives nothing for 60 seconds, or that ends before the length the server announced, stops the command and says how much arrived, so that running it again retries it.
 
 ## Commands
 

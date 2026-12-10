@@ -19,6 +19,7 @@ use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function file_put_contents;
 use function getenv;
@@ -139,7 +140,7 @@ final class ComposerLocatorTest extends ToolchainTestCase
             'phar',
             'tokenizer',
             'zlib',
-        ]));
+        ]), new NullOutput());
         self::assertTrue(mkdir($runtime, 0o700, true));
         self::assertTrue(touch($runtime . '/manifest.json'));
         $output = new BufferedOutput();

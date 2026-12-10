@@ -9,6 +9,7 @@ use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function file_put_contents;
 use function json_encode;
@@ -32,7 +33,7 @@ final class ExtensionVersionsTest extends ToolchainTestCase
             'swoole' => [
                 '>=6.2.3 <6.3',
             ],
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testASingleConflictExcludesARelease(): void
@@ -51,7 +52,7 @@ final class ExtensionVersionsTest extends ToolchainTestCase
             'swoole' => [
                 '>=6.2.4',
             ],
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testEveryConstraintMustHoldEvenWithAlternatives(): void
@@ -67,7 +68,7 @@ final class ExtensionVersionsTest extends ToolchainTestCase
                 '6.1.* || 6.2.*',
                 '<6.2.4',
             ],
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testLeavesAnUnconstrainedOrUnpublishedExtensionToStaticPhpCli(): void
@@ -79,7 +80,7 @@ final class ExtensionVersionsTest extends ToolchainTestCase
             'mongodb' => [
                 '^1.0',
             ],
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testRejectsAnInstallationThatAcceptsNoStableRelease(): void
@@ -99,7 +100,7 @@ final class ExtensionVersionsTest extends ToolchainTestCase
             'swoole' => [
                 '8',
             ],
-        ]));
+        ]), new NullOutput());
     }
 
     public function testNamesTheArchiveOfARelease(): void

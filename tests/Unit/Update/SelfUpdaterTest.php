@@ -9,6 +9,8 @@ use Src\Tests\Unit\Toolchain\ToolchainTestCase;
 use Src\Toolchain\Platform;
 use Src\Update\SelfUpdater;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function chmod;
 use function clearstatcache;
@@ -35,7 +37,10 @@ final class SelfUpdaterTest extends ToolchainTestCase
 
     public function testReplacesTheBinaryAndKeepsItsPermissions(): void
     {
-        self::assertSame('v2.0.0', new SelfUpdater()->install($this->binary, '1.0.0', $this->release()));
+        self::assertSame(
+            'v2.0.0',
+            new SelfUpdater()->install($this->binary, '1.0.0', $this->release(), new NullOutput()),
+        );
 
         self::assertStringEqualsFile($this->binary, 'new');
         clearstatcache();
@@ -43,15 +48,27 @@ final class SelfUpdaterTest extends ToolchainTestCase
         self::assertFalse(is_file($this->binary . '.update'));
     }
 
+    public function testNamesTheBinaryItDownloads(): void
+    {
+        $output = new BufferedOutput();
+
+        new SelfUpdater()->install($this->binary, '1.0.0', $this->release(), $output);
+
+        self::assertSame('Downloading SKERNEL v2.0.0 for ' . Platform::current() . ".\n", $output->fetch());
+    }
+
     public function testLeavesABinaryOfTheLatestVersion(): void
     {
-        self::assertNull(new SelfUpdater()->install($this->binary, 'v2.0.0', $this->release()));
+        self::assertNull(new SelfUpdater()->install($this->binary, 'v2.0.0', $this->release(), new NullOutput()));
         self::assertStringEqualsFile($this->binary, 'old');
     }
 
     public function testReplacesAnyOtherVersionEvenAHigherOne(): void
     {
-        self::assertSame('v2.0.0', new SelfUpdater()->install($this->binary, 'v3.0.0', $this->release()));
+        self::assertSame(
+            'v2.0.0',
+            new SelfUpdater()->install($this->binary, 'v3.0.0', $this->release(), new NullOutput()),
+        );
         self::assertStringEqualsFile($this->binary, 'new');
     }
 
@@ -62,7 +79,7 @@ final class SelfUpdaterTest extends ToolchainTestCase
         self::assertTrue(chmod($this->home, 0o555));
 
         try {
-            new SelfUpdater()->install($this->binary, '1.0.0', $release);
+            new SelfUpdater()->install($this->binary, '1.0.0', $release, new NullOutput());
             self::fail('A binary in a directory that cannot be written must not be replaced.');
         } catch (RuntimeException $exception) {
             self::assertSame('Unable to replace ' . $this->binary . '.', $exception->getMessage());
@@ -79,7 +96,7 @@ final class SelfUpdaterTest extends ToolchainTestCase
         self::assertNotFalse(file_put_contents($this->home . '/asset', 'tampered'));
 
         try {
-            new SelfUpdater()->install($this->binary, '1.0.0', $release);
+            new SelfUpdater()->install($this->binary, '1.0.0', $release, new NullOutput());
             self::fail('A download that does not match its digest must not be installed.');
         } catch (RuntimeException $exception) {
             self::assertStringContainsString('does not match its expected checksum', $exception->getMessage());
@@ -103,7 +120,7 @@ final class SelfUpdaterTest extends ToolchainTestCase
                     'name' => 'skernel-other',
                 ],
             ],
-        ]);
+        ], new NullOutput());
     }
 
     public function testRejectsABinaryWithoutADigest(): void
@@ -122,7 +139,7 @@ final class SelfUpdaterTest extends ToolchainTestCase
                     'digest'               => null,
                 ],
             ],
-        ]);
+        ], new NullOutput());
     }
 
     /** @return array<string, mixed> A release as the GitHub API describes it, whose asset holds "new" */

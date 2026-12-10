@@ -70,12 +70,18 @@ final readonly class ManagedComposer
 
         if (!is_file($composer)) {
             Directory::create(dirname($composer));
-            Download::file(sprintf(self::RELEASES, self::VERSION), $composer, self::SHA256);
+            Download::file(
+                sprintf(self::RELEASES, self::VERSION),
+                $composer,
+                self::SHA256,
+                'Composer ' . self::VERSION,
+                $output,
+            );
         }
 
         return [
             $this->runtimes->provide(
-                $this->releases->resolve(self::PHP, null),
+                $this->releases->resolve(self::PHP, null, $output),
                 new ExtensionRequirements(self::EXTENSIONS),
                 $prebuilt,
                 $output,

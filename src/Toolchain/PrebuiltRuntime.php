@@ -66,7 +66,7 @@ final readonly class PrebuiltRuntime
         $url = $this->releases . 'php-' . $runtime->version . '/' . $archive;
 
         try {
-            $published = Download::contents($url . '.sha256');
+            $published = Download::contents($url . '.sha256', $output);
         } catch (DownloadNotFoundException) {
             $output->writeln(sprintf(
                 '<comment>No prebuilt PHP %s runtime for %s with the extensions %s was found; building it with '
@@ -94,16 +94,18 @@ final readonly class PrebuiltRuntime
             throw new RuntimeException(sprintf('%s.sha256 holds no SHA-256 digest.', $url));
         }
 
-        $output->writeln(
-            sprintf('Downloading the prebuilt PHP %s runtime for %s.', $runtime->version, $platform),
-            OutputInterface::OUTPUT_RAW,
-        );
         $job = $this->home->directory() . '/work/' . uniqid('prebuilt-', true);
         $staged = $job . '/runtime';
         Directory::create($staged);
 
         try {
-            Download::file($url, $job . '/' . $archive, $digest[1]);
+            Download::file(
+                $url,
+                $job . '/' . $archive,
+                $digest[1],
+                sprintf('the prebuilt PHP %s runtime for %s', $runtime->version, $platform),
+                $output,
+            );
             $this->unpack($job . '/' . $archive, $staged, $runtime, $platform, $extensions);
             Directory::create(dirname($directory));
 

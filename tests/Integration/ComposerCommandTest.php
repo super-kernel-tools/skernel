@@ -15,6 +15,7 @@ use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function chmod;
 use function dirname;
@@ -165,7 +166,7 @@ final class ComposerCommandTest extends TestCase
                 'phar',
                 'tokenizer',
                 'zlib',
-            ]));
+            ]), new NullOutput());
         } finally {
             putenv('SKERNEL_HOME');
         }

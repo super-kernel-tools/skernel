@@ -17,6 +17,7 @@ use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process;
 
 use function chmod;
@@ -136,7 +137,7 @@ final class ProjectCommandsTest extends TestCase
             )->directory($this->version, new ExtensionRequirements([
                 'phar',
                 'tokenizer',
-            ]));
+            ]), new NullOutput());
         } finally {
             putenv('SKERNEL_HOME');
         }

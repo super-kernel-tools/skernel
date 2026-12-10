@@ -7,6 +7,7 @@ namespace Src\Tests\Unit\Toolchain;
 use Src\Toolchain\Download;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function file_put_contents;
 use function glob;
@@ -20,7 +21,13 @@ final class DownloadTest extends ToolchainTestCase
     {
         self::assertNotFalse(file_put_contents($this->home . '/source', 'runtime'));
 
-        Download::file('file://' . $this->home . '/source', $this->home . '/target', hash('sha256', 'runtime'));
+        Download::file(
+            'file://' . $this->home . '/source',
+            $this->home . '/target',
+            hash('sha256', 'runtime'),
+            'the runtime',
+            new NullOutput(),
+        );
 
         self::assertStringEqualsFile($this->home . '/target', 'runtime');
     }
@@ -33,6 +40,8 @@ final class DownloadTest extends ToolchainTestCase
             'file://' . $this->home . '/source',
             $this->home . '/target',
             hash('sha256', 'runtime'),
+            'the runtime',
+            new NullOutput(),
             1,
             3600,
         );
@@ -49,6 +58,8 @@ final class DownloadTest extends ToolchainTestCase
                 'file://' . $this->home . '/source',
                 $this->home . '/target',
                 hash('sha256', 'runtime'),
+                'the runtime',
+                new NullOutput(),
                 1_000_000_000_000,
                 0,
             );
@@ -68,7 +79,7 @@ final class DownloadTest extends ToolchainTestCase
     public function testReportsAMissingLocalFileAsNotFound(): void
     {
         try {
-            Download::contents('file://' . $this->home . '/missing');
+            Download::contents('file://' . $this->home . '/missing', new NullOutput());
             self::fail('A missing local file must be reported as not found.');
         } catch (DownloadNotFoundException $exception) {
             self::assertSame('Unable to download file://' . $this->home . '/missing.', $exception->getMessage());
@@ -80,7 +91,13 @@ final class DownloadTest extends ToolchainTestCase
         self::assertNotFalse(file_put_contents($this->home . '/source', 'tampered'));
 
         try {
-            Download::file('file://' . $this->home . '/source', $this->home . '/target', hash('sha256', 'runtime'));
+            Download::file(
+                'file://' . $this->home . '/source',
+                $this->home . '/target',
+                hash('sha256', 'runtime'),
+                'the runtime',
+                new NullOutput(),
+            );
             self::fail('A download with a different digest must be rejected.');
         } catch (RuntimeException $exception) {
             self::assertSame(

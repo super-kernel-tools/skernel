@@ -7,6 +7,7 @@ namespace Src\Update;
 use Src\Toolchain\Download;
 use Src\Toolchain\Platform;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\OutputInterface;
 
 use function chmod;
 use function dirname;
@@ -44,15 +45,17 @@ final class SelfUpdater
      * @throws RuntimeException When the latest release cannot be read or has no verified binary for this platform, or
      *                          the binary cannot be replaced
      */
-    public function update(string $binary, string $version): ?string
+    public function update(string $binary, string $version, OutputInterface $output): ?string
     {
+        $output->writeln('Checking for the latest SKERNEL release.');
+
         try {
-            $release = json_decode(Download::contents(self::LATEST_RELEASE), true);
+            $release = json_decode(Download::contents(self::LATEST_RELEASE, $output), true);
         } catch (RuntimeException $exception) {
             throw new RuntimeException('Unable to read the latest SKERNEL release from GitHub.', 0, $exception);
         }
 
-        return $this->install($binary, $version, is_array($release) ? $release : []);
+        return $this->install($binary, $version, is_array($release) ? $release : [], $output);
     }
 
     /**
@@ -64,7 +67,7 @@ final class SelfUpdater
      * @throws RuntimeException When the release has no verified binary for this platform, or the binary cannot be
      *                          replaced
      */
-    public function install(string $binary, string $version, array $release): ?string
+    public function install(string $binary, string $version, array $release, OutputInterface $output): ?string
     {
         $platform = Platform::current();
         $name = 'skernel-' . $platform . (str_starts_with($platform, 'windows-') ? '.exe' : '');
@@ -102,7 +105,13 @@ final class SelfUpdater
         $staged = $binary . '.update';
 
         try {
-            Download::file($url, $staged, substr($digest, strlen(self::DIGEST_PREFIX)));
+            Download::file(
+                $url,
+                $staged,
+                substr($digest, strlen(self::DIGEST_PREFIX)),
+                sprintf('SKERNEL %s for %s', $tag, $platform),
+                $output,
+            );
 
             if (!@chmod($staged, fileperms($binary) & 0o777) || !@rename($staged, $binary)) {
                 throw new RuntimeException(sprintf('Unable to replace %s.', $binary));

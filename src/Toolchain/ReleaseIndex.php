@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use JsonException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\OutputInterface;
 
 use function json_decode;
 
@@ -30,11 +31,16 @@ final readonly class ReleaseIndex
      *
      * @throws RuntimeException When php.net cannot be read and nothing is cached, or the cache cannot be written
      */
-    public function get(string $key, string $query): mixed
+    public function get(string $key, string $query, OutputInterface $output): mixed
     {
-        return $this->cache->get('php-releases', $key, static function () use ($query): mixed {
+        return $this->cache->get('php-releases', $key, static function () use ($query, $output): mixed {
             try {
-                return json_decode(Download::contents(self::ENDPOINT . $query), true, 512, JSON_THROW_ON_ERROR);
+                return json_decode(
+                    Download::contents(self::ENDPOINT . $query, $output),
+                    true,
+                    512,
+                    JSON_THROW_ON_ERROR,
+                );
             } catch (RuntimeException|JsonException $exception) {
                 throw new RuntimeException('Unable to read the PHP release index from php.net.', 0, $exception);
             }

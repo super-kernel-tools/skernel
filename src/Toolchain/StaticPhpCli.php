@@ -136,7 +136,13 @@ final readonly class StaticPhpCli
 
             try {
                 Directory::create($staging);
-                Download::file(self::RELEASES . self::VERSION . '/' . $asset, $staging . '/' . $asset, $digest);
+                Download::file(
+                    self::RELEASES . self::VERSION . '/' . $asset,
+                    $staging . '/' . $asset,
+                    $digest,
+                    'static-php-cli ' . self::VERSION,
+                    $output,
+                );
 
                 if (str_ends_with($asset, '.tar.gz')) {
                     new PharData($staging . '/' . $asset)->extractTo($staging, null, true);
@@ -236,7 +242,7 @@ final readonly class StaticPhpCli
         $archive = $job . '/' . $asset;
         $package = 'zig-' . substr($platform, strlen('linux-')) . '-linux';
         Directory::remove($directory);
-        $this->zigMirrors->download(self::ZIG, $asset, $archive, $digest);
+        $this->zigMirrors->download(self::ZIG, $asset, $archive, $digest, $output);
 
         try {
             $status = ProcessRunner::run([

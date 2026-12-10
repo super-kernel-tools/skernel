@@ -16,6 +16,7 @@ use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function array_column;
 use function array_diff;
@@ -237,6 +238,7 @@ final class BootstrapTest extends TestCase
             )->directory(
                 $version,
                 Extensions::required(new ProjectLocator()->locate($root)),
+                new NullOutput(),
             );
             self::assertTrue(mkdir($runtime, 0o700, true));
             self::assertTrue(symlink(PHP_BINARY, $runtime . '/php'));

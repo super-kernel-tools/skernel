@@ -27,7 +27,7 @@ final readonly class ManagedPhp
     public function runtime(Project $project, ?string $requested, bool $prebuilt, OutputInterface $output): Runtime
     {
         return $this->runtimes->provide(
-            $this->releases->resolve($requested, $project->phpRequirement),
+            $this->releases->resolve($requested, $project->phpRequirement, $output),
             Extensions::required($project),
             $prebuilt,
             $output,
