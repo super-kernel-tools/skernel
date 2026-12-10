@@ -1,7 +1,7 @@
 name: Release
 
-# A tag that is a SemVer 2.0 version publishes a release. A pull request that changes the release process builds and
-# checks every binary without publishing anything.
+# A tag that is a SemVer 2.0 version publishes a release. A pull request that changes the release process or what goes
+# into a binary builds and checks every binary without publishing anything, because a version cannot be tagged twice.
 on:
   push:
     tags:
@@ -10,6 +10,11 @@ on:
     paths:
       - .github/scripts/**
       - .github/workflows/release.yml
+      - bin/**
+      - generator/**
+      - src/**
+      - composer.json
+      - composer.lock
 
 permissions:
   contents: read
