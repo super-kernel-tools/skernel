@@ -26,6 +26,20 @@ final class SelfUpdateCommand extends Command
         parent::__construct();
     }
 
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>self-update</info> command replaces this SKERNEL with the latest release:
+
+              <info>skernel self-update</info>
+
+            The download is verified against the SHA-256 digest that GitHub reports for
+            it. When SKERNEL already has that version, nothing is downloaded.
+
+            SKERNEL run from source is updated with Git instead.
+            HELP);
+    }
+
     /**
      * @throws RuntimeException When SKERNEL runs from source, the latest release has no verified binary for this
      *                          platform, or the binary cannot be replaced

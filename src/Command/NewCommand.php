@@ -44,6 +44,22 @@ final class NewCommand extends Command
 
     protected function configure(): void
     {
+        $this->setHelp(<<<'HELP'
+            The <info>new</info> command creates a project from the SuperKernel skeleton:
+
+              <info>skernel new my-app</info>
+
+            The directory is relative to the current one and must be new or empty. The
+            machine needs no PHP or Composer: SKERNEL uses the first working Composer 2 it
+            finds, or else its own. To choose the Composer binary yourself:
+
+              <info>skernel new my-app --composer=/usr/local/bin/composer</info>
+
+            Then build the project and start its server:
+
+              <info>cd my-app</info>
+              <info>skernel run swoole:start</info>
+            HELP);
         $this->addArgument('directory', InputArgument::REQUIRED, 'The directory of the new project');
         $this->addOption(
             'composer',

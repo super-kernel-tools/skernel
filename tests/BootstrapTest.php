@@ -17,6 +17,7 @@ use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 
+use function array_column;
 use function array_diff;
 use function array_filter;
 use function chmod;
@@ -97,6 +98,40 @@ final class BootstrapTest extends TestCase
 
         self::assertSame(0, $status, implode("\n", $output));
         self::assertStringContainsString(self::LOGO . "\nSKERNEL", implode("\n", $output));
+    }
+
+    public function testHelpWithoutACommandShowsTheOverview(): void
+    {
+        $overview = $this->bootstrap('--no-ansi', $status);
+        self::assertSame(0, $status, implode("\n", $overview));
+
+        self::assertSame($overview, $this->bootstrap('help --no-ansi', $status));
+        self::assertSame(0, $status);
+    }
+
+    /** @throws JsonException When standard output is not exactly the JSON listing */
+    public function testEveryCommandExplainsItselfWithAnExample(): void
+    {
+        $output = $this->bootstrap('list --format=json', $status, '2>/dev/null');
+        $listing = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
+        $help = array_column($listing['commands'], 'help', 'name');
+
+        self::assertSame(0, $status);
+
+        foreach ([
+            'build',
+            'clean',
+            'composer',
+            'new',
+            'package',
+            'run',
+            'self-update',
+        ] as $command) {
+            self::assertStringStartsWith('The <info>' . $command . '</info> command ', $help[$command]);
+            self::assertStringContainsString("\n  <info>skernel " . $command, $help[$command]);
+            // The path of the running program is another one on every machine.
+            self::assertStringNotContainsString('bootstrap.php', $help[$command]);
+        }
     }
 
     /** @throws JsonException When standard output is not exactly the JSON listing */

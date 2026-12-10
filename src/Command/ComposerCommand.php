@@ -49,6 +49,23 @@ final class ComposerCommand extends Command
 
     protected function configure(): void
     {
+        $this->setHelp(<<<'HELP'
+            The <info>composer</info> command runs Composer in the project, so that its dependencies
+            change without a PHP or a Composer on the machine:
+
+              <info>skernel composer install</info>
+              <info>skernel composer update</info>
+
+            Put <info>--</info> before the arguments when they include options for Composer:
+
+              <info>skernel composer -- require monolog/monolog -W</info>
+
+            It runs SKERNEL's own Composer, unless the <info>composer</info> setting in the project's
+            skernel.json names another one.
+
+            It does not build. After the dependencies change, run <info>skernel build</info>, or
+            <info>skernel run</info>, which builds first.
+            HELP);
         $this->addArgument(
             'arguments',
             InputArgument::IS_ARRAY,

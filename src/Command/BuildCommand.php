@@ -32,6 +32,28 @@ final class BuildCommand extends Command
         parent::__construct();
     }
 
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>build</info> command regenerates the project's Composer autoloader and
+            generates the build artifacts that the application loads at start:
+
+              <info>skernel build</info>
+
+            An application that stops with a message naming <info>skernel build</info> needs
+            it, such as after its dependencies changed. <info>skernel run</info> and
+            <info>skernel package</info> build on their own.
+
+            The project's dependencies must be installed:
+
+              <info>skernel composer install</info>
+
+            To build the project in another directory:
+
+              <info>skernel build -d ../my-app</info>
+            HELP);
+    }
+
     /**
      * @throws RuntimeException When the project or its configuration is invalid, its managed PHP or Composer cannot be
      *                          provided, the project's build protocol differs, or the build cannot start or fails
