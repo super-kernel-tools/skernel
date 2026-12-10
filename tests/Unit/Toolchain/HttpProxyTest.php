@@ -105,6 +105,20 @@ final class HttpProxyTest extends TestCase
         self::assertSame([], HttpProxy::options('https://ziglang.org/download/'));
     }
 
+    public function testNamesTheProxyOfAUrlWithoutItsCredentials(): void
+    {
+        self::assertSame('', HttpProxy::through('https://www.php.net/releases/'));
+
+        putenv('https_proxy=http://user:secret@proxy.example:3128');
+        putenv('no_proxy=ziglang.org');
+
+        self::assertSame(
+            ' through the proxy proxy.example:3128',
+            HttpProxy::through('https://www.php.net/releases/'),
+        );
+        self::assertSame('', HttpProxy::through('https://ziglang.org/download/'));
+    }
+
     public function testRejectsAProxyUrlWithAnUnsupportedScheme(): void
     {
         putenv('https_proxy=socks5://proxy.example:1080');

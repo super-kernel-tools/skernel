@@ -7,6 +7,8 @@ namespace Src\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Toolchain\Download;
+use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process;
 
@@ -20,6 +22,8 @@ use function mkdir;
 use function putenv;
 use function stream_socket_get_name;
 use function stream_socket_server;
+use function strlen;
+use function substr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -35,6 +39,8 @@ final class DownloadProxyTest extends TestCase
     private const array VARIABLES = [
         'http_proxy',
         'HTTP_PROXY',
+        'https_proxy',
+        'HTTPS_PROXY',
         'no_proxy',
         'NO_PROXY',
     ];
@@ -95,6 +101,31 @@ final class DownloadProxyTest extends TestCase
         self::assertSame(
             'http://skernel.invalid/release?version=1 Basic ' . base64_encode('user:secret'),
             Download::contents('http://skernel.invalid/release?version=1', new NullOutput()),
+        );
+    }
+
+    public function testNamesTheProxyThatRefusesAConnection(): void
+    {
+        // The stand-in proxy answers the CONNECT request of an HTTPS download with an error, as one that requires
+        // other credentials does.
+        $address = substr((string) getenv('http_proxy'), strlen('user:secret@'));
+        putenv('https_proxy=user:secret@' . $address);
+        $output = new BufferedOutput();
+
+        try {
+            Download::contents('https://skernel.invalid/release', $output);
+            self::fail('A proxy that refuses the connection must fail the download.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'Unable to download https://skernel.invalid/release through the proxy ' . $address . '.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertSame(
+            'skernel.invalid did not answer through the proxy ' . $address . "; trying again (2 of 3).\n"
+            . 'skernel.invalid did not answer through the proxy ' . $address . "; trying again (3 of 3).\n",
+            $output->fetch(),
         );
     }
 }

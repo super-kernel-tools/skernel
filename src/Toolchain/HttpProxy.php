@@ -9,6 +9,7 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use function base64_encode;
 use function explode;
 use function getenv;
+use function is_string;
 use function ltrim;
 use function parse_url;
 use function rawurldecode;
@@ -76,6 +77,21 @@ final class HttpProxy
         }
 
         return $options;
+    }
+
+    /**
+     * Names the proxy of a URL for a message about a server that cannot be reached, whose cause may be the proxy.
+     *
+     * @return string A phrase such as " through the proxy proxy.example:3128", which never holds the proxy's
+     *                credentials, or an empty string when the URL has no proxy
+     *
+     * @throws RuntimeException When the proxy variable does not hold a valid proxy URL
+     */
+    public static function through(string $url): string
+    {
+        $proxy = self::options($url)['proxy'] ?? null;
+
+        return is_string($proxy) ? ' through the proxy ' . explode('://', $proxy, 2)[1] : '';
     }
 
     private static function bypasses(string $host): bool

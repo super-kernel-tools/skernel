@@ -95,13 +95,14 @@ final class Download
             }
 
             if (!$http || self::ATTEMPTS <= $attempt || (null !== $status && 500 > $status)) {
-                throw new RuntimeException(sprintf('Unable to download %s.', $url));
+                throw new RuntimeException(sprintf('Unable to download %s%s.', $url, HttpProxy::through($url)));
             }
 
             $output->writeln(sprintf(
-                '<comment>%s %s; trying again (%d of %d).</comment>',
+                '<comment>%s %s%s; trying again (%d of %d).</comment>',
                 OutputFormatter::escape((string) parse_url($url, PHP_URL_HOST)),
                 null === $status ? 'did not answer' : 'answered with status ' . $status,
+                OutputFormatter::escape(HttpProxy::through($url)),
                 $attempt + 1,
                 self::ATTEMPTS,
             ));
@@ -145,7 +146,7 @@ final class Download
         ]));
 
         if (false === $source) {
-            throw new RuntimeException(sprintf('Unable to download %s.', $url));
+            throw new RuntimeException(sprintf('Unable to download %s%s.', $url, HttpProxy::through($url)));
         }
 
         $temporary = @tempnam(dirname($target), '.download-');
