@@ -24,6 +24,8 @@ use function sprintf;
 #[AttributeCommand(name: 'build', description: 'Generate the build artifacts that the project loads at start')]
 final class BuildCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,
         private readonly ProjectBuilder $projectBuilder,

@@ -20,6 +20,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AttributeCommand(name: 'run', description: 'Build and run the project, and restart it on changes when it watches')]
 final class RunCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,
         private readonly ProjectRunner  $projectRunner,

@@ -21,6 +21,8 @@ use function sprintf;
 #[AttributeCommand(name: 'self-update', description: 'Replace SKERNEL with the binary of the latest GitHub Release')]
 final class SelfUpdateCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(private readonly SelfUpdater $selfUpdater)
     {
         parent::__construct();

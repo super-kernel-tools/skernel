@@ -39,6 +39,8 @@ use function unlink;
 #[AttributeCommand(name: 'package', description: 'Package the project as a standalone binary or a PHAR')]
 final class PackageCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectLocator      $projectLocator,
         private readonly ConfigurationLoader $configurationLoader,

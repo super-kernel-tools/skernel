@@ -34,6 +34,8 @@ use function sprintf;
 #[AttributeCommand(name: 'composer', description: 'Run Composer in the project with SKERNEL\'s Composer and PHP')]
 final class ComposerCommand extends Command
 {
+    use ProgramUsage;
+
     /** The extension requirements that Composer leaves to SKERNEL, unless the environment chooses its own */
     private const string IGNORED_PLATFORM_REQUIREMENTS = 'ext-*';
 

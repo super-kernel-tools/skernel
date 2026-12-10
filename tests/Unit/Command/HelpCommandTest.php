@@ -17,7 +17,7 @@ use Symfony\Component\Console\Tester\ApplicationTester;
 final class HelpCommandTest extends TestCase
 {
     /** @return iterable<string, array{array<string, string|bool>}> */
-    public static function overviews(): iterable
+    public static function listingsOfTheHelpCommand(): iterable
     {
         yield 'plain text' => [
             [],
@@ -94,7 +94,7 @@ final class HelpCommandTest extends TestCase
      *
      * @throws Exception If Console command initialization or execution fails
      */
-    #[DataProvider('overviews')]
+    #[DataProvider('listingsOfTheHelpCommand')]
     public function testDisplaysTheOverviewWithoutACommand(array $options): void
     {
         $tester = $this->tester();
@@ -109,6 +109,25 @@ final class HelpCommandTest extends TestCase
             ...$options,
         ]));
         self::assertSame($overview, $tester->getDisplay(true));
+    }
+
+    /** @throws Exception If Console command initialization or execution fails */
+    public function testDisplaysTheOverviewForTheHelpOptionWithoutACommand(): void
+    {
+        $tester = $this->tester();
+
+        self::assertSame(Command::SUCCESS, $tester->run([]));
+        $overview = $tester->getDisplay(true);
+
+        foreach ([
+            '--help',
+            '-h',
+        ] as $option) {
+            self::assertSame(Command::SUCCESS, $tester->run([
+                $option => true,
+            ]));
+            self::assertSame($overview, $tester->getDisplay(true));
+        }
     }
 
     /** @throws Exception If Console command initialization or execution fails */

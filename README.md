@@ -7,7 +7,7 @@
 `super-kernel/skernel` is SKERNEL, the command-line project tool for SuperKernel applications. It is itself built as a SuperKernel console application and is distributed as a standalone binary.
 
 > [!NOTE]
-> SKERNEL is under active development. It provides the `new`, `composer`, `run`, `build`, `package`, `clean`, and `self-update` commands. Its console also offers SKERNEL's `help` and `list` commands, Symfony Console's `completion` command, and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
+> SKERNEL is under active development. It provides the `new`, `composer`, `run`, `build`, `package`, `clean`, and `self-update` commands. Its console also offers the `help`, `list`, and `completion` commands and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
 
 ## Installation
 
@@ -41,17 +41,25 @@ In fish, add it to `~/.config/fish/config.fish`:
 eval "$(skernel completion fish)"
 ```
 
-Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel help completion` also describes installing the script as a file.
+Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel completion --help` also describes installing the script as a file.
 
 ## Console
 
-Running SKERNEL without a command, or with `list`, prints the SKERNEL logo above the plain-text overview of the available commands. The raw, JSON, XML, and Markdown listings, namespace listings, and command help omit the logo. `--version` prints `SKERNEL`, followed by the version when the package declares one.
+Running SKERNEL without a command prints the overview: the SKERNEL logo, the usage, the options, and the commands. `--help`, `help`, and `list` print the same. `--help` after a command, or `help` before its name, explains that command and gives examples:
+
+```bash
+skernel --help
+skernel composer --help
+skernel help composer
+```
+
+The raw, JSON, XML, and Markdown listings, namespace listings, and command help omit the logo. `--version` prints `SKERNEL`, followed by the version when the package declares one.
 
 SKERNEL writes log records of WARNING and above, including the framework's exception reports, to STDERR, so STDOUT carries only command output; for example, `list --format=json` writes plain JSON to STDOUT.
 
 On a terminal that supports colors, SKERNEL colors its output: a command's result is green, notices such as a fallback or a restart are yellow, errors are shown on red, and log records color their level. The output of Composer and static-php-cli that SKERNEL shows is colored exactly when SKERNEL's own output is. Output into a pipe or a file stays plain text. `--ansi` forces colors and `--no-ansi` turns them off; the `NO_COLOR` and `FORCE_COLOR` environment variables are honored.
 
-A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's synopsis when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
+A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's usage, such as `skernel new [--composer COMPOSER] [--] <directory>`, when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
 
 Commands work on the SuperKernel application in the current directory, or in the directory given with the global `-d`/`--working-dir` option.
 
@@ -147,7 +155,7 @@ A request for a release index, a list, or a digest that receives no response or 
 ### new
 
 ```text
-new <directory> [--composer=<binary>]
+skernel new <directory> [--composer=<binary>]
 ```
 
 `new` creates a project in `<directory>`, a path relative to the global `-d`/`--working-dir` option or the current directory, from the [`super-kernel/skeleton`](https://github.com/super-kernel/skeleton) package with Composer's `create-project` command. Platform requirements are not checked against the PHP that runs Composer, because the project runs on its managed PHP.
@@ -165,7 +173,7 @@ A directory that exists and is not empty, a Composer that is not found or fails,
 ### composer
 
 ```text
-composer [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel composer [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
 `composer` runs Composer in the project directory with the given arguments, so that the project's dependencies change without a PHP or a Composer on the machine. Options for Composer go after `--`, as in `skernel composer -- require monolog/monolog -W`; arguments alone need none, as in `skernel composer update`. The project needs a `composer.json` but no installed dependencies, so `skernel composer install` works in a fresh clone.
@@ -183,7 +191,7 @@ A missing `composer.json`, an invalid configuration file, or a Composer or manag
 ### run
 
 ```text
-run [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel run [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
 `run` builds the project as `build` does and then runs it from source with its managed PHP, in a separate process in the project directory. `<arguments>` go to the application, so `run swoole:start` starts its Swoole server; put options for the application after `--`. Unless the project watches, SKERNEL exits with the application's exit status.
@@ -195,7 +203,7 @@ SIGINT and SIGTERM stop the application before SKERNEL exits. The failures of `b
 ### clean
 
 ```text
-clean [-d|--working-dir=<dir>]
+skernel clean [-d|--working-dir=<dir>]
 ```
 
 `clean` removes the project's `target/` directory and its `<vendor>/.cache` build artifacts, and says what it removed. A package written elsewhere through the `package.output` setting stays. The project's dependencies do not have to be installed.
@@ -203,7 +211,7 @@ clean [-d|--working-dir=<dir>]
 ### self-update
 
 ```text
-self-update
+skernel self-update
 ```
 
 `self-update` replaces a standalone SKERNEL with the binary of the [latest GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest), named `skernel-<platform>`, such as `skernel-linux-x86_64`. The download is verified against the SHA-256 digest that GitHub reports for it, and the binary keeps its permissions. When SKERNEL already has that version, nothing is downloaded; any other version is replaced.
@@ -213,7 +221,7 @@ Running from source, a latest release that cannot be read or has no verified bin
 ### build
 
 ```text
-build [-d|--working-dir=<dir>]
+skernel build [-d|--working-dir=<dir>]
 ```
 
 `build` generates the build artifacts that the application loads at start and writes them to the project's `<vendor>/.cache` directory, honouring its `config.vendor-dir`: the package records with their class maps, the attributes collected from those classes, a build stamp, and whatever the project's components write when the build publishes `SuperKernel\Event\ApplicationBuild`, such as the prepared proxies of `super-kernel/aop`. A SuperKernel application started without them, or with artifacts from an older `composer.lock`, stops with a message that names `skernel build`. The project must have its dependencies installed, including `super-kernel/metadata`, `super-kernel/context`, and `super-kernel/di`, and the build covers the packages of that installation.
@@ -241,7 +249,7 @@ When the project's `super-kernel/metadata` uses another build protocol, the buil
 ### package
 
 ```text
-package [-d|--working-dir=<dir>]
+skernel package [-d|--working-dir=<dir>]
 ```
 
 `package` turns the project into a standalone executable binary, or into a PHAR when `package.phar` is `true`. It works on a temporary copy of the project, so the project itself is not changed:

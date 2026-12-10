@@ -22,6 +22,8 @@ use function sprintf;
 #[AttributeCommand(name: 'clean', description: "Remove the project's build output and build artifacts")]
 final class CleanCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(private readonly ProjectLocator $projectLocator)
     {
         parent::__construct();

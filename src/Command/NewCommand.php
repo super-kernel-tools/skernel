@@ -35,6 +35,8 @@ use function sprintf;
 #[AttributeCommand(name: 'new', description: 'Create a project from the SuperKernel skeleton')]
 final class NewCommand extends Command
 {
+    use ProgramUsage;
+
     private const string SKELETON = 'super-kernel/skeleton';
 
     public function __construct(private readonly ComposerLocator $composerLocator)
