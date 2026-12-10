@@ -7,6 +7,7 @@ namespace Src\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Toolchain\Download;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process;
 
 use function base64_encode;
@@ -93,7 +94,7 @@ final class DownloadProxyTest extends TestCase
     {
         self::assertSame(
             'http://skernel.invalid/release?version=1 Basic ' . base64_encode('user:secret'),
-            Download::contents('http://skernel.invalid/release?version=1'),
+            Download::contents('http://skernel.invalid/release?version=1', new NullOutput()),
         );
     }
 }

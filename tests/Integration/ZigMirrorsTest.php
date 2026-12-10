@@ -9,6 +9,7 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\Home;
 use Src\Toolchain\ZigMirrors;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process;
 
 use function array_map;
@@ -158,6 +159,7 @@ final class ZigMirrorsTest extends ToolchainTestCase
             self::ASSET,
             $this->home . '/' . self::ASSET,
             hash('sha256', self::ARCHIVE),
+            new NullOutput(),
         );
     }
 

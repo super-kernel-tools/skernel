@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use Composer\Semver\Semver;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
 use UnexpectedValueException;
 
@@ -46,7 +47,7 @@ final readonly class ExtensionVersions
      *
      * @throws RuntimeException When PECL cannot be read and nothing is cached, or lists no accepted stable release
      */
-    public function select(ExtensionRequirements $extensions): array
+    public function select(ExtensionRequirements $extensions, OutputInterface $output): array
     {
         $versions = [];
 
@@ -55,11 +56,12 @@ final readonly class ExtensionVersions
                 continue;
             }
 
-            $releases = $this->cache->get('pecl-releases', $name, static function () use ($name): array {
+            $releases = $this->cache->get('pecl-releases', $name, static function () use ($name, $output): array {
                 $url = sprintf(self::RELEASES, $name);
 
                 try {
-                    preg_match_all('~<r><v>([^<]+)</v><s>stable</s></r>~', Download::contents($url), $matches);
+                    $listing = Download::contents($url, $output);
+                    preg_match_all('~<r><v>([^<]+)</v><s>stable</s></r>~', $listing, $matches);
                 } catch (RuntimeException $exception) {
                     throw new RuntimeException(
                         sprintf('Unable to read the releases of %s from PECL.', $name),

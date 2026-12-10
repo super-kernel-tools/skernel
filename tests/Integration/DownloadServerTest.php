@@ -9,12 +9,18 @@ use Src\Filesystem\Directory;
 use Src\Toolchain\Download;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
 
+use function clearstatcache;
 use function count;
+use function dirname;
 use function fclose;
 use function file;
 use function file_put_contents;
+use function filesize;
 use function fsockopen;
 use function getenv;
 use function glob;
@@ -23,15 +29,18 @@ use function hrtime;
 use function is_string;
 use function mkdir;
 use function putenv;
+use function sprintf;
 use function stream_socket_get_name;
 use function stream_socket_server;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
 use function usleep;
+use function var_export;
 
 use const FILE_IGNORE_NEW_LINES;
 use const PHP_BINARY;
+use const SIGINT;
 
 /**
  * Downloads from a local PHP server that answers each path with a failure SKERNEL must tell apart.
@@ -65,6 +74,12 @@ final class DownloadServerTest extends TestCase
             case '/interrupted':
                 header('Content-Length: 1000000');
                 echo 'runtime';
+                break;
+            case '/stalling':
+                header('Content-Length: 1000000');
+                echo str_repeat('x', 500000);
+                flush();
+                sleep(30);
                 break;
             default:
                 echo 'runtime';
@@ -118,7 +133,10 @@ final class DownloadServerTest extends TestCase
 
     public function testRetriesAServerErrorUntilTheServerAnswers(): void
     {
-        self::assertSame('digest', Download::contents('http://' . $this->address . '/recovering'));
+        $output = new BufferedOutput();
+
+        self::assertSame('digest', Download::contents('http://' . $this->address . '/recovering', $output));
+        self::assertSame("127.0.0.1 answered with status 503; trying again (2 of 3).\n", $output->fetch());
         self::assertSame([
             '/recovering',
             '/recovering',
@@ -128,7 +146,7 @@ final class DownloadServerTest extends TestCase
     public function testReportsAMissingFileWithoutRetrying(): void
     {
         try {
-            Download::contents('http://' . $this->address . '/missing');
+            Download::contents('http://' . $this->address . '/missing', new NullOutput());
             self::fail('A missing file must be reported as not found.');
         } catch (DownloadNotFoundException $exception) {
             self::assertSame('Unable to download http://' . $this->address . '/missing.', $exception->getMessage());
@@ -142,7 +160,7 @@ final class DownloadServerTest extends TestCase
     public function testDoesNotRetryAnotherClientError(): void
     {
         try {
-            Download::contents('http://' . $this->address . '/forbidden');
+            Download::contents('http://' . $this->address . '/forbidden', new NullOutput());
             self::fail('A refused request must fail.');
         } catch (RuntimeException $exception) {
             self::assertNotInstanceOf(DownloadNotFoundException::class, $exception);
@@ -157,10 +175,11 @@ final class DownloadServerTest extends TestCase
     public function testGivesUpAfterThreeAttemptsWithoutAResponse(): void
     {
         $address = $this->freeAddress();
+        $output = new BufferedOutput();
         $started = hrtime(true);
 
         try {
-            Download::contents('http://' . $address . '/runtime');
+            Download::contents('http://' . $address . '/runtime', $output);
             self::fail('A server that never answers must fail the download.');
         } catch (RuntimeException $exception) {
             self::assertNotInstanceOf(DownloadNotFoundException::class, $exception);
@@ -168,17 +187,93 @@ final class DownloadServerTest extends TestCase
         }
 
         self::assertGreaterThanOrEqual(3.0, (hrtime(true) - $started) / 1e9);
+        self::assertSame(
+            "127.0.0.1 did not answer; trying again (2 of 3).\n127.0.0.1 did not answer; trying again (3 of 3).\n",
+            $output->fetch(),
+        );
     }
 
     public function testPublishesAFileWhoseDownloadIsComplete(): void
     {
+        $output = new BufferedOutput();
+
         Download::file(
             'http://' . $this->address . '/runtime',
             $this->directory . '/target',
             hash('sha256', 'runtime'),
+            'the runtime',
+            $output,
         );
 
         self::assertStringEqualsFile($this->directory . '/target', 'runtime');
+        self::assertSame("Downloading the runtime from 127.0.0.1.\n", $output->fetch());
+    }
+
+    public function testGivesUpADownloadThatStalls(): void
+    {
+        $output = new BufferedOutput(OutputInterface::VERBOSITY_NORMAL, true);
+
+        try {
+            Download::file(
+                'http://' . $this->address . '/stalling',
+                $this->directory . '/target',
+                hash('sha256', 'runtime'),
+                'the runtime',
+                $output,
+                stallSeconds: 4,
+            );
+            self::fail('A download that receives nothing more must be given up.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'The download of http://' . $this->address . '/stalling received nothing for 4 seconds after 0.5 MB.',
+                $exception->getMessage(),
+            );
+        }
+
+        $shown = $output->fetch();
+        self::assertStringContainsString('  0.5 MB of 1.0 MB [', $shown);
+        self::assertStringContainsString('no data for 3 s', $shown);
+        self::assertSame([], glob($this->directory . '/.download-*'));
+        self::assertFileDoesNotExist($this->directory . '/target');
+    }
+
+    public function testRemovesTheTemporaryFileWhenASignalStopsTheDownload(): void
+    {
+        $script = $this->directory . '/download.php';
+        self::assertNotFalse(file_put_contents($script, sprintf(
+            '<?php require %s; %s::file(%s, %s, %s, %s, new %s());',
+            var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true),
+            Download::class,
+            var_export('http://' . $this->address . '/stalling', true),
+            var_export($this->directory . '/target', true),
+            var_export(hash('sha256', 'runtime'), true),
+            var_export('the runtime', true),
+            NullOutput::class,
+        )));
+        $process = new Process([
+            PHP_BINARY,
+            $script,
+        ]);
+        $process->start();
+
+        for ($attempt = 0; 200 > $attempt; ++$attempt) {
+            $files = glob($this->directory . '/.download-*');
+
+            if ([] !== $files && false !== $files && 500_000 === filesize($files[0])) {
+                break;
+            }
+
+            clearstatcache();
+            usleep(20_000);
+        }
+
+        self::assertCount(1, (array) glob($this->directory . '/.download-*'));
+        $process->signal(SIGINT);
+
+        self::assertSame(128 + SIGINT, $process->wait());
+        self::assertSame('', $process->getOutput() . $process->getErrorOutput());
+        self::assertSame([], glob($this->directory . '/.download-*'));
+        self::assertFileDoesNotExist($this->directory . '/target');
     }
 
     public function testReportsAnInterruptedDownloadInsteadOfItsChecksum(): void
@@ -188,6 +283,8 @@ final class DownloadServerTest extends TestCase
                 'http://' . $this->address . '/interrupted',
                 $this->directory . '/target',
                 hash('sha256', 'runtime'),
+                'the runtime',
+                new NullOutput(),
             );
             self::fail('A download shorter than its announced length must be rejected.');
         } catch (RuntimeException $exception) {

@@ -6,6 +6,8 @@ namespace Src\Toolchain;
 
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Output\OutputInterface;
 
 use function dirname;
 use function fclose;
@@ -13,6 +15,8 @@ use function feof;
 use function file_exists;
 use function file_get_contents;
 use function fopen;
+use function fread;
+use function fwrite;
 use function hash_equals;
 use function hash_file;
 use function hrtime;
@@ -22,22 +26,29 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function parse_url;
+use function pcntl_async_signals;
+use function pcntl_signal;
+use function pcntl_signal_get_handler;
 use function preg_match;
 use function rename;
 use function sleep;
 use function sprintf;
 use function stream_context_create;
-use function stream_copy_to_stream;
 use function stream_get_meta_data;
+use function stream_set_timeout;
+use function strlen;
 use function tempnam;
 use function unlink;
 
+use const PHP_URL_HOST;
 use const PHP_URL_PATH;
 use const PHP_URL_SCHEME;
+use const SIGINT;
+use const SIGTERM;
 
 /**
  * Downloads over HTTPS through the proxy the environment names, following redirects, and publishes verified files by
- * atomic rename.
+ * atomic rename. The output shows what it waits for, so that a slow or broken network never looks like a hang.
  */
 final class Download
 {
@@ -45,21 +56,22 @@ final class Download
 
     private const int ATTEMPTS = 3;
 
+    /** The timeout is the seconds that a server has to accept a connection and to begin its answer. */
     private const array HTTP_OPTIONS = [
         'follow_location' => 1,
-        'timeout'         => 60,
+        'timeout'         => 20,
         'user_agent'      => 'skernel',
     ];
 
     /**
      * Reads a URL. An HTTP request that receives no response or a server error is tried again, after one second and
-     * then after two, up to three attempts in all; an answer such as a missing file is final.
+     * then after two, up to three attempts in all, and the output says so; an answer such as a missing file is final.
      *
      * @throws DownloadNotFoundException When the server answers that the URL does not exist, or a local file is
      *                                   missing
      * @throws RuntimeException          When the URL cannot be read or the proxy variable is invalid
      */
-    public static function contents(string $url): string
+    public static function contents(string $url, OutputInterface $output): string
     {
         $context = stream_context_create([
             'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
@@ -86,78 +98,98 @@ final class Download
                 throw new RuntimeException(sprintf('Unable to download %s.', $url));
             }
 
+            $output->writeln(sprintf(
+                '<comment>%s %s; trying again (%d of %d).</comment>',
+                OutputFormatter::escape((string) parse_url($url, PHP_URL_HOST)),
+                null === $status ? 'did not answer' : 'answered with status ' . $status,
+                $attempt + 1,
+                self::ATTEMPTS,
+            ));
             sleep($attempt);
         }
     }
 
     /**
-     * Writes the download to a temporary file beside the target and renames it once its SHA-256 digest matches.
+     * Writes the download to a temporary file beside the target and renames it once its SHA-256 digest matches. The
+     * output names the download and shows its progress; SIGINT and SIGTERM remove the temporary file.
      *
-     * @param int $minimumSpeed The bytes per second the download must average once $graceSeconds have passed, or 0 for
-     *                          no minimum
+     * @param string $description  What is downloaded, such as "Composer 2.9.0"
+     * @param int    $minimumSpeed The bytes per second the download must average once $graceSeconds have passed, or 0
+     *                             for no minimum
+     * @param int    $stallSeconds The seconds without data after which the download is given up
      *
-     * @throws RuntimeException When the URL cannot be read, the proxy variable is invalid, the download is too slow or
-     *                          ends before the length the server announced, the digest differs, or the file cannot be
-     *                          published
+     * @throws RuntimeException When the URL cannot be read, the proxy variable is invalid, the download is too slow,
+     *                          stalls, or ends before the length the server announced, the digest differs, or the file
+     *                          cannot be published
      */
     public static function file(
-        string $url,
-        string $target,
-        string $sha256,
-        int    $minimumSpeed = 0,
-        int    $graceSeconds = 10,
+        string          $url,
+        string          $target,
+        string          $sha256,
+        string          $description,
+        OutputInterface $output,
+        int             $minimumSpeed = 0,
+        int             $graceSeconds = 10,
+        int             $stallSeconds = 60,
     ): void
     {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $output->writeln(
+            sprintf('Downloading %s%s.', $description, '' === $host ? '' : ' from ' . $host),
+            OutputInterface::OUTPUT_RAW,
+        );
+        $started = hrtime(true);
+        // The connection comes before the temporary file, which a signal could not remove while the server is silent.
+        $source = @fopen($url, 'rb', false, stream_context_create([
+            'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
+        ]));
+
+        if (false === $source) {
+            throw new RuntimeException(sprintf('Unable to download %s.', $url));
+        }
+
         $temporary = @tempnam(dirname($target), '.download-');
 
         if (false === $temporary) {
+            fclose($source);
+
             throw new RuntimeException(sprintf('Unable to create a temporary file beside %s.', $target));
         }
 
+        $length = self::length(stream_get_meta_data($source)['wrapper_data'] ?? null);
+        $progress = new DownloadProgress($output, $length);
+        $handlers = [];
+        pcntl_async_signals(true);
+
+        foreach ([
+            SIGINT,
+            SIGTERM,
+        ] as $signal) {
+            $handlers[$signal] = pcntl_signal_get_handler($signal);
+            pcntl_signal($signal, static function (int $signal) use ($progress, $temporary): never {
+                $progress->finish();
+                @unlink($temporary);
+
+                exit(128 + $signal);
+            });
+        }
+
         try {
-            $started = hrtime(true);
-            $source = @fopen($url, 'rb', false, stream_context_create([
-                'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
-            ]));
-            $destination = @fopen($temporary, 'wb');
-
-            if (false === $source || false === $destination) {
-                throw new RuntimeException(sprintf('Unable to download %s.', $url));
-            }
-
-            $copied = 0;
-
-            do {
-                $chunk = @stream_copy_to_stream($source, $destination, self::CHUNK);
-
-                if (false === $chunk) {
-                    break;
-                }
-
-                $copied += $chunk;
-                $elapsed = (hrtime(true) - $started) / 1e9;
-
-                if (0 < $minimumSpeed && $graceSeconds <= $elapsed && $copied < $minimumSpeed * $elapsed) {
-                    throw new RuntimeException(sprintf('The download of %s is too slow.', $url));
-                }
-            } while (0 < $chunk);
-
-            $length = self::length(stream_get_meta_data($source)['wrapper_data'] ?? null);
-            $complete = false !== $chunk && (null === $length ? feof($source) : $length <= $copied);
-            fclose($source);
-            fclose($destination);
-
-            if (!$complete) {
-                throw new RuntimeException(null === $length ? sprintf(
-                    'The download of %s was interrupted after %.1f MB.',
+            try {
+                self::receive(
+                    $source,
+                    $temporary,
                     $url,
-                    $copied / 1e6,
-                ) : sprintf(
-                    'The download of %s was interrupted after %.1f MB of %.1f MB.',
-                    $url,
-                    $copied / 1e6,
-                    $length / 1e6,
-                ));
+                    $length,
+                    $progress,
+                    $started,
+                    $minimumSpeed,
+                    $graceSeconds,
+                    $stallSeconds,
+                );
+            } finally {
+                $progress->finish();
+                fclose($source);
             }
 
             if (!hash_equals($sha256, (string) hash_file('sha256', $temporary))) {
@@ -171,6 +203,95 @@ final class Download
             if (is_file($temporary)) {
                 @unlink($temporary);
             }
+
+            foreach ($handlers as $signal => $handler) {
+                pcntl_signal($signal, $handler);
+            }
+        }
+    }
+
+    /**
+     * Copies an open download into a file, and shows its progress also while nothing arrives.
+     *
+     * @param resource $source
+     * @param int|null $length  The length that the server announced, if any
+     * @param int      $started When the download began, in nanoseconds of hrtime()
+     *
+     * @throws RuntimeException When the download is too slow, stalls, or ends early, or the file cannot be written
+     */
+    private static function receive(
+        mixed            $source,
+        string           $file,
+        string           $url,
+        ?int             $length,
+        DownloadProgress $progress,
+        int              $started,
+        int              $minimumSpeed,
+        int              $graceSeconds,
+        int              $stallSeconds,
+    ): void
+    {
+        $destination = @fopen($file, 'wb');
+
+        if (false === $destination) {
+            throw new RuntimeException(sprintf('Unable to write %s.', $file));
+        }
+
+        $received = 0;
+        $arrived = hrtime(true);
+        // A read returns after a second without data, so that the progress can tell that nothing arrives.
+        @stream_set_timeout($source, 1);
+
+        try {
+            while (null === $length || $received < $length) {
+                $data = @fread($source, self::CHUNK);
+                $now = hrtime(true);
+                $silence = 0.0;
+
+                if (false !== $data && '' !== $data) {
+                    if (strlen($data) !== @fwrite($destination, $data)) {
+                        throw new RuntimeException(sprintf('Unable to write %s.', $file));
+                    }
+
+                    $received += strlen($data);
+                    $arrived = $now;
+                } elseif (stream_get_meta_data($source)['timed_out']) {
+                    $silence = ($now - $arrived) / 1e9;
+                } else {
+                    break;
+                }
+
+                $progress->advance($received, $silence);
+                $elapsed = ($now - $started) / 1e9;
+
+                if (0 < $minimumSpeed && $graceSeconds <= $elapsed && $received < $minimumSpeed * $elapsed) {
+                    throw new RuntimeException(sprintf('The download of %s is too slow.', $url));
+                }
+
+                if ($stallSeconds <= $silence) {
+                    throw new RuntimeException(sprintf(
+                        'The download of %s received nothing for %d seconds after %.1f MB.',
+                        $url,
+                        $stallSeconds,
+                        $received / 1e6,
+                    ));
+                }
+            }
+        } finally {
+            fclose($destination);
+        }
+
+        if (null === $length ? !feof($source) : $received < $length) {
+            throw new RuntimeException(null === $length ? sprintf(
+                'The download of %s was interrupted after %.1f MB.',
+                $url,
+                $received / 1e6,
+            ) : sprintf(
+                'The download of %s was interrupted after %.1f MB of %.1f MB.',
+                $url,
+                $received / 1e6,
+                $length / 1e6,
+            ));
         }
     }
 

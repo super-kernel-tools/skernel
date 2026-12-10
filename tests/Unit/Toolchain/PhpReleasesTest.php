@@ -9,6 +9,7 @@ use Src\Toolchain\Home;
 use Src\Toolchain\PhpReleases;
 use Src\Toolchain\ReleaseIndex;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function array_map;
 use function file_put_contents;
@@ -20,7 +21,7 @@ final class PhpReleasesTest extends ToolchainTestCase
 {
     public function testKeepsAnExactVersionWithoutAskingPhpNet(): void
     {
-        self::assertSame('8.4.27', $this->releases()->resolve('8.4.27', '>=8.5'));
+        self::assertSame('8.4.27', $this->releases()->resolve('8.4.27', '>=8.5', new NullOutput()));
     }
 
     public function testResolvesAMinorVersionToItsLatestRelease(): void
@@ -31,7 +32,7 @@ final class PhpReleasesTest extends ToolchainTestCase
             ],
         ]);
 
-        self::assertSame('8.4.27', $this->releases()->resolve('8.4', null));
+        self::assertSame('8.4.27', $this->releases()->resolve('8.4', null, new NullOutput()));
     }
 
     public function testSelectsTheLatestSupportedReleaseThatSatisfiesTheRequirement(): void
@@ -52,8 +53,8 @@ final class PhpReleasesTest extends ToolchainTestCase
             ],
         ]);
 
-        self::assertSame('8.4.27', $this->releases()->resolve(null, '>=8.4.27 <8.5'));
-        self::assertSame('8.5.12', $this->releases()->resolve(null, null));
+        self::assertSame('8.4.27', $this->releases()->resolve(null, '>=8.4.27 <8.5', new NullOutput()));
+        self::assertSame('8.5.12', $this->releases()->resolve(null, null, new NullOutput()));
     }
 
     public function testRejectsARequirementThatNoSupportedReleaseSatisfies(): void
@@ -73,7 +74,7 @@ final class PhpReleasesTest extends ToolchainTestCase
             'No supported PHP release satisfies the requirement ^7.4; set "php" in skernel.json.',
         );
 
-        $this->releases()->resolve(null, '^7.4');
+        $this->releases()->resolve(null, '^7.4', new NullOutput());
     }
 
     private function releases(): PhpReleases

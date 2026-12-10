@@ -16,6 +16,7 @@ use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\NullOutput;
 
 use function dirname;
 use function file;
@@ -39,13 +40,13 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $directory = $provider->directory('8.4.27', new ExtensionRequirements([
             'phar',
             'swoole',
-        ]));
+        ]), new NullOutput());
 
         self::assertSame($this->home . '/runtimes/' . Platform::current() . '/php-8.4.27', dirname($directory));
         self::assertMatchesRegularExpression('/\/[0-9a-f]{16}\z/', $directory);
         self::assertNotSame($directory, $provider->directory('8.4.27', new ExtensionRequirements([
             'phar',
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testReusesAPublishedRuntimeWithoutRunningStaticPhpCli(): void
@@ -53,7 +54,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $provider = $this->provider();
         $directory = $provider->directory('8.4.27', new ExtensionRequirements([
             'phar',
-        ]));
+        ]), new NullOutput());
         self::assertTrue(mkdir($directory, 0o700, true));
         self::assertTrue(touch($directory . '/manifest.json'));
         $output = new BufferedOutput();
@@ -75,7 +76,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $extensions = new ExtensionRequirements([
             'phar',
         ]);
-        $directory = $provider->directory('8.4.27', $extensions);
+        $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
         $this->publishPrebuilt(new Runtime('8.4.27', $directory . '/php', $directory . '/micro.sfx'), [
             'phar',
         ]);
@@ -119,7 +120,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $extensions = new ExtensionRequirements([
             'phar',
         ]);
-        $directory = $provider->directory('8.4.27', $extensions);
+        $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
         // A manifest that could not be installed proves that the published runtime is never read.
         $this->publishPrebuilt(new Runtime('8.4.27', $directory . '/php', $directory . '/micro.sfx'), [
             'swoole',
@@ -198,7 +199,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
     public function testNamesARuntimeByItsSelectedVersionsAndNotTheirConstraints(): void
     {
         $provider = $this->provider();
-        $directory = $provider->directory('8.4.27', $this->swoole());
+        $directory = $provider->directory('8.4.27', $this->swoole(), new NullOutput());
 
         self::assertSame($directory, $provider->directory('8.4.27', new ExtensionRequirements([
             'swoole',
@@ -207,14 +208,14 @@ final class RuntimeProviderTest extends ToolchainTestCase
                 '^6.2',
                 '<6.3',
             ],
-        ])));
+        ]), new NullOutput()));
         self::assertNotSame($directory, $provider->directory('8.4.27', new ExtensionRequirements([
             'swoole',
         ], [
             'swoole' => [
                 '<6.2.4',
             ],
-        ])));
+        ]), new NullOutput()));
     }
 
     public function testNamesARuntimeByTheConstraintsOfAnExtensionWithNoSelectedVersion(): void
@@ -228,14 +229,14 @@ final class RuntimeProviderTest extends ToolchainTestCase
                 'mongodb' => [
                     '^1.0',
                 ],
-            ])),
+            ]), new NullOutput()),
             $provider->directory('8.4.27', new ExtensionRequirements([
                 'mongodb',
             ], [
                 'mongodb' => [
                     '^2.0',
                 ],
-            ])),
+            ]), new NullOutput()),
         );
     }
 

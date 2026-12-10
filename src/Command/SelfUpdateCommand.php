@@ -11,6 +11,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function sprintf;
@@ -54,7 +55,11 @@ final class SelfUpdateCommand extends Command
             throw new RuntimeException('SKERNEL is running from source; update it with Git instead.');
         }
 
-        $tag = $this->selfUpdater->update($binary, (string) $this->getApplication()?->getVersion());
+        $tag = $this->selfUpdater->update(
+            $binary,
+            (string) $this->getApplication()?->getVersion(),
+            $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output,
+        );
 
         if (null === $tag) {
             $output->writeln('<info>SKERNEL is up to date.</info>');

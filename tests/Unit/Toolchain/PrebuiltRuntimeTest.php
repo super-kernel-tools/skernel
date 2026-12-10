@@ -85,7 +85,8 @@ final class PrebuiltRuntimeTest extends ToolchainTestCase
         ]), $output));
 
         self::assertSame(
-            'The prebuilt runtimes could not be reached: Unable to download ' . $releases . 'php-8.4.27/php-8.4.27-'
+            "127.0.0.1 did not answer; trying again (2 of 3).\n127.0.0.1 did not answer; trying again (3 of 3).\n"
+            . 'The prebuilt runtimes could not be reached: Unable to download ' . $releases . 'php-8.4.27/php-8.4.27-'
             . Platform::current() . '-' . basename(dirname($runtime->php)) . '.tar.gz.sha256. Building PHP 8.4.27 for '
             . Platform::current() . " with the extensions phar with static-php-cli.\n",
             $output->fetch(),

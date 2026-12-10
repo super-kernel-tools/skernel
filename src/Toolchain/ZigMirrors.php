@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Toolchain;
 
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
 use function explode;
@@ -43,13 +44,19 @@ final readonly class ZigMirrors
      * @throws RuntimeException When neither a mirror nor ziglang.org serves the archive with its digest, the proxy
      *                          variable is invalid, or the file cannot be published
      */
-    public function download(string $version, string $asset, string $target, string $sha256): void
+    public function download(
+        string          $version,
+        string          $asset,
+        string          $target,
+        string          $sha256,
+        OutputInterface $output,
+    ): void
     {
         try {
-            $mirrors = $this->cache->get('zig-mirrors', 'community', static function (): array {
+            $mirrors = $this->cache->get('zig-mirrors', 'community', static function () use ($output): array {
                 $mirrors = [];
 
-                foreach (explode("\n", Download::contents(self::LIST)) as $line) {
+                foreach (explode("\n", Download::contents(self::LIST, $output)) as $line) {
                     $mirror = rtrim(trim($line), '/');
 
                     if (str_starts_with($mirror, 'https://')) {
@@ -65,10 +72,18 @@ final readonly class ZigMirrors
 
         $mirrors = is_array($mirrors) ? array_filter($mirrors, is_string(...)) : [];
         shuffle($mirrors);
+        $description = 'Zig ' . $version;
 
         foreach ($mirrors as $mirror) {
             try {
-                Download::file($mirror . '/' . $asset . '?source=skernel', $target, $sha256, self::MINIMUM_SPEED);
+                Download::file(
+                    $mirror . '/' . $asset . '?source=skernel',
+                    $target,
+                    $sha256,
+                    $description,
+                    $output,
+                    self::MINIMUM_SPEED,
+                );
 
                 return;
             } catch (RuntimeException) {
@@ -76,6 +91,6 @@ final readonly class ZigMirrors
             }
         }
 
-        Download::file(self::RELEASES . $version . '/' . $asset, $target, $sha256);
+        Download::file(self::RELEASES . $version . '/' . $asset, $target, $sha256, $description, $output);
     }
 }

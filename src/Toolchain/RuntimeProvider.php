@@ -73,7 +73,7 @@ final readonly class RuntimeProvider
         $home = $this->home->directory();
         $platform = Platform::current();
         $list = implode(',', $extensions->names);
-        $directory = $this->directory($version, $extensions);
+        $directory = $this->directory($version, $extensions, $output);
         $php = str_starts_with($platform, 'windows-') ? 'php.exe' : 'php';
         $runtime = new Runtime($version, $directory . '/' . $php, $directory . '/micro.sfx');
 
@@ -87,7 +87,7 @@ final readonly class RuntimeProvider
 
         $sources = [];
 
-        foreach ($this->extensionVersions->select($extensions) as $name => $selected) {
+        foreach ($this->extensionVersions->select($extensions, $output) as $name => $selected) {
             $sources[] = '--custom-url=' . $name . ':' . $this->extensionVersions->archive($name, $selected);
         }
 
@@ -177,9 +177,9 @@ final readonly class RuntimeProvider
      * @throws RuntimeException When the home directory cannot be located, the platform is unsupported, or no accepted
      *                          extension version can be selected
      */
-    public function directory(string $version, ExtensionRequirements $extensions): string
+    public function directory(string $version, ExtensionRequirements $extensions, OutputInterface $output): string
     {
-        $selected = $this->extensionVersions->select($extensions);
+        $selected = $this->extensionVersions->select($extensions, $output);
         $key = substr(hash('sha256', implode("\0", [
             implode(',', $extensions->names),
             $this->staticPhpCli->toolchain(),
