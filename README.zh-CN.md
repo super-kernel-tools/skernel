@@ -19,6 +19,30 @@ chmod +x skernel
 ./skernel --version
 ```
 
+### Shell 补全
+
+SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。先让 `skernel` 位于 `PATH` 中，再把对应的一行加入所用 shell 的配置文件，然后打开新的 shell。
+
+bash 加入 `~/.bashrc`，脚本需要 `bash-completion` 软件包：
+
+```bash
+eval "$(skernel completion bash)"
+```
+
+zsh 加入 `~/.zshrc`，放在 `compinit` 之后：
+
+```zsh
+eval "$(skernel completion zsh)"
+```
+
+fish 加入 `~/.config/fish/config.fish`：
+
+```fish
+eval "$(skernel completion fish)"
+```
+
+每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel help completion` 还说明了如何把脚本安装成文件。
+
 ## 控制台
 
 不带命令运行 SKERNEL，或运行 `list` 时，纯文本的命令总览上方会打印 SKERNEL 标志。raw、JSON、XML 和 Markdown 格式的列表、按命名空间列出的列表以及命令帮助都不打印标志。`--version` 输出 `SKERNEL`，包声明了版本时后面跟上版本号。
@@ -244,7 +268,7 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 环境要求
 
-- PHP `>=8.4.27 <8.5`，并带有 `openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
+- PHP `>=8.4.27 <8.5`，并带有 `filter`、`openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
 - 首次需要某个受管 PHP 时需要联网；不下载预构建版本而在本机构建时，还需要 static-php-cli 的构建工具，详见[受管 PHP](#受管-php)。
 
 ## 从源码运行

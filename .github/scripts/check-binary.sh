@@ -35,6 +35,18 @@ fi
 
 env -i "$binary" list --raw
 
+# A shell asks for completions with the words typed so far, here only the program's name. Symfony Console answers with
+# PHP functions that no other command uses, so this finds an extension that SKERNEL does not declare.
+status=0
+commands=$(env -i "$binary" _complete --no-interaction -sbash -c1 -a1 -iskernel 2>"$work/completion.log") || status=$?
+if [ "$status" -ne 0 ] || [ -s "$work/completion.log" ] || ! echo "$commands" | grep -qx new; then
+    cat "$work/completion.log" >&2
+    echo "SKERNEL did not complete its commands (exit status $status)." >&2
+    exit 1
+fi
+
+env -i "$binary" completion bash >/dev/null
+
 "$binary" new "$work/app"
 printf '{"package": {"output": "%s"}}\n' "$work/app-binary" >"$work/app/skernel.json"
 "$binary" build -d "$work/app"

@@ -17,6 +17,7 @@ use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 
+use function array_diff;
 use function array_filter;
 use function chmod;
 use function dirname;
@@ -106,6 +107,25 @@ final class BootstrapTest extends TestCase
 
         self::assertSame(0, $status);
         self::assertSame('SKERNEL', $listing['application']['name']);
+    }
+
+    public function testShellCompletionSuggestsTheCommands(): void
+    {
+        $output = $this->bootstrap('_complete --no-interaction -sbash -c1 -a1 -iskernel', $status);
+
+        self::assertSame(0, $status, implode("\n", $output));
+        self::assertSame([], array_diff([
+            'build',
+            'clean',
+            'completion',
+            'composer',
+            'help',
+            'list',
+            'new',
+            'package',
+            'run',
+            'self-update',
+        ], $output));
     }
 
     public function testSkippedClassesOfSKERNELItselfAreNotWritten(): void

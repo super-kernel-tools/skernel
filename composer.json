@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": ">=8.4.27 <8.5",
+        "ext-filter": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
         "ext-phar": "*",
