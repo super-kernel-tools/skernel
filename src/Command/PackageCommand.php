@@ -39,6 +39,8 @@ use function unlink;
 #[AttributeCommand(name: 'package', description: 'Package the project as a standalone binary or a PHAR')]
 final class PackageCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectLocator      $projectLocator,
         private readonly ConfigurationLoader $configurationLoader,
@@ -50,6 +52,25 @@ final class PackageCommand extends Command
     )
     {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>package</info> command packages the project as a standalone binary that
+            needs no PHP:
+
+              <info>skernel package</info>
+
+            It works on a copy of the project, with the dependencies of its composer.lock
+            except the development ones, and writes the binary into the project's target/
+            directory, such as target/my-app.
+
+            To write a PHAR instead, or to another path, say so in the project's
+            skernel.json:
+
+              <info>{"package": {"phar": true, "output": "build/my-app.phar"}}</info>
+            HELP);
     }
 
     /**

@@ -20,6 +20,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AttributeCommand(name: 'run', description: 'Build and run the project, and restart it on changes when it watches')]
 final class RunCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,
         private readonly ProjectRunner  $projectRunner,
@@ -30,6 +32,21 @@ final class RunCommand extends Command
 
     protected function configure(): void
     {
+        $this->setHelp(<<<'HELP'
+            The <info>run</info> command builds the project and runs it from source. The arguments go
+            to the application, for example to start its Swoole server:
+
+              <info>skernel run swoole:start</info>
+
+            Put <info>--</info> before the arguments when they include options for the application:
+
+              <info>skernel run -- list --raw</info>
+
+            Press Ctrl+C to stop the application. To restart it whenever a file changes,
+            turn watching on in the project's skernel.json:
+
+              <info>{"run": {"watch": true}}</info>
+            HELP);
         $this->addArgument(
             'arguments',
             InputArgument::IS_ARRAY,

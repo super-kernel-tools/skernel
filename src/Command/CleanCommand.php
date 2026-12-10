@@ -22,9 +22,24 @@ use function sprintf;
 #[AttributeCommand(name: 'clean', description: "Remove the project's build output and build artifacts")]
 final class CleanCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(private readonly ProjectLocator $projectLocator)
     {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>clean</info> command removes the project's target/ directory and its build
+            artifacts:
+
+              <info>skernel clean</info>
+
+            A package that the <info>package.output</info> setting put elsewhere stays. The next
+            <info>skernel build</info> or <info>skernel run</info> generates the build artifacts again.
+            HELP);
     }
 
     /** @throws RuntimeException When the project is invalid or a directory cannot be removed */

@@ -17,6 +17,7 @@ use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 
+use function array_column;
 use function array_diff;
 use function array_filter;
 use function chmod;
@@ -55,6 +56,19 @@ final class BootstrapTest extends TestCase
          ___/ / /| |/ /___/ _, _/ /|  / /___/ /___
         /____/_/ |_/_____/_/ |_/_/ |_/_____/_____/
         LOGO;
+
+    private const array COMMANDS = [
+        'build',
+        'clean',
+        'completion',
+        'composer',
+        'help',
+        'list',
+        'new',
+        'package',
+        'run',
+        'self-update',
+    ];
 
     /** @throws JsonException When the root manifest is not valid JSON */
     public function testVersionReportsSKERNELWithTheRootPackageVersion(): void
@@ -99,6 +113,77 @@ final class BootstrapTest extends TestCase
         self::assertStringContainsString(self::LOGO . "\nSKERNEL", implode("\n", $output));
     }
 
+    public function testHelpWithoutACommandShowsTheOverview(): void
+    {
+        $overview = $this->bootstrap('--no-ansi', $status);
+        self::assertSame(0, $status, implode("\n", $overview));
+
+        foreach ([
+            '--help',
+            '-h',
+            'help',
+            'list',
+        ] as $arguments) {
+            self::assertSame($overview, $this->bootstrap($arguments . ' --no-ansi', $status), $arguments);
+            self::assertSame(0, $status, $arguments);
+        }
+    }
+
+    public function testHelpOfTheListCommandIsNotTheOverview(): void
+    {
+        foreach ([
+            'help list',
+            'list --help',
+        ] as $arguments) {
+            $output = $this->bootstrap($arguments . ' --no-ansi', $status);
+
+            self::assertSame(0, $status, implode("\n", $output));
+            self::assertContains('  skernel list [options] [--] [<namespace>]', $output);
+        }
+    }
+
+    /** @throws JsonException When standard output is not exactly the JSON listing */
+    public function testEveryCommandExplainsItselfWithAnExample(): void
+    {
+        $output = $this->bootstrap('list --format=json', $status, '2>/dev/null');
+        $listing = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
+        $commands = array_filter($listing['commands'], static fn(array $command): bool => !$command['hidden']);
+
+        self::assertSame(0, $status);
+        self::assertEqualsCanonicalizing(self::COMMANDS, array_column($commands, 'name'));
+
+        foreach ($commands as $command) {
+            self::assertStringStartsWith('The <info>' . $command['name'] . '</info> command ', $command['help']);
+            self::assertStringContainsString("\n  <info>skernel " . $command['name'], $command['help']);
+            // The path of the running program is another one on every machine.
+            self::assertStringNotContainsString('bootstrap.php', $command['help']);
+        }
+    }
+
+    /** @throws JsonException When standard output is not exactly the JSON listing */
+    public function testEveryUsageStartsWithTheProgramName(): void
+    {
+        $output = $this->bootstrap('list --format=json', $status, '2>/dev/null');
+        $listing = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
+        $commands = array_filter($listing['commands'], static fn(array $command): bool => !$command['hidden']);
+
+        self::assertSame(0, $status);
+        self::assertEqualsCanonicalizing(self::COMMANDS, array_column($commands, 'name'));
+
+        foreach ($commands as $command) {
+            self::assertCount(1, $command['usage']);
+            self::assertMatchesRegularExpression('/^skernel ' . $command['name'] . '( |$)/', $command['usage'][0]);
+        }
+    }
+
+    public function testUsageErrorShowsTheUsageWithTheProgramName(): void
+    {
+        $output = $this->bootstrap('new', $status, '2>&1 >/dev/null');
+
+        self::assertSame(1, $status, implode("\n", $output));
+        self::assertContains('skernel new [--composer COMPOSER] [--] <directory>', $output);
+    }
+
     /** @throws JsonException When standard output is not exactly the JSON listing */
     public function testStandardOutputCarriesOnlyTheCommandOutput(): void
     {
@@ -114,18 +199,7 @@ final class BootstrapTest extends TestCase
         $output = $this->bootstrap('_complete --no-interaction -sbash -c1 -a1 -iskernel', $status);
 
         self::assertSame(0, $status, implode("\n", $output));
-        self::assertSame([], array_diff([
-            'build',
-            'clean',
-            'completion',
-            'composer',
-            'help',
-            'list',
-            'new',
-            'package',
-            'run',
-            'self-update',
-        ], $output));
+        self::assertSame([], array_diff(self::COMMANDS, $output));
     }
 
     public function testSkippedClassesOfSKERNELItselfAreNotWritten(): void

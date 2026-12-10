@@ -21,9 +21,25 @@ use function sprintf;
 #[AttributeCommand(name: 'self-update', description: 'Replace SKERNEL with the binary of the latest GitHub Release')]
 final class SelfUpdateCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(private readonly SelfUpdater $selfUpdater)
     {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>self-update</info> command replaces this SKERNEL with the latest release:
+
+              <info>skernel self-update</info>
+
+            The download is verified against the SHA-256 digest that GitHub reports for
+            it. When SKERNEL already has that version, nothing is downloaded.
+
+            SKERNEL run from source is updated with Git instead.
+            HELP);
     }
 
     /**

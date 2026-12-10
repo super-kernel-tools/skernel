@@ -13,6 +13,8 @@ use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\ApplicationTester;
 
+use function implode;
+
 final class ListCommandTest extends TestCase
 {
     private const string LOGO = <<<'LOGO'
@@ -62,6 +64,43 @@ final class ListCommandTest extends TestCase
         self::assertStringStartsWith(self::LOGO . "\nSKERNEL\n", $tester->getDisplay(true));
     }
 
+    /** @throws Exception If Console command initialization or execution fails */
+    public function testPlainTextOverviewShowsHowToUseSKERNELAndReadMore(): void
+    {
+        $tester = $this->tester();
+
+        self::assertSame(Command::SUCCESS, $tester->run([
+            'command' => 'list',
+        ]));
+        $overview = $tester->getDisplay(true);
+        self::assertStringContainsString(
+            "\nUsage:\n  skernel <command> [options] [arguments]\n\nOptions:\n",
+            $overview,
+        );
+        self::assertStringEndsWith("\n\nRun skernel <command> --help to read more about a command.\n", $overview);
+    }
+
+    /** @throws Exception If Console command initialization or execution fails */
+    public function testPlainTextOverviewListsTheCommandsByNameWithoutTheHiddenOnes(): void
+    {
+        $tester = $this->tester();
+
+        self::assertSame(Command::SUCCESS, $tester->run([
+            'command' => 'list',
+        ]));
+        self::assertStringContainsString(implode("\n", [
+            '',
+            '',
+            'Available commands:',
+            '  completion  Dump the shell completion script',
+            '  demo:run    Run the demo',
+            '  help        Display help for a command',
+            '  list        List SKERNEL commands',
+            '',
+            '',
+        ]), $tester->getDisplay(true));
+    }
+
     /**
      * @param array<string, string|bool> $options
      *
@@ -85,7 +124,7 @@ final class ListCommandTest extends TestCase
         $application->setName('SKERNEL');
         $application->setAutoExit(false);
         $application->addCommand(new ListCommand());
-        $application->addCommand(new Command('demo:run'));
+        $application->addCommand(new Command('demo:run')->setDescription('Run the demo'));
 
         return new ApplicationTester($application);
     }

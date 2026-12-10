@@ -6,6 +6,7 @@ namespace Src\Tests\Unit\Listener;
 
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Src\Command\CompletionCommand;
 use Src\Command\HelpCommand;
 use Src\Command\ListCommand;
 use Src\Listener\BeforeApplicationStartListener;
@@ -18,7 +19,7 @@ final class BeforeApplicationStartListenerTest extends TestCase
 {
     public function testDeclaresTheStartupEvent(): void
     {
-        $listener = new BeforeApplicationStartListener(new HelpCommand(), new ListCommand());
+        $listener = new BeforeApplicationStartListener(new HelpCommand(), new ListCommand(), new CompletionCommand());
         $attributes = new ReflectionClass(BeforeApplicationStartListener::class)->getAttributes(Listener::class);
 
         self::assertCount(1, $attributes);
@@ -27,13 +28,14 @@ final class BeforeApplicationStartListenerTest extends TestCase
         ], $listener->listen());
     }
 
-    public function testPresentsTheConsoleAsSKERNELWithItsOwnHelpAndListCommands(): void
+    public function testPresentsTheConsoleAsSKERNELWithItsOwnHelpListAndCompletionCommands(): void
     {
         $helpCommand = new HelpCommand();
         $listCommand = new ListCommand();
+        $completionCommand = new CompletionCommand();
         $application = new class() extends Application implements ApplicationInterface {};
         $application->setName('super-kernel/skernel');
-        $listener = new BeforeApplicationStartListener($helpCommand, $listCommand);
+        $listener = new BeforeApplicationStartListener($helpCommand, $listCommand, $completionCommand);
 
         $listener->process(new BeforeApplicationStart($application));
 
@@ -42,9 +44,13 @@ final class BeforeApplicationStartListenerTest extends TestCase
         self::assertSame('SKERNEL', $application->getName());
         self::assertSame('d', $workingDirectory->getShortcut());
         self::assertTrue($workingDirectory->isValueRequired());
+        self::assertSame(
+            'Display help for the given command, or the overview when no command is given',
+            $application->getDefinition()->getOptionForShortcut('h')->getDescription(),
+        );
         self::assertSame($helpCommand, $application->get('help'));
         self::assertSame($listCommand, $application->get('list'));
-        self::assertTrue($application->has('completion'));
+        self::assertSame($completionCommand, $application->get('completion'));
     }
 
     public function testIgnoresApplicationsWithoutSymfonyConsoleSupport(): void
@@ -52,7 +58,7 @@ final class BeforeApplicationStartListenerTest extends TestCase
         $application = $this->createMock(ApplicationInterface::class);
         $application->expects(self::never())->method('run');
 
-        new BeforeApplicationStartListener(new HelpCommand(), new ListCommand())
+        new BeforeApplicationStartListener(new HelpCommand(), new ListCommand(), new CompletionCommand())
             ->process(new BeforeApplicationStart($application));
     }
 }

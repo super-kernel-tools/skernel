@@ -7,7 +7,7 @@
 `super-kernel/skernel` 即 SKERNEL，是 SuperKernel 应用的命令行项目工具。它本身也是用 SuperKernel 构建的控制台应用，以独立的二进制文件发布。
 
 > [!NOTE]
-> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`run`、`build`、`package`、`clean` 和 `self-update` 命令。控制台另有 SKERNEL 自己的 `help` 和 `list` 命令、Symfony Console 的 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
+> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`run`、`build`、`package`、`clean` 和 `self-update` 命令。控制台另有 `help`、`list` 和 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
 
 ## 安装
 
@@ -41,17 +41,25 @@ fish 加入 `~/.config/fish/config.fish`：
 eval "$(skernel completion fish)"
 ```
 
-每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel help completion` 还说明了如何把脚本安装成文件。
+每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel completion --help` 还说明了如何把脚本安装成文件。
 
 ## 控制台
 
-不带命令运行 SKERNEL，或运行 `list` 时，纯文本的命令总览上方会打印 SKERNEL 标志。raw、JSON、XML 和 Markdown 格式的列表、按命名空间列出的列表以及命令帮助都不打印标志。`--version` 输出 `SKERNEL`，包声明了版本时后面跟上版本号。
+不带命令运行 SKERNEL 会打印总览：SKERNEL 标志、用法、选项和命令。`--help`、`help` 和 `list` 打印的内容相同。在命令之后加 `--help`，或在命令名之前加 `help`，会说明该命令并给出示例：
+
+```bash
+skernel --help
+skernel composer --help
+skernel help composer
+```
+
+raw、JSON、XML 和 Markdown 格式的列表、按命名空间列出的列表以及命令帮助都不打印标志。`--version` 输出 `SKERNEL`，包声明了版本时后面跟上版本号。
 
 SKERNEL 把 WARNING 及以上级别的日志（包括框架的异常报告）写到 STDERR，STDOUT 只承载命令本身的输出；例如 `list --format=json` 在 STDOUT 上输出的就是纯 JSON。
 
 在支持颜色的终端上，SKERNEL 会给输出着色：命令结果为绿色，回退、重启这类提示为黄色，错误显示在红底上，日志记录按级别着色。SKERNEL 显示的 Composer 和 static-php-cli 输出，与 SKERNEL 自己的输出同时着色。输出到管道或文件时保持纯文本。`--ansi` 强制着色，`--no-ansi` 关闭着色；也遵循 `NO_COLOR` 和 `FORCE_COLOR` 环境变量。
 
-命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
+命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法，例如 `skernel new [--composer COMPOSER] [--] <directory>`。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
 
 各命令处理的是当前目录中的 SuperKernel 应用，或全局选项 `-d`/`--working-dir` 指定的目录中的应用。
 
@@ -147,7 +155,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 ### new
 
 ```text
-new <directory> [--composer=<binary>]
+skernel new <directory> [--composer=<binary>]
 ```
 
 `new` 用 Composer 的 `create-project` 命令，从 [`super-kernel/skeleton`](https://github.com/super-kernel/skeleton) 包在 `<directory>` 创建项目；相对路径以全局选项 `-d`/`--working-dir` 或当前目录为基准。不会按运行 Composer 的 PHP 检查平台要求，因为项目运行在它的受管 PHP 上。
@@ -165,7 +173,7 @@ Project created in /path/to/my-app.
 ### composer
 
 ```text
-composer [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel composer [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
 `composer` 在项目目录中用给定的参数运行 Composer，因此不需要本机的 PHP 或 Composer 就能修改项目的依赖。给 Composer 的选项放在 `--` 之后，例如 `skernel composer -- require monolog/monolog -W`；只有参数时不需要，例如 `skernel composer update`。项目需要有 `composer.json`，但不必已安装依赖，所以在刚克隆的项目中也可以运行 `skernel composer install`。
@@ -183,7 +191,7 @@ COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpect
 ### run
 
 ```text
-run [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel run [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
 `run` 先像 `build` 一样构建项目，再用受管 PHP 从源码运行项目，在项目目录中以单独的进程执行。`<arguments>` 传给应用，所以 `run swoole:start` 会启动它的 Swoole 服务；要传给应用的选项放在 `--` 之后。项目不监视文件时，SKERNEL 以应用的退出码退出。
@@ -195,7 +203,7 @@ SIGINT 和 SIGTERM 会先停止应用，SKERNEL 再退出。出现 `build` 的�
 ### clean
 
 ```text
-clean [-d|--working-dir=<dir>]
+skernel clean [-d|--working-dir=<dir>]
 ```
 
 `clean` 删除项目的 `target/` 目录和 `<vendor>/.cache` 构建产物，并说明删除了什么。通过 `package.output` 设置写到其他位置的包不会被删除。项目的依赖不必已安装。
@@ -203,7 +211,7 @@ clean [-d|--working-dir=<dir>]
 ### self-update
 
 ```text
-self-update
+skernel self-update
 ```
 
 `self-update` 把独立的 SKERNEL 替换为[最新 GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest) 中名为 `skernel-<platform>` 的二进制，例如 `skernel-linux-x86_64`。下载内容按 GitHub 报告的 SHA-256 摘要校验，二进制保留原有权限。SKERNEL 已经是该版本时不会下载；其他任何版本都会被替换。
@@ -213,7 +221,7 @@ self-update
 ### build
 
 ```text
-build [-d|--working-dir=<dir>]
+skernel build [-d|--working-dir=<dir>]
 ```
 
 `build` 生成应用启动时加载的构建产物，写到项目的 `<vendor>/.cache` 目录，vendor 目录遵循项目的 `config.vendor-dir`：包括带类映射的包记录、从这些类收集到的注解、构建戳，以及构建发布 `SuperKernel\Event\ApplicationBuild` 时项目各组件写出的产物，例如 `super-kernel/aop` 预先准备好的代理。SuperKernel 应用在缺少这些产物，或产物来自较旧的 `composer.lock` 时启动，会停止并给出提到 `skernel build` 的提示。项目必须已经安装好依赖，其中包括 `super-kernel/metadata`、`super-kernel/context` 和 `super-kernel/di`；构建覆盖的包以这次安装为准。
@@ -241,7 +249,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 ### package
 
 ```text
-package [-d|--working-dir=<dir>]
+skernel package [-d|--working-dir=<dir>]
 ```
 
 `package` 把项目做成可直接执行的独立二进制，`package.phar` 为 `true` 时则做成 PHAR。它在项目的临时副本上工作，不会改动项目本身：

@@ -24,12 +24,36 @@ use function sprintf;
 #[AttributeCommand(name: 'build', description: 'Generate the build artifacts that the project loads at start')]
 final class BuildCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,
         private readonly ProjectBuilder $projectBuilder,
     )
     {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setHelp(<<<'HELP'
+            The <info>build</info> command regenerates the project's Composer autoloader and
+            generates the build artifacts that the application loads at start:
+
+              <info>skernel build</info>
+
+            An application that stops with a message naming <info>skernel build</info> needs
+            it, such as after its dependencies changed. <info>skernel run</info> and
+            <info>skernel package</info> build on their own.
+
+            The project's dependencies must be installed:
+
+              <info>skernel composer install</info>
+
+            To build the project in another directory:
+
+              <info>skernel build -d ../my-app</info>
+            HELP);
     }
 
     /**
