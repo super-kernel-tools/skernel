@@ -55,6 +55,16 @@ In fish, add it to `~/.config/fish/config.fish`:
 eval "$(skernel completion fish)"
 ```
 
+After `composer` and `run`, Tab also completes what SKERNEL passes on: Composer's commands and options, and the commands and options of the project's application. As when the command runs, options for Composer or the application go after `--`. Pressing Tab at the end of these lines offers `require`, then `--dev` and `--dry-run`, then `swoole:start`:
+
+```bash
+skernel composer req
+skernel composer -- require --d
+skernel run sw
+```
+
+SKERNEL asks the Composer that `composer` would run, or the project's application on its managed PHP, but only when they are on the machine already and, for `run`, the project is built; completing never downloads or builds anything. Composer may search Packagist to complete a package name.
+
 Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel completion --help` also describes installing the script as a file.
 
 ## Console

@@ -13,6 +13,7 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
+use Src\Toolchain\Platform;
 use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
@@ -27,6 +28,7 @@ use function exec;
 use function file_get_contents;
 use function file_put_contents;
 use function getenv;
+use function glob;
 use function implode;
 use function json_encode;
 use function microtime;
@@ -211,6 +213,40 @@ final class ProjectCommandsTest extends TestCase
 
         $this->skernel($arguments . ' fail', $status);
         self::assertSame(7, $status);
+    }
+
+    public function testRunCompletesTheCommandsOfTheApplication(): void
+    {
+        $manifests = glob($this->directory . '/home/runtimes/*/php-*/*/manifest.json');
+        self::assertIsArray($manifests);
+        self::assertCount(1, $manifests);
+        $this->write($manifests[0], (string) json_encode([
+            'php'        => $this->version,
+            'extensions' => [
+                'phar',
+                'tokenizer',
+            ],
+            'platform' => Platform::current(),
+        ]));
+
+        // The stand-in application answers with the arguments it received.
+        self::assertSame([
+            'started in project with _complete --no-interaction -sbash -c2 -iapplication -iserve -i--po',
+        ], $this->skernel('_complete --no-interaction -sbash -c6 -iskernel -i-d '
+            . escapeshellarg('-i' . $this->project) . ' -irun -i-- -iserve -i--po', $status));
+        self::assertSame(0, $status);
+    }
+
+    public function testRunCompletesNothingWithoutAnInstalledManagedPhp(): void
+    {
+        // The managed PHP of setUp() has an empty manifest, which does not say what the runtime is.
+        // Symfony Console answers no suggestions with an empty line.
+        self::assertSame([
+            '',
+        ], $this->skernel('_complete --no-interaction -sbash -c4 -iskernel -i-d '
+            . escapeshellarg('-i' . $this->project) . ' -irun -ise', $status));
+        self::assertSame(0, $status);
+        self::assertFileDoesNotExist($this->directory . '/composer-arguments');
     }
 
     public function testRunWithWatchRestartsOnAChangeAndStopsOnASignal(): void

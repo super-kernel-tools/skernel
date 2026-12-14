@@ -18,7 +18,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * watching, rebuilds and restarts it whenever a watched file changes.
  */
 #[AttributeCommand(name: 'run', description: 'Build and run the project, and restart it on changes when it watches')]
-final class RunCommand extends Command
+final class RunCommand extends Command implements PassesOnArguments
 {
     use ProgramUsage;
 
@@ -52,6 +52,21 @@ final class RunCommand extends Command
             InputArgument::IS_ARRAY,
             'The arguments of the application, such as swoole:start; put options after --',
         );
+    }
+
+    /**
+     * The application completes its commands and their options, when the project is installed and built and its
+     * managed PHP is installed.
+     */
+    public function completePassedOn(InputInterface $input, array $words, string $current): array
+    {
+        try {
+            [$project, $runtime] = $this->projectRuntime->installed($input);
+        } catch (RuntimeException) {
+            return [];
+        }
+
+        return null === $runtime ? [] : $this->projectRunner->complete($project, $runtime->php, $words, $current);
     }
 
     /**

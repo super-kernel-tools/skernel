@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Listener;
 
+use Src\Command\CompleteCommand;
 use Src\Command\CompletionCommand;
 use Src\Command\HelpCommand;
 use Src\Command\ListCommand;
@@ -15,7 +16,7 @@ use Symfony\Component\Console\Input\InputOption;
 
 /**
  * Presents the console as SKERNEL, adds the global project-directory option, and replaces Symfony's help, list, and
- * completion commands with SKERNEL's own.
+ * completion commands, and the hidden _complete command, with SKERNEL's own.
  */
 #[Listener]
 final readonly class BeforeApplicationStartListener implements ListenerInterface
@@ -24,6 +25,7 @@ final readonly class BeforeApplicationStartListener implements ListenerInterface
         private HelpCommand       $helpCommand,
         private ListCommand       $listCommand,
         private CompletionCommand $completionCommand,
+        private CompleteCommand   $completeCommand,
     )
     {
     }
@@ -63,6 +65,7 @@ final readonly class BeforeApplicationStartListener implements ListenerInterface
             $application->addCommand($this->helpCommand);
             $application->addCommand($this->listCommand);
             $application->addCommand($this->completionCommand);
+            $application->addCommand($this->completeCommand);
         }
     }
 }
