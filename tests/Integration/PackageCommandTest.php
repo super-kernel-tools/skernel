@@ -130,7 +130,7 @@ final class PackageCommandTest extends TestCase
         ]));
         $this->write($this->directory . '/bin/composer', implode("\n", [
             '#!/bin/sh',
-            'if [ "$1" = --version ]; then echo "Composer version 2.10.3"; exit 0; fi',
+            'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
             'if [ "$1" = dump-autoload ]; then',
             '    echo "$PWD $*" >> ' . escapeshellarg($this->directory . '/dump-arguments'),
             '    exit 0',

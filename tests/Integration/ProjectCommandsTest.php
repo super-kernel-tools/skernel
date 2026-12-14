@@ -578,7 +578,7 @@ final class ProjectCommandsTest extends TestCase
     {
         $this->write($this->directory . '/path/composer', implode("\n", [
             '#!/bin/sh',
-            'if [ "$1" = --version ]; then echo "Composer version 2.10.3"; exit 0; fi',
+            'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
             'echo "$PWD $*" >> ' . escapeshellarg($this->directory . '/composer-arguments'),
             $code,
             '',

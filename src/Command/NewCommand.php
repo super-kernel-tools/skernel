@@ -56,8 +56,9 @@ final class NewCommand extends Command
               <info>skernel new my-app</info>
 
             The directory is relative to the current one and must be new or empty. The
-            machine needs no PHP or Composer: SKERNEL uses the first working Composer 2 it
-            finds, or else its own. To choose the Composer binary yourself:
+            machine needs no PHP or Composer: SKERNEL uses the first working Composer 2 on
+            PHP 8.4 or later it finds, or else its own. To choose the Composer binary
+            yourself:
 
               <info>skernel new my-app --composer=/usr/local/bin/composer</info>
 

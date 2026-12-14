@@ -247,7 +247,7 @@ final class BootstrapTest extends TestCase
             self::assertTrue(mkdir($home . '/path', 0o700));
             self::assertNotFalse(file_put_contents($home . '/path/composer', implode("\n", [
                 '#!/bin/sh',
-                'if [ "$1" = --version ]; then echo "Composer version 2.10.3"; exit 0; fi',
+                'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
                 'echo "$PWD $*" >> ' . escapeshellarg($home . '/composer-arguments'),
                 '',
             ])));

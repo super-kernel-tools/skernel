@@ -36,7 +36,7 @@ use function touch;
 #[RequiresOperatingSystemFamily('Linux')]
 final class ComposerLocatorTest extends ToolchainTestCase
 {
-    private const string VERSION_2 = 'echo "Composer version 2.10.3 2026-08-27 13:34:23"';
+    private const string VERSION_2 = 'printf "Composer version 2.10.3 2026-08-27 13:34:23\nPHP version 8.4.27 (/usr/bin/php)\n"';
 
     private string|false $previousPath;
 
@@ -90,9 +90,29 @@ final class ComposerLocatorTest extends ToolchainTestCase
 
     public function testSkipsAnOldOrBrokenComposer(): void
     {
-        $this->executable($this->home . '/path/composer', 'echo "Composer version 1.10.28 2024-01-01 00:00:00"');
+        $this->executable(
+            $this->home . '/path/composer',
+            'printf "Composer version 1.10.28 2024-01-01 00:00:00\nPHP version 8.4.27 (/usr/bin/php)\n"',
+        );
         $this->executable($this->home . '/path/composer.phar', 'exit 1');
-        $this->executable($this->home . '/user/bin/composer', 'echo "Composer 2.11.1"');
+        $this->executable($this->home . '/user/bin/composer', 'printf "Composer 2.11.1\nPHP version 8.5.1\n"');
+
+        self::assertSame([
+            $this->home . '/user/bin/composer',
+        ], $this->locator()->command(null, false, new BufferedOutput()));
+    }
+
+    public function testSkipsAComposerOnAPhpBefore84OrWithoutOne(): void
+    {
+        $this->executable(
+            $this->home . '/path/composer',
+            'printf "Composer 2.11.1\nPHP version 8.3.36 (/usr/bin/php)\n"',
+        );
+        $this->executable($this->home . '/user/.local/bin/composer', 'echo "Composer 2.11.1"');
+        $this->executable(
+            $this->home . '/user/bin/composer',
+            'printf "Composer 2.11.1\nPHP version 8.4.0 (/opt/php)\n"',
+        );
 
         self::assertSame([
             $this->home . '/user/bin/composer',
@@ -150,7 +170,7 @@ final class ComposerLocatorTest extends ToolchainTestCase
             $composer,
         ], $this->locator()->command(null, false, $output));
         self::assertSame(
-            "No working Composer 2 was found; using Composer 2.11.1 in the SKERNEL home.\n",
+            "No working Composer 2 on PHP 8.4 or later was found; using Composer 2.11.1 in the SKERNEL home.\n",
             $output->fetch(),
         );
     }
