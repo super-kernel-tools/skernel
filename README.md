@@ -197,6 +197,8 @@ A released SKERNEL creates the skeleton at exactly its own version, so SKERNEL 1
 
 With `--composer`, that binary is used. Otherwise SKERNEL uses the first working Composer 2 it finds: `composer` or `composer.phar` in `PATH`, then `~/.local/bin/composer`, `~/bin/composer`, `~/.config/composer/vendor/bin/composer`, and `~/.composer/vendor/bin/composer`. When there is none, it downloads a pinned Composer release, verified against its SHA-256 digest, into its home directory and runs it with a managed PHP, which it downloads prebuilt or builds the first time, as described under [Managed PHP](#managed-php). No project and so no configuration file exists yet, so a `prebuilt` setting cannot apply here.
 
+Composer gets the terminal when there is one, so the skeleton can ask whether to add a bootstrap entry script, `bin/bootstrap.php`. The answer defaults to no, because SKERNEL writes the project's entry itself when it builds, runs, or packages the project. With `--no-interaction`, or without a terminal, the skeleton takes that default.
+
 ```text
 Project created in /path/to/my-app.
 ```

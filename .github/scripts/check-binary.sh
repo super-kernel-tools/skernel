@@ -47,7 +47,7 @@ fi
 
 env -i "$binary" completion bash >/dev/null
 
-"$binary" new "$work/app"
+"$binary" new -n "$work/app"
 printf '{"package": {"output": "%s"}}\n' "$work/app-binary" >"$work/app/skernel.json"
 "$binary" build -d "$work/app"
 "$binary" package -d "$work/app"

@@ -197,6 +197,8 @@ skernel new <directory> [--composer=<binary>]
 
 指定 `--composer` 时使用该程序。否则 SKERNEL 使用找到的第一个可用的 Composer 2：先找 `PATH` 中的 `composer` 或 `composer.phar`，再找 `~/.local/bin/composer`、`~/bin/composer`、`~/.config/composer/vendor/bin/composer` 和 `~/.composer/vendor/bin/composer`。都没有时，它把固定版本的 Composer 下载到自己的主目录，按 SHA-256 摘要校验，再用受管 PHP 运行；这个 PHP 在首次使用时下载预构建版本或在本机构建，详见[受管 PHP](#受管-php)。此时还没有项目，也就没有配置文件，所以 `prebuilt` 设置在这里不起作用。
 
+有终端时，Composer 会使用该终端，因此骨架可以询问是否添加引导入口脚本 `bin/bootstrap.php`。默认回答为否，因为 SKERNEL 在构建、运行或打包项目时会自行写入项目的入口。使用 `--no-interaction` 或没有终端时，骨架采用该默认回答。
+
 ```text
 Project created in /path/to/my-app.
 ```

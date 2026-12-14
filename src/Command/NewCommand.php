@@ -7,7 +7,6 @@ namespace Src\Command;
 use FilesystemIterator;
 use Src\Composer\ComposerLocator;
 use Src\Process\AnsiOption;
-use Src\Process\ProcessRunner;
 use Src\Project\AbsolutePath;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -18,6 +17,8 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\Exception\ProcessStartFailedException;
+use Symfony\Component\Process\Process;
 
 use function file_exists;
 use function getcwd;
@@ -31,6 +32,9 @@ use function sprintf;
  * A released SKERNEL creates the skeleton at exactly its own version; one without a version, such as SKERNEL run from
  * source, creates it from the development line. Platform requirements are not checked against the PHP that runs
  * Composer, because the project runs on its managed PHP, which `build`, `run`, and `package` provide later.
+ *
+ * On an interactive console Composer runs on the terminal, so that the skeleton can ask whether to add a bootstrap
+ * entry; otherwise Composer runs without interaction and the skeleton takes its default, no entry.
  */
 #[AttributeCommand(name: 'new', description: 'Create a project from the SuperKernel skeleton')]
 final class NewCommand extends Command
@@ -57,6 +61,10 @@ final class NewCommand extends Command
 
               <info>skernel new my-app --composer=/usr/local/bin/composer</info>
 
+            The skeleton asks whether to add a bootstrap entry script. A project built and
+            started with SKERNEL needs none, because SKERNEL writes its entry itself; with
+            <info>--no-interaction</info> the answer is no.
+
             Then build the project and start its server:
 
               <info>cd my-app</info>
@@ -72,8 +80,8 @@ final class NewCommand extends Command
     }
 
     /**
-     * @throws RuntimeException When the directory is in use, Composer cannot be provided, or it fails, for a released
-     *                          SKERNEL also when the skeleton of its version does not exist
+     * @throws RuntimeException When the directory is in use, Composer cannot be provided or started, or it fails, for a
+     *                          released SKERNEL also when the skeleton of its version does not exist
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -92,17 +100,34 @@ final class NewCommand extends Command
         $version = (string) $this->getApplication()?->getVersion();
         $released = '' !== $version && 'UNKNOWN' !== $version;
         // No project exists yet whose configuration file could ask for a local build of SKERNEL's own Composer's PHP.
-        $status = ProcessRunner::run([
+        $process = new Process([
             ...$this->composerLocator->command($input->getOption('composer'), true, $errorOutput),
             'create-project',
             self::SKELETON,
             $directory,
             $released ? $version : '--stability=dev',
-            '--no-interaction',
+            ...($input->isInteractive() ? [] : [
+                '--no-interaction',
+            ]),
             '--no-progress',
             '--ignore-platform-reqs',
             AnsiOption::matching($errorOutput),
-        ], $current, $errorOutput, 'Composer');
+        ], $current, null, null, null);
+        $forward = null;
+
+        if (Process::isTtySupported()) {
+            $process->setTty(true);
+        } else {
+            $forward = static function (string $type, string $buffer) use ($errorOutput): void {
+                $errorOutput->write($buffer, false, OutputInterface::OUTPUT_RAW);
+            };
+        }
+
+        try {
+            $status = $process->run($forward);
+        } catch (ProcessStartFailedException $exception) {
+            throw new RuntimeException('Unable to start Composer.', 0, $exception);
+        }
 
         if (0 !== $status) {
             $message = sprintf('Creating the project failed with exit status %d.', $status);

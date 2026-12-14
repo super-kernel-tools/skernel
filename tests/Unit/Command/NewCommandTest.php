@@ -64,6 +64,19 @@ final class NewCommandTest extends ToolchainTestCase
     }
 
     /** @throws Exception If Console command initialization or execution fails */
+    public function testLetsComposerAskOnAnInteractiveConsole(): void
+    {
+        $this->composer('');
+
+        self::assertSame(Command::SUCCESS, $this->new('1.0.0-alpha.3', interactive: true)->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->home . '/arguments',
+            'create-project super-kernel/skeleton ' . $this->home . '/my-app 1.0.0-alpha.3'
+            . " --no-progress --ignore-platform-reqs --no-ansi\n",
+        );
+    }
+
+    /** @throws Exception If Console command initialization or execution fails */
     public function testCreatesTheSkeletonFromTheDevelopmentLineWithoutAVersion(): void
     {
         $this->composer('');
@@ -117,7 +130,7 @@ final class NewCommandTest extends ToolchainTestCase
      *
      * @throws Exception If Console command initialization or execution fails
      */
-    private function new(?string $version, bool $decorated = false): ApplicationTester
+    private function new(?string $version, bool $decorated = false, bool $interactive = false): ApplicationTester
     {
         $application = null === $version ? new Application('SKERNEL') : new Application('SKERNEL', $version);
         $application->setAutoExit(false);
@@ -144,7 +157,8 @@ final class NewCommandTest extends ToolchainTestCase
             '--working-dir' => $this->home,
             '--composer'    => $this->home . '/bin/composer',
         ], [
-            'decorated' => $decorated,
+            'decorated'   => $decorated,
+            'interactive' => $interactive,
         ]);
 
         return $tester;

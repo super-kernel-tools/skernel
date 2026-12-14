@@ -501,7 +501,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame([
             'Project created in ' . $target . '.',
         ], $this->skernel(
-            'new --composer=' . escapeshellarg($this->directory . '/bin/composer') . ' ' . escapeshellarg($target),
+            'new -n --composer=' . escapeshellarg($this->directory . '/bin/composer') . ' ' . escapeshellarg($target),
             $status,
         ));
         self::assertSame(0, $status);
