@@ -11,17 +11,31 @@
 
 ## Installation
 
-Download the binary for your platform, one of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`, from the [latest release](https://github.com/super-kernel-tools/skernel/releases/latest). It needs no PHP.
+SKERNEL is a single binary that needs no PHP. Install it in three steps:
 
-```bash
-curl -fsSL -o skernel https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64
-chmod +x skernel
-./skernel --version
-```
+1. Download the binary for your platform, one of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`, from the [latest release](https://github.com/super-kernel-tools/skernel/releases/latest), and make it executable:
+
+   ```bash
+   curl -fsSL -o skernel https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64
+   chmod +x skernel
+   ```
+
+2. Move it into a directory on your `PATH`, such as `~/.local/bin`, and check that your shell finds it:
+
+   ```bash
+   mkdir -p ~/.local/bin && mv skernel ~/.local/bin/
+   skernel --version
+   ```
+
+3. Enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; [Shell completion](#shell-completion) gives the lines for zsh and fish:
+
+   ```bash
+   echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
+   ```
 
 ### Shell completion
 
-SKERNEL completes its commands and their options in bash, zsh, and fish. With `skernel` in your `PATH`, add the line for your shell to its configuration file and start a new shell.
+SKERNEL completes its commands and their options in bash, zsh, and fish. Completion works once the line for your shell is in its configuration file and a new shell has started.
 
 In bash, add it to `~/.bashrc`; the script needs the `bash-completion` package:
 

@@ -11,17 +11,31 @@
 
 ## 安装
 
-从[最新发布](https://github.com/super-kernel-tools/skernel/releases/latest)下载适合你平台的二进制，平台有 `linux-x86_64`、`linux-aarch64`、`macos-aarch64` 和 `macos-x86_64`。它不需要 PHP。
+SKERNEL 是一个不需要 PHP 的独立二进制，分三步安装：
 
-```bash
-curl -fsSL -o skernel https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64
-chmod +x skernel
-./skernel --version
-```
+1. 从[最新发布](https://github.com/super-kernel-tools/skernel/releases/latest)下载适合你平台的二进制（平台有 `linux-x86_64`、`linux-aarch64`、`macos-aarch64` 和 `macos-x86_64`），并赋予执行权限：
+
+   ```bash
+   curl -fsSL -o skernel https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64
+   chmod +x skernel
+   ```
+
+2. 把它移到 `PATH` 中的某个目录，例如 `~/.local/bin`，并确认 shell 能找到它：
+
+   ```bash
+   mkdir -p ~/.local/bin && mv skernel ~/.local/bin/
+   skernel --version
+   ```
+
+3. 启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [Shell 补全](#shell-补全)：
+
+   ```bash
+   echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
+   ```
 
 ### Shell 补全
 
-SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。先让 `skernel` 位于 `PATH` 中，再把对应的一行加入所用 shell 的配置文件，然后打开新的 shell。
+SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。把对应的一行加入所用 shell 的配置文件，并打开新的 shell 后，补全即可使用。
 
 bash 加入 `~/.bashrc`，脚本需要 `bash-completion` 软件包：
 
