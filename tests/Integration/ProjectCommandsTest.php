@@ -501,7 +501,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame([
             'Project created in ' . $target . '.',
         ], $this->skernel(
-            'new --composer=' . escapeshellarg($this->directory . '/bin/composer') . ' ' . escapeshellarg($target),
+            'new -n --composer=' . escapeshellarg($this->directory . '/bin/composer') . ' ' . escapeshellarg($target),
             $status,
         ));
         self::assertSame(0, $status);
@@ -578,7 +578,7 @@ final class ProjectCommandsTest extends TestCase
     {
         $this->write($this->directory . '/path/composer', implode("\n", [
             '#!/bin/sh',
-            'if [ "$1" = --version ]; then echo "Composer version 2.10.3"; exit 0; fi',
+            'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
             'echo "$PWD $*" >> ' . escapeshellarg($this->directory . '/composer-arguments'),
             $code,
             '',

@@ -19,13 +19,20 @@ use function is_file;
 use function is_string;
 use function preg_match;
 use function sprintf;
+use function version_compare;
 
 /**
  * Finds the Composer that runs a command: the requested one, the first working Composer 2 in the system's PATH or the
- * user's usual locations, or else SKERNEL's own.
+ * user's usual locations that runs on PHP 8.4 or later, or else SKERNEL's own.
+ *
+ * Composer runs a project's scripts, such as the installer of the skeleton, with its own PHP, and SuperKernel supports
+ * no PHP before 8.4, so a Composer that reports an older PHP, or none, is passed over.
  */
 final readonly class ComposerLocator
 {
+    /** The oldest PHP that a found Composer may run on */
+    private const string MINIMUM_PHP = '8.4';
+
     /** @var list<string> The user's Composer locations, relative to the home directory */
     private const array USER_LOCATIONS = [
         '.local/bin/composer',
@@ -86,10 +93,7 @@ final readonly class ComposerLocator
                 continue;
             }
 
-            if ($process->isSuccessful() && 1 === preg_match(
-                '/^Composer(?: version)? [2-9]\./m',
-                $process->getOutput(),
-            )) {
+            if ($process->isSuccessful() && self::supported($process->getOutput())) {
                 return [
                     $candidate,
                 ];
@@ -97,10 +101,20 @@ final readonly class ComposerLocator
         }
 
         $output->writeln(sprintf(
-            '<comment>No working Composer 2 was found; using Composer %s in the SKERNEL home.</comment>',
+            '<comment>No working Composer 2 on PHP %s or later was found;'
+            . ' using Composer %s in the SKERNEL home.</comment>',
+            self::MINIMUM_PHP,
             OutputFormatter::escape($this->managedComposer->version()),
         ));
 
         return $this->managedComposer->command($prebuilt, $output);
+    }
+
+    /** Whether the version output of a candidate names Composer 2 or later, running on PHP 8.4 or later */
+    private static function supported(string $version): bool
+    {
+        return 1 === preg_match('/^Composer(?: version)? [2-9]\./m', $version)
+            && 1 === preg_match('/^PHP version (\d+\.\d+)\./m', $version, $php)
+            && version_compare($php[1], self::MINIMUM_PHP, '>=');
     }
 }
