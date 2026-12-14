@@ -55,6 +55,16 @@ fish 加入 `~/.config/fish/config.fish`：
 eval "$(skernel completion fish)"
 ```
 
+在 `composer` 和 `run` 之后，按 Tab 还会补全 SKERNEL 转交出去的内容：Composer 的命令和选项，以及项目应用的命令和选项。与执行时一样，给 Composer 或应用的选项要放在 `--` 之后。在下面几行末尾按 Tab，会依次给出 `require`，`--dev` 和 `--dry-run`，以及 `swoole:start`：
+
+```bash
+skernel composer req
+skernel composer -- require --d
+skernel run sw
+```
+
+SKERNEL 会去询问 `composer` 实际会运行的那个 Composer，或者用托管 PHP 运行项目的应用；但前提是它们已经在本机上；对 `run` 来说，项目还必须已经构建过。补全从不下载或构建任何东西。补全包名时，Composer 可能会联网搜索 Packagist。
+
 每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel completion --help` 还说明了如何把脚本安装成文件。
 
 ## 控制台

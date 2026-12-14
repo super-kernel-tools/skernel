@@ -11,6 +11,7 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
+use Src\Toolchain\Platform;
 use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
@@ -181,6 +182,74 @@ final class ComposerCommandTest extends TestCase
             $this->record('own'),
             $this->project . '|' . $composer . " --no-ansi show|ext-*|unset\n",
         );
+        self::assertFileDoesNotExist($this->record('path'));
+    }
+
+    public function testCompletesWithTheConfiguredComposer(): void
+    {
+        $this->configure(self::RECORD . escapeshellarg($this->record('configured')) . "\nprintf 'require\\nremove\\n'");
+
+        self::assertSame([
+            'require',
+            'remove',
+        ], $this->skernel('_complete --no-interaction -sbash -c4 -iskernel -i-d '
+            . escapeshellarg('-i' . $this->project) . ' -icomposer -ire', $status));
+        self::assertSame(0, $status);
+        self::assertStringEqualsFile(
+            $this->record('configured'),
+            $this->project . "|_complete --no-interaction -sbash -c1 -icomposer -ire|unset|unset\n",
+        );
+    }
+
+    public function testCompletesWithItsOwnComposerOnceItIsInstalled(): void
+    {
+        $this->write($this->project . '/skernel.json', '{}');
+        $home = $this->directory . '/home';
+        $composer = $home . '/tools/composer/2.11.1/composer.phar';
+        $this->write($composer, '');
+        $runtime = $home . '/runtimes/' . Platform::current() . '/php-8.4.27/any';
+        $this->executable($runtime . '/php', self::RECORD . escapeshellarg($this->record('own')) . "\necho install");
+        $this->write($runtime . '/manifest.json', (string) json_encode([
+            'php'        => '8.4.27',
+            'extensions' => [
+                'curl',
+                'filter',
+                'iconv',
+                'openssl',
+                'phar',
+                'tokenizer',
+                'zlib',
+            ],
+            'platform' => Platform::current(),
+        ]));
+
+        self::assertSame([
+            'install',
+        ], $this->skernel('_complete --no-interaction -sbash -c6 -iskernel -i-d ' . escapeshellarg(
+            '-i' . $this->project,
+        )
+            . ' -icomposer -i-- -iinstall -i--d', $status));
+        self::assertSame(0, $status);
+        self::assertStringEqualsFile(
+            $this->record('own'),
+            $this->project . '|' . $composer . " _complete --no-interaction -sbash -c2 -icomposer -iinstall -i--d|unset|unset\n",
+        );
+    }
+
+    public function testCompletesNothingAndDownloadsNothingWithoutAComposer(): void
+    {
+        $this->write($this->project . '/skernel.json', '{}');
+
+        // Symfony Console answers no suggestions with an empty line.
+        self::assertSame([
+            '',
+        ], $this->skernel('_complete --no-interaction -sbash -c4 -iskernel -i-d ' . escapeshellarg(
+            '-i' . $this->project,
+        )
+            . ' -icomposer', $status));
+        self::assertSame(0, $status);
+        self::assertDirectoryDoesNotExist($this->directory . '/home/tools');
+        self::assertDirectoryDoesNotExist($this->directory . '/home/runtimes');
         self::assertFileDoesNotExist($this->record('path'));
     }
 

@@ -7,6 +7,7 @@ namespace Src\Run;
 use Src\Build\ProjectBuilder;
 use Src\Configuration\RunConfiguration;
 use Src\Process\Executable;
+use Src\Process\PassedOnCompletion;
 use Src\Project\Project;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -62,6 +63,34 @@ final readonly class ProjectRunner
 
     public function __construct(private ProjectBuilder $projectBuilder)
     {
+    }
+
+    /**
+     * Asks the application for the completions of a word of its arguments, as a shell completion does.
+     *
+     * @param list<string> $words   The arguments before the word being completed
+     * @param string       $current The word being completed, which may be empty
+     *
+     * @return list<string> The application's suggestions, or none when it cannot answer, such as before a build
+     */
+    public function complete(Project $project, string $phpBinary, array $words, string $current): array
+    {
+        $script = tempnam(sys_get_temp_dir(), 'skernel-');
+
+        if (false === $script) {
+            return [];
+        }
+
+        try {
+            $entry = sprintf(self::ENTRY, var_export($project->vendorDirectory . '/autoload.php', true));
+
+            return false === file_put_contents($script, $entry) ? [] : PassedOnCompletion::suggest([
+                $phpBinary,
+                $script,
+            ], $project->directory, 'application', $words, $current);
+        } finally {
+            unlink($script);
+        }
     }
 
     /**

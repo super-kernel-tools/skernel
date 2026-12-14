@@ -6,6 +6,7 @@ namespace Src\Tests\Unit\Listener;
 
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Src\Command\CompleteCommand;
 use Src\Command\CompletionCommand;
 use Src\Command\HelpCommand;
 use Src\Command\ListCommand;
@@ -19,7 +20,12 @@ final class BeforeApplicationStartListenerTest extends TestCase
 {
     public function testDeclaresTheStartupEvent(): void
     {
-        $listener = new BeforeApplicationStartListener(new HelpCommand(), new ListCommand(), new CompletionCommand());
+        $listener = new BeforeApplicationStartListener(
+            new HelpCommand(),
+            new ListCommand(),
+            new CompletionCommand(),
+            new CompleteCommand(),
+        );
         $attributes = new ReflectionClass(BeforeApplicationStartListener::class)->getAttributes(Listener::class);
 
         self::assertCount(1, $attributes);
@@ -33,9 +39,15 @@ final class BeforeApplicationStartListenerTest extends TestCase
         $helpCommand = new HelpCommand();
         $listCommand = new ListCommand();
         $completionCommand = new CompletionCommand();
+        $completeCommand = new CompleteCommand();
         $application = new class() extends Application implements ApplicationInterface {};
         $application->setName('super-kernel/skernel');
-        $listener = new BeforeApplicationStartListener($helpCommand, $listCommand, $completionCommand);
+        $listener = new BeforeApplicationStartListener(
+            $helpCommand,
+            $listCommand,
+            $completionCommand,
+            $completeCommand,
+        );
 
         $listener->process(new BeforeApplicationStart($application));
 
@@ -51,6 +63,7 @@ final class BeforeApplicationStartListenerTest extends TestCase
         self::assertSame($helpCommand, $application->get('help'));
         self::assertSame($listCommand, $application->get('list'));
         self::assertSame($completionCommand, $application->get('completion'));
+        self::assertSame($completeCommand, $application->get('_complete'));
     }
 
     public function testIgnoresApplicationsWithoutSymfonyConsoleSupport(): void
@@ -58,7 +71,12 @@ final class BeforeApplicationStartListenerTest extends TestCase
         $application = $this->createMock(ApplicationInterface::class);
         $application->expects(self::never())->method('run');
 
-        new BeforeApplicationStartListener(new HelpCommand(), new ListCommand(), new CompletionCommand())
+        new BeforeApplicationStartListener(
+            new HelpCommand(),
+            new ListCommand(),
+            new CompletionCommand(),
+            new CompleteCommand(),
+        )
             ->process(new BeforeApplicationStart($application));
     }
 }
