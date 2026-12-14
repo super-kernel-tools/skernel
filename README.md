@@ -305,6 +305,8 @@ A missing `composer.lock`, a runtime file that is not found, a failed installati
 
 Pushing a tag that is a [SemVer 2.0](https://semver.org) version, such as `1.2.3` or `1.3.0-rc.1`, without a `v` prefix, publishes a [GitHub Release](https://github.com/super-kernel-tools/skernel/releases) with a binary for each of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`. Each binary is checked by creating, building, packaging, and serving a project before anything is published. Any other tag fails.
 
+`macos-x86_64` is for Intel Macs, which Apple and Homebrew no longer support. SKERNEL supports them for as long as GitHub provides Intel macOS runners to build and check their binary and their prebuilt runtimes.
+
 The newest tag is always the [latest release](https://github.com/super-kernel-tools/skernel/releases/latest), which `self-update` installs, whatever its version says. SKERNEL keeps no older version line and does not support moving back to an older version.
 
 ## Requirements

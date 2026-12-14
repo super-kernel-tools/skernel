@@ -74,10 +74,29 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y autoconf automake autopoint bison cmake flex gettext libtool re2c
 
+      # Homebrew builds no bottles for Intel Macs any longer, so it compiles there whatever it installs. The step
+      # installs only the tools that the runner lacks, keeping the ones it has instead of compiling newer ones, and
+      # tries again when an installation fails.
       - name: Install the build tools on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install autoconf automake bison cmake gettext libtool re2c
+          for attempt in 1 2 3; do
+            missing=()
+
+            for formula in autoconf automake bison cmake gettext libtool re2c; do
+              brew list --versions "$formula" > /dev/null 2>&1 || missing+=("$formula")
+            done
+
+            if [ "${#missing[@]}" -eq 0 ] || brew install "${missing[@]}"; then
+              break
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+
+            sleep 60
+          done
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
 
       # The version is part of the lock's content hash, so the lock takes the new hash; its packages stay as committed.
