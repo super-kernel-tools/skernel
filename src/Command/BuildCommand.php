@@ -25,6 +25,7 @@ use function sprintf;
 final class BuildCommand extends Command
 {
     use ProgramUsage;
+    use SignalStop;
 
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,

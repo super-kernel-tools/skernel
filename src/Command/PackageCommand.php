@@ -47,6 +47,7 @@ use const JSON_UNESCAPED_SLASHES;
 final class PackageCommand extends Command
 {
     use ProgramUsage;
+    use SignalStop;
 
     public function __construct(
         private readonly ProjectLocator      $projectLocator,
@@ -110,13 +111,7 @@ final class PackageCommand extends Command
             : substr((string) strrchr('/' . $project->name, '/'), 1);
         $target = $configuration->output ?? $project->directory . '/target/' . $name . ($phar ? '.phar' : '');
         $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-        $this->stepRunner->runAround(
-            $configuration->before,
-            'package.before',
-            $project->directory,
-            $errorOutput,
-            $errorOutput,
-        );
+        $this->stepRunner->runAround($configuration->before, 'package.before', $project->directory, $errorOutput);
         $staging = tempnam(sys_get_temp_dir(), 'skernel-package-');
 
         if (false === $staging || !unlink($staging)) {
@@ -191,13 +186,7 @@ final class PackageCommand extends Command
             Directory::remove($staging);
         }
 
-        $this->stepRunner->runAround(
-            $configuration->after,
-            'package.after',
-            $project->directory,
-            $errorOutput,
-            $errorOutput,
-        );
+        $this->stepRunner->runAround($configuration->after, 'package.after', $project->directory, $errorOutput);
         $output->writeln(sprintf('<info>Package written to %s.</info>', OutputFormatter::escape($target)));
 
         return self::SUCCESS;

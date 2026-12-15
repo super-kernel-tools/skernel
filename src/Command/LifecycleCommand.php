@@ -73,6 +73,7 @@ abstract class LifecycleCommand extends Command implements PassesOnArguments
             $project,
             $command,
             $input->getArgument('arguments'),
+            $input->isInteractive(),
             $output,
             $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output,
         );

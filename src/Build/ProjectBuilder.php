@@ -6,6 +6,7 @@ namespace Src\Build;
 
 use SKERNEL\Generator\Diagnostic\DiagnosticFormatter;
 use Src\Configuration\BuildConfiguration;
+use Src\Process\Exception\StoppedException;
 use Src\Process\PhpScript;
 use Src\Project\Project;
 use Src\Run\StepRunner;
@@ -62,6 +63,7 @@ final readonly class ProjectBuilder
      *
      * @throws RuntimeException When a step fails, Composer cannot be started or fails, the PHP binary is not found or
      *                          cannot be started, the project's build protocol differs, or either PHP process fails
+     * @throws StoppedException When SIGINT or SIGTERM stopped a step or a process of the build
      */
     public function build(
         Project            $project,
@@ -72,7 +74,7 @@ final readonly class ProjectBuilder
         OutputInterface    $output,
     ): void
     {
-        $this->stepRunner->runAround($build->before, 'build.before', $project->directory, $output, $output);
+        $this->stepRunner->runAround($build->before, 'build.before', $project->directory, $output);
         ComposerAutoloader::regenerate($project, $composer, $output);
         $diagnostics = $this->metadataGenerator->generate(
             $project,
@@ -93,6 +95,6 @@ final readonly class ProjectBuilder
             $output->writeln(0 === $index ? '<comment>' . $line . '</comment>' : $line);
         }
 
-        $this->stepRunner->runAround($build->after, 'build.after', $project->directory, $output, $output);
+        $this->stepRunner->runAround($build->after, 'build.after', $project->directory, $output);
     }
 }

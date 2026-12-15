@@ -75,6 +75,7 @@ final class DeclaredCommand extends Command implements PassesOnArguments
             $this->project,
             $this->declaration,
             $input->getArgument('arguments'),
+            $input->isInteractive(),
             $output,
             $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output,
         );

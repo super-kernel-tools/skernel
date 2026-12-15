@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Command;
 
 use Src\Configuration\ConfigurationLoader;
+use Src\Process\ProcessRunner;
 use Src\Project\JsonFile;
 use Src\Project\Project;
 use Src\Project\ProjectLocator;
@@ -16,7 +17,6 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
 
 use function array_filter;
@@ -45,6 +45,7 @@ use function str_starts_with;
 final class ExecCommand extends Command implements PassesOnArguments
 {
     use ProgramUsage;
+    use SignalStop;
 
     public function __construct(
         private readonly ProjectLocator      $projectLocator,
@@ -112,11 +113,7 @@ final class ExecCommand extends Command implements PassesOnArguments
             };
         }
 
-        try {
-            return $process->run($forward);
-        } catch (ProcessStartFailedException $exception) {
-            throw new RuntimeException(sprintf('Unable to start the PHP binary %s.', $runtime->php), 0, $exception);
-        }
+        return ProcessRunner::wait($process, $forward, sprintf('the PHP binary %s', $runtime->php));
     }
 
     /**

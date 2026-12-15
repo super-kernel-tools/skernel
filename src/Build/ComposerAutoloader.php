@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Build;
 
 use Src\Process\AnsiOption;
+use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Src\Project\JsonFile;
 use Src\Project\Project;
@@ -30,6 +31,7 @@ final class ComposerAutoloader
      * @param non-empty-list<string> $composer The command that runs Composer
      *
      * @throws RuntimeException When the installed state cannot be read, or Composer cannot be started or fails
+     * @throws StoppedException When SIGINT or SIGTERM stopped Composer
      */
     public static function regenerate(Project $project, array $composer, OutputInterface $output): void
     {

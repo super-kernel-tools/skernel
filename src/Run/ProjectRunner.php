@@ -6,6 +6,7 @@ namespace Src\Run;
 
 use Src\Build\ProjectBuilder;
 use Src\Configuration\BuildConfiguration;
+use Src\Process\Exception\StoppedException;
 use Src\Process\Executable;
 use Src\Project\Project;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -70,6 +71,7 @@ final readonly class ProjectRunner
      *
      * @throws RuntimeException When the PHP binary is not found or cannot be started, the build fails, or the
      *                          temporary entry script cannot be written
+     * @throws StoppedException When SIGINT or SIGTERM stopped a step or a process of the build
      */
     public function run(
         Project            $project,

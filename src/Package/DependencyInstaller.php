@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Package;
 
 use Src\Process\AnsiOption;
+use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -26,6 +27,7 @@ final readonly class DependencyInstaller
      * @return int The exit status of Composer
      *
      * @throws RuntimeException When Composer cannot be started
+     * @throws StoppedException When SIGINT or SIGTERM stopped Composer
      */
     public function install(string $directory, array $composer, bool $dev, OutputInterface $output): int
     {

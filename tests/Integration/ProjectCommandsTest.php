@@ -30,6 +30,7 @@ use function file_put_contents;
 use function getenv;
 use function glob;
 use function implode;
+use function is_file;
 use function json_encode;
 use function microtime;
 use function mkdir;
@@ -92,6 +93,25 @@ final class ProjectCommandsTest extends TestCase
                 };
             }
         }
+
+        PHP;
+
+    /** A program that records its process ID and sleeps, and that needs a moment to clean up when SIGTERM stops it */
+    private const string SLEEPER = <<<'PHP'
+        #!/usr/bin/env php
+        <?php
+
+        declare(strict_types=1);
+
+        pcntl_async_signals(true);
+        pcntl_signal(SIGTERM, static function (): never {
+            usleep(300_000);
+            file_put_contents(getcwd() . '/sleeper.stopped', getmypid() . "\n", FILE_APPEND);
+
+            exit(0);
+        });
+        file_put_contents(getcwd() . '/sleeper.pid', (string) getmypid());
+        sleep(60);
 
         PHP;
 
@@ -552,6 +572,114 @@ final class ProjectCommandsTest extends TestCase
         self::assertFileDoesNotExist($this->directory . '/composer-arguments');
     }
 
+    public function testExecStopsItsProgramBeforeItExits(): void
+    {
+        $this->sleeper();
+        $process = $this->background('exec', '-d', $this->project, 'sleeper');
+        $process->start();
+
+        try {
+            $sleeper = $this->sleeping();
+            $process->signal(SIGTERM);
+            $process->wait();
+
+            self::assertSame(143, $process->getExitCode());
+            $this->assertStoppedGracefully($sleeper);
+            self::assertSame('', $process->getErrorOutput(), 'a stop is not an error');
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testAStoppedBuildStopsTheStepItRunsAndWhatTheStepRuns(): void
+    {
+        $this->sleeper();
+        $this->settings([
+            'build' => [
+                'before' => 'exec sleeper',
+            ],
+        ]);
+        $process = $this->background('build', '-d', $this->project);
+        $process->start();
+
+        try {
+            $sleeper = $this->sleeping();
+            $process->signal(SIGTERM);
+            $process->wait();
+
+            self::assertSame(143, $process->getExitCode());
+            $this->assertStoppedGracefully($sleeper);
+            self::assertSame('', $process->getErrorOutput());
+            self::assertFileDoesNotExist($this->directory . '/composer-arguments', 'the build stops with its step');
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testAWatchingStartStopsTheBuildOfItsStepWhenItStartsOver(): void
+    {
+        $this->sleeper();
+        $this->settings([
+            'commands' => [
+                'start' => [
+                    'steps' => 'run sleep',
+                    'watch' => true,
+                ],
+            ],
+            'build' => [
+                'before' => 'exec sleeper',
+            ],
+        ]);
+        $process = $this->background('start', '-d', $this->project);
+        $process->start();
+
+        try {
+            $first = $this->sleeping();
+            $this->write($this->project . '/src/App.php', '<?php // changed');
+            $second = $this->sleeping($first);
+
+            $this->assertStoppedGracefully($first);
+
+            $process->signal(SIGTERM);
+            $process->wait();
+            $this->assertStoppedGracefully($second);
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testStepsGetTheColorsAndInteractivityOfSkernel(): void
+    {
+        $this->settings([
+            'composer' => $this->directory . '/path/composer',
+            'commands' => [
+                'ci'    => 'about',
+                'about' => 'composer -- about',
+            ],
+            'build' => [
+                'before' => 'composer -- about',
+            ],
+        ]);
+
+        $this->skernel('--no-ansi -n ci -d ' . escapeshellarg($this->project), $status);
+
+        self::assertSame(0, $status);
+        self::assertStringEqualsFile(
+            $this->directory . '/composer-arguments',
+            $this->project . " --no-ansi --no-interaction about\n",
+        );
+
+        unlink($this->directory . '/composer-arguments');
+        $this->skernel('--ansi build -d ' . escapeshellarg($this->project), $status);
+
+        self::assertSame(0, $status);
+        self::assertStringStartsWith(
+            $this->project . " --ansi --no-interaction about\n",
+            (string) file_get_contents($this->directory . '/composer-arguments'),
+            'a step around a build asks no questions',
+        );
+    }
+
     public function testBuildUsesTheComposerOfTheConfigurationFile(): void
     {
         $this->write($this->project . '/tools/composer', implode("\n", [
@@ -718,7 +846,33 @@ final class ProjectCommandsTest extends TestCase
         return $this->directory . '/path:' . getenv('PATH');
     }
 
-    /** @return list<string> */
+    /** Installs vendor/bin/sleeper, which writes its process ID into the project's sleeper.pid and then sleeps */
+    private function sleeper(): void
+    {
+        $this->write($this->project . '/vendor/bin/sleeper', self::SLEEPER);
+    }
+
+    /** Asserts that SIGTERM gave the sleeper with the given process ID the time to clean up, and that it exited */
+    private function assertStoppedGracefully(int $sleeper): void
+    {
+        self::assertStringContainsString(
+            $sleeper . "\n",
+            (string) @file_get_contents($this->project . '/sleeper.stopped'),
+            'the program had time to clean up after SIGTERM',
+        );
+        self::assertDirectoryDoesNotExist('/proc/' . $sleeper, 'the program does not outlive SKERNEL');
+    }
+
+    /** The process ID that the running sleeper wrote, once it has written one other than the given one */
+    private function sleeping(?int $other = null): int
+    {
+        $file = $this->project . '/sleeper.pid';
+        $this->waitFor(static fn(): bool => is_file($file) && '' !== (string) file_get_contents($file)
+            && $other !== (int) file_get_contents($file));
+
+        return (int) file_get_contents($file);
+    }
+
     /** SKERNEL from source with the given arguments, started by the caller, with the test's home and PATH */
     private function background(string ...$arguments): Process
     {
@@ -732,6 +886,7 @@ final class ProjectCommandsTest extends TestCase
         ], null, 60);
     }
 
+    /** @return list<string> */
     private function skernel(string $arguments, ?int &$status, string $redirection = '2>/dev/null'): array
     {
         exec(

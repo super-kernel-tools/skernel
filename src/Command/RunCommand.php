@@ -20,6 +20,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class RunCommand extends Command implements PassesOnArguments
 {
     use ProgramUsage;
+    use SignalStop;
 
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Package;
 
+use Src\Process\Exception\StoppedException;
 use Src\Process\PhpScript;
 use Src\Project\Project;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -60,6 +61,7 @@ final readonly class PharBuilder
      * @return int The exit status of the PHP process
      *
      * @throws RuntimeException When the vendor directory lies outside the project, or the PHP process cannot start
+     * @throws StoppedException When SIGINT or SIGTERM stopped the PHP process
      */
     public function build(
         Project         $project,
