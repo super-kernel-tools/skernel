@@ -7,7 +7,7 @@
 `super-kernel/skernel` is SKERNEL, the command-line project tool for SuperKernel applications. It is itself built as a SuperKernel console application and is distributed as a standalone binary.
 
 > [!NOTE]
-> SKERNEL is under active development. It provides the `new`, `composer`, `run`, `build`, `package`, `clean`, and `self-update` commands. Its console also offers the `help`, `list`, and `completion` commands and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
+> SKERNEL is under active development. It provides the `new`, `composer`, `exec`, `run`, `start`, `test`, `build`, `package`, `clean`, and `self-update` commands, and runs the commands that a project declares. Its console also offers the `help`, `list`, and `completion` commands and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
 
 ## Installation
 
@@ -55,21 +55,13 @@ In fish, add it to `~/.config/fish/config.fish`:
 eval "$(skernel completion fish)"
 ```
 
-After `composer` and `run`, Tab also completes what SKERNEL passes on: Composer's commands and options, and the commands and options of the project's application. As when the command runs, options for Composer or the application go after `--`. Pressing Tab at the end of these lines offers `require`, then `--dev` and `--dry-run`, then `swoole:start`:
-
-```bash
-skernel composer req
-skernel composer -- require --d
-skernel run sw
-```
-
-SKERNEL asks the Composer that `composer` would run, or the project's application on its managed PHP, but only when they are on the machine already and, for `run`, the project is built; completing never downloads or builds anything. Composer may search Packagist to complete a package name.
+Tab completes what SKERNEL knows itself: its commands, their options, and the values that SKERNEL defines for an option or an argument, such as the shells of `completion`, the commands of `help`, and the formats of `list --format`. It offers nothing for the arguments that a command passes on to another program, which are those of `composer`, `exec`, `run`, `start`, `test`, and the commands that a project declares, and nothing after `--`. Nor does it offer the commands that a project declares, since finding them means reading the project's configuration file: completing reads no file, starts no program, and uses no network.
 
 Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel completion --help` also describes installing the script as a file.
 
 ## Console
 
-Running SKERNEL without a command prints the overview: the SKERNEL logo, the usage, the options, and the commands. `--help`, `help`, and `list` print the same. `--help` after a command, or `help` before its name, explains that command and gives examples:
+Running SKERNEL without a command prints the overview: the SKERNEL logo, the usage, the options, and the commands. `--help`, `help`, and `list` print the same. In a project that declares commands of its own, the overview lists them after SKERNEL's commands, under `Project commands`. `--help` after a command, or `help` before its name, explains that command and gives examples:
 
 ```bash
 skernel --help
@@ -94,11 +86,23 @@ When no data arrives for three seconds, the bar shows for how long instead of th
 
 A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's usage, such as `skernel new [--composer COMPOSER] [--] <directory>`, when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
 
+While SKERNEL waits for a program that it runs, such as Composer, the processes of a build, or the program of `exec`, Ctrl+C and SIGTERM stop that program first, with SIGTERM and then SIGKILL after 10 seconds, so that nothing SKERNEL started keeps running. SKERNEL then exits with status 128 plus the signal number, 130 after Ctrl+C, and reports no error. `run`, `start`, `test`, and the commands that a project declares stop their application or step the same way and exit with its exit status.
+
 Commands work on the SuperKernel application in the current directory, or in the directory given with the global `-d`/`--working-dir` option.
 
 ## Configuration file
 
-A project's settings for SKERNEL's commands are read from `skernel.json` in the project's root directory, or from `skernel.json.dist` when `skernel.json` does not exist; the two files are never merged. They have no command-line options: the command line says only where to work, with the global `-d`/`--working-dir` option, and passes the application's arguments after `run --`. Commit `skernel.json.dist` with the project's shared settings and keep machine-specific settings in an ignored `skernel.json`.
+A project's settings for SKERNEL's commands live in two files in its root directory: `skernel.json.dist`, which the project commits with the settings it shares, and `skernel.json`, which a machine keeps for itself and the project ignores. SKERNEL reads `skernel.json` over `skernel.json.dist`: objects merge key by key, and a list or a single value replaces the one beneath it. So a command that the local file declares as an object changes the settings it names, and one that it declares as a step or a list of steps replaces the shared command. With `start` shared as `{"steps": "run swoole:start"}`, a local `skernel.json` such as this one makes it watch the project's files without repeating its steps; were `start` shared as `"run swoole:start"`, the object would replace those steps, and SKERNEL says so:
+
+```json
+{
+    "commands": {
+        "start": {"watch": true}
+    }
+}
+```
+
+The files have no command-line options: the command line says only where to work, with the global `-d`/`--working-dir` option, and passes arguments on to the application or another program after `--`. Every setting looks like this:
 
 ```json
 {
@@ -106,32 +110,72 @@ A project's settings for SKERNEL's commands are read from `skernel.json` in the 
     "php": "8.4",
     "prebuilt": true,
     "composer": "composer",
-    "run": {
-        "watch": true,
-        "watch-files": ["*.php", ".env", ".env.*", "composer.json", "composer.lock"]
+    "commands": {
+        "start": {
+            "steps": "run swoole:start",
+            "description": "Start the Swoole server",
+            "watch": true,
+            "watch-files": ["*.php", ".env", ".env.*", "composer.json", "composer.lock"]
+        },
+        "test": ["build", "exec phpunit"],
+        "format:check": "exec php-cs-fixer -- check"
+    },
+    "build": {
+        "after": "format:check"
     },
     "package": {
         "runtime": "build/micro.sfx",
         "output": "target/my-app",
         "dev": false,
-        "phar": false
+        "phar": false,
+        "before": "test"
     }
 }
 ```
 
 | Key | Used by | Default |
 | --- | --- | --- |
-| `php` | `build`, `run`, `package` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
-| `prebuilt` | `build`, `run`, `package` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
+| `php` | `build`, `run`, `package`, `exec` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
+| `prebuilt` | `build`, `run`, `package`, `exec`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
 | `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
-| `run.watch` | `run` | `false` |
-| `run.watch-files` | `run` | `["*.php", ".env", ".env.*", "composer.json", "composer.lock"]` |
+| `commands` | `start`, `test`, and the commands that the project declares | none, see [Project commands](#project-commands) |
+| `build.before`, `build.after` | `build`, `run`, `package`, and the steps that build | none |
 | `package.runtime` | `package` | the managed micro runtime |
 | `package.output` | `package` | `target/<name>`, or `target/<name>.phar` for a PHAR |
 | `package.dev` | `package` | `false` |
 | `package.phar` | `package` | `false` |
+| `package.before`, `package.after` | `package` | none |
 
-A setting that the file leaves out, and every setting of a project without the file, takes its default. Relative paths resolve against the project's root directory, and a `composer` value without a `/` is a name looked up in `PATH`. An unknown key or a value of the wrong type stops the command with a message that names the file and the key. [`skernel.schema.json`](skernel.schema.json) describes the file for editors that support JSON Schema.
+A setting that neither file holds, and every setting of a project without them, takes its default. Relative paths resolve against the project's root directory, and a `composer` value without a `/` is a name looked up in `PATH`. Each file must be valid on its own, and together they must declare the steps of every command. An unknown key, a value of the wrong type, or a step that cannot run stops the command with a message that names the file and the key, and the former `run` settings get a message that shows where watching went. [`skernel.schema.json`](skernel.schema.json) describes the files for editors that support JSON Schema.
+
+## Project commands
+
+A project declares commands of its own under `commands` in its configuration file. Each runs as `skernel <name>`, in the current directory's project or the one that `-d`/`--working-dir` names, and `skernel list` shows it under `Project commands`. `start` and `test` are SKERNEL's own commands whose steps the project declares the same way, see [start and test](#start-and-test).
+
+A command is a step, a list of steps, or an object with its `steps` and settings: `description`, the line that `list` shows, by default one that names its steps; `watch`, whether it starts over when the project changes, by default `false`; and `watch-files`, the patterns of the files it watches.
+
+```json
+{
+    "commands": {
+        "test": ["build", "exec phpunit"],
+        "lint": "exec php-cs-fixer -- check",
+        "ci": ["lint", "test"],
+        "greet": [["run", "app:greet", "Ada Lovelace"]]
+    }
+}
+```
+
+A step is an SKERNEL command written as its words would follow `skernel` on the command line, and it runs as SKERNEL in the project directory: `build`, `clean`, `composer`, `exec`, `package`, `run`, `start`, `test`, or a command that the project declares. It is a string of words separated by spaces, or a list of words when a word contains a space. No shell takes part, so a step has no pipes, variables, or quotes, and every program it runs is one that SKERNEL manages: the application with `run`, Composer with `composer`, and a PHP program of the project's dependencies with `exec`. Logic of the project's own belongs in a console command of its application, which a `run` step starts. A step works on its own project and cannot name another directory with `-d` or `--working-dir`; options for the application or another program go after `--`, as on the command line.
+
+A name consists of lowercase letters and digits, joined by `-`, `_`, or `:`, such as `format:check`. The names of SKERNEL's other commands cannot be declared, nor can `deploy` and `install`, which SKERNEL keeps for later.
+
+A command runs its steps in order, with the terminal when there is one. The first step that fails ends the command with its exit status; otherwise the command exits with status 0. The arguments after the command go to its last step, after a `--` that SKERNEL adds when the step has none, so `skernel test -- --filter=Route` ends with `exec phpunit -- --filter=Route` when `test` is `["build", "exec phpunit"]`. Every step gets SKERNEL's `--ansi` or `--no-ansi`, so that it colors its output exactly when SKERNEL does, and its `--no-interaction` when SKERNEL runs without interaction. Ctrl+C and SIGTERM stop the running step, which has 15 seconds before SIGKILL, so that it stops its own programs first.
+
+A command whose `watch` is `true` starts over from its first step whenever a watched file changes. It checks once a second for changes to the files whose name matches a pattern of `watch-files`, with `*`, `?`, and `[...]`, by default PHP files, `.env` and `.env.*` files, `composer.json`, and `composer.lock`. It always leaves out the vendor directory, `target/`, and directories whose name starts with a dot, so the logs and caches that a running application writes do not restart it. On a change, it stops the running step and starts the first one again; after a step fails or the last one exits, it waits for the next change. Ctrl+C and SIGTERM end it.
+
+`build` and `package` run steps around their work. `build.before` runs before Composer regenerates the autoloader, and `build.after` after the build artifacts are written, wherever a build runs: in the project for `build`, `run`, and the steps that build, and in the copy that `package` builds, where SKERNEL puts the project's settings for them. `package.before` runs in the project before the copy is made, and `package.after` after the package is written. These steps write into the command's output on STDERR, without the terminal, and ask no questions; the first that fails stops the command with a message that names it. A step around a build cannot build, package, or run the project, and a step around packaging cannot package it.
+
+Loading the configuration checks the steps: a step that names no command, a command that reaches itself through its steps, a step around a build or packaging that reaches what it may not, and a step that runs a `start` or `test` that the project does not declare stop the command with a message that names the file and the key.
 
 ## Managed PHP
 
@@ -223,17 +267,45 @@ Set `COMPOSER_IGNORE_PLATFORM_REQ` or `COMPOSER_IGNORE_PLATFORM_REQS` yourself t
 
 A missing `composer.json`, an invalid configuration file, or a Composer or managed PHP that cannot be provided or started prints a short message on STDERR and exits with status 1.
 
+### exec
+
+```text
+skernel exec [-d|--working-dir=<dir>] [--] <program> [<arguments>...]
+```
+
+`exec` runs a PHP program that the project's dependencies install in Composer's bin directory, such as `phpunit`, on the project's managed PHP in the project directory, so that the program has the extensions that the project's dependencies require. The bin directory is the project's `config.bin-dir`, by default `vendor/bin`. Options for the program go after `--`, as in `skernel exec phpunit -- --filter=Route`. `exec` does not build: a program that needs the build artifacts runs after a `build` step, as in `["build", "exec phpunit"]`.
+
+The program gets the terminal when there is one, and SKERNEL exits with its exit status. A program that is not in the bin directory, for which the message lists the programs that are there or says to install the dependencies first, a program that is not PHP, such as a shell script, an invalid configuration file, or a managed PHP that cannot be provided prints a short message on STDERR and exits with status 1.
+
 ### run
 
 ```text
 skernel run [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
-`run` builds the project as `build` does and then runs it from source with its managed PHP, in a separate process in the project directory. `<arguments>` go to the application, so `run swoole:start` starts its Swoole server; put options for the application after `--`. Unless the project watches, SKERNEL exits with the application's exit status.
+`run` builds the project as `build` does and then runs it from source with its managed PHP, in a separate process in the project directory. `<arguments>` go to the application, as they go to a packaged one, so `skernel run app:import` runs one of its commands; put options for the application after `--`, as in `skernel run -- list --raw`. The application gets the terminal when there is one, and SKERNEL exits with its exit status. `run` runs the application once and never watches; to start the project and start it over when its files change, declare `start`, see [start and test](#start-and-test).
 
-When the configuration file sets `run.watch` to `true`, SKERNEL restarts the application whenever a watched file changes. It checks once a second for changes to the files whose name matches a pattern of `run.watch-files`, with `*`, `?`, and `[...]`, by default PHP files, `.env` and `.env.*` files, `composer.json`, and `composer.lock`. It always leaves out the vendor directory, `target/`, and directories whose name starts with a dot, so the logs and caches a running application writes do not restart it. It sends the application SIGTERM and then SIGKILL after 10 seconds, and builds the project again, including its Composer autoloader, before it restarts it. An application that exits on its own, or whose build fails, is started again by the next change.
+Ctrl+C and SIGTERM stop the application, with SIGTERM and then SIGKILL after 10 seconds, before SKERNEL exits. The failures of `build`, and an application that cannot start, print a short message on STDERR and exit with status 1.
 
-SIGINT and SIGTERM stop the application before SKERNEL exits. The failures of `build`, and an application that cannot start, print a short message on STDERR and exit with status 1.
+### start and test
+
+```text
+skernel start [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel test [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`start` starts the project and `test` tests it, each with the steps that the project's configuration file declares for it under `commands`, as in a project that `new` creates:
+
+```json
+{
+    "commands": {
+        "start": {"steps": "run swoole:start", "watch": true},
+        "test": ["build", "exec phpunit"]
+    }
+}
+```
+
+They run as the commands that a project declares, see [Project commands](#project-commands): with these steps, `skernel start` builds the project and starts its Swoole server, and starts over whenever a watched file changes, and `skernel test -- --filter=Route` builds the project and runs PHPUnit on its managed PHP with `--filter=Route`. A project that declares no such command gets a message that shows what to declare, and SKERNEL exits with status 1.
 
 ### clean
 
@@ -263,9 +335,11 @@ skernel build [-d|--working-dir=<dir>]
 
 Before it generates anything, `build` regenerates the project's Composer autoloader with Composer's `dump-autoload` command, so the build and the application find a class added since `composer install` without a `composer dump-autoload` of your own. It uses the Composer that the `composer` setting names, or else the first working Composer 2 it finds, or else its own, as [`new`](#new) does. Composer applies the project's own autoloader settings, such as `config.optimize-autoloader` and `config.classmap-authoritative` in `composer.json`, and the development autoload rules follow the installation: a project installed with `--no-dev` stays without them. Composer runs in its own process, and so do the project's `pre-autoload-dump` and `post-autoload-dump` scripts that it runs. When Composer cannot be provided or fails, the build stops before it generates anything and keeps the previous artifacts.
 
+The project's `build.before` steps run before Composer regenerates the autoloader, and its `build.after` steps after the build artifacts are written, see [Project commands](#project-commands); a step that fails stops the build.
+
 The build runs in two separate processes of the managed PHP CLI, so SKERNEL never loads the project's code itself. The first loads the project's own autoloader, checks that the installed `super-kernel/metadata` uses the build protocol this SKERNEL generates, maps the classes of every installed package, collects the attributes of the classes that declare any, and publishes the records through the project's own `super-kernel/metadata` and `super-kernel/annotator`. A class that cannot be loaded or whose attribute cannot be created is skipped, even when loading it ends the process with a fatal error. The second process bootstraps the container from the records and then publishes `ApplicationBuild` through the project's PSR-14 event dispatcher, when the project has both the event and a dispatcher, without resolving or running the application.
 
-Everything Composer and the processes write goes to STDERR, followed by the skipped classes, one per line, sorted by package and class:
+Everything that the steps, Composer, and the processes write goes to STDERR, followed by the skipped classes, one per line, sorted by package and class:
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
@@ -279,7 +353,7 @@ On success STDOUT carries one line:
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-When the project's `super-kernel/metadata` uses another build protocol, the build stops before it writes anything and says which side to upgrade: SKERNEL, for example with `skernel self-update`, or the project's SuperKernel packages. A project without `super-kernel/metadata` predates SKERNEL-generated artifacts and needs SuperKernel 1.0.0-alpha.2 or later. That, a missing project or dependencies, an invalid configuration file, a managed PHP or Composer that cannot be provided, a Composer that fails to regenerate the autoloader, or a failed build prints a short message on STDERR and exits with status 1.
+When the project's `super-kernel/metadata` uses another build protocol, the build stops before it writes anything and says which side to upgrade: SKERNEL, for example with `skernel self-update`, or the project's SuperKernel packages. A project without `super-kernel/metadata` predates SKERNEL-generated artifacts and needs SuperKernel 1.0.0-alpha.2 or later. That, a missing project or dependencies, an invalid configuration file, a managed PHP or Composer that cannot be provided, a Composer that fails to regenerate the autoloader, a step that fails, or a failed build prints a short message on STDERR and exits with status 1.
 
 ### package
 
@@ -287,21 +361,23 @@ When the project's `super-kernel/metadata` uses another build protocol, the buil
 skernel package [-d|--working-dir=<dir>]
 ```
 
-`package` turns the project into a standalone executable binary, or into a PHAR when `package.phar` is `true`. It works on a temporary copy of the project, so the project itself is not changed:
+`package` turns the project into a standalone executable binary, or into a PHAR when `package.phar` is `true`. It builds a temporary copy of the project, so that only the project's own steps around packaging work on the project itself:
 
-1. It copies the project without its vendor directory, VCS metadata such as `.git`, its `target/` directory, its `skernel.json` and `skernel.json.dist`, and the `.env` and `.env.*` files in its root directory, which usually hold machine-local secrets; a packaged application reads its environment from the process environment.
-2. It installs the copy's dependencies from the project's `composer.lock` with the Composer that `build` uses: the one the `composer` setting names, or else the first working Composer 2 it finds, or else its own. Development dependencies are left out unless `package.dev` is `true`. The project must have a `composer.lock`, but its own dependencies need not be installed. Composer does not check platform requirements against the PHP that runs it, because the managed PHP is the package's platform.
-3. It runs `build` on the copy with the managed PHP of that installation and the same Composer.
-4. It archives the copy into a PHAR whose stub loads the copy's autoloader, obtains the application container, and runs the application, so no entry script is needed.
-5. It writes the managed micro runtime, or the file that `package.runtime` names, followed by the PHAR to the output path, or only the PHAR when `package.phar` is `true`, and makes the result executable. A micro runtime named by `package.runtime` must report `cli` as `PHP_SAPI` for the result to start a Swoole server; with static-php-cli, build it with `--with-micro-fake-cli`.
+1. It runs the project's `package.before` steps in the project, see [Project commands](#project-commands).
+2. It copies the project without its vendor directory, VCS metadata such as `.git`, its `target/` directory, its `skernel.json` and `skernel.json.dist`, and the `.env` and `.env.*` files in its root directory, which usually hold machine-local secrets; a packaged application reads its environment from the process environment.
+3. It installs the copy's dependencies from the project's `composer.lock` with the Composer that `build` uses: the one the `composer` setting names, or else the first working Composer 2 it finds, or else its own. Development dependencies are left out unless `package.dev` is `true`. The project must have a `composer.lock`, but its own dependencies need not be installed. Composer does not check platform requirements against the PHP that runs it, because the managed PHP is the package's platform.
+4. It runs `build` on the copy with the managed PHP of that installation and the same Composer. The project's `build.before` and `build.after` steps run in the copy, with the project's settings, which leave the copy again before it is archived.
+5. It archives the copy into a PHAR whose stub loads the copy's autoloader, obtains the application container, and runs the application, so no entry script is needed.
+6. It writes the managed micro runtime, or the file that `package.runtime` names, followed by the PHAR to the output path, or only the PHAR when `package.phar` is `true`, and makes the result executable. A micro runtime named by `package.runtime` must report `cli` as `PHP_SAPI` for the result to start a Swoole server; with static-php-cli, build it with `--with-micro-fake-cli`.
+7. It runs the project's `package.after` steps in the project.
 
-The output path is `package.output`, by default `target/<name>`, or `target/<name>.phar` for a PHAR, where `<name>` is the last segment of the root package's name, or the project directory's name when the package has none. Everything the copy's Composer, build, and archive processes write goes to STDERR, and on success STDOUT carries one line:
+The output path is `package.output`, by default `target/<name>`, or `target/<name>.phar` for a PHAR, where `<name>` is the last segment of the root package's name, or the project directory's name when the package has none. Everything that the steps and the copy's Composer, build, and archive processes write goes to STDERR, and on success STDOUT carries one line:
 
 ```text
 Package written to /path/to/my-app/target/my-app.
 ```
 
-A missing `composer.lock`, a runtime file that is not found, a failed installation, build, or archive, or any of the failures of `build` prints a short message on STDERR and exits with status 1.
+A missing `composer.lock`, a runtime file that is not found, a step that fails, a failed installation, build, or archive, or any of the failures of `build` prints a short message on STDERR and exits with status 1.
 
 ## Releases
 

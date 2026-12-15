@@ -7,7 +7,7 @@
 `super-kernel/skernel` 即 SKERNEL，是 SuperKernel 应用的命令行项目工具。它本身也是用 SuperKernel 构建的控制台应用，以独立的二进制文件发布。
 
 > [!NOTE]
-> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`run`、`build`、`package`、`clean` 和 `self-update` 命令。控制台另有 `help`、`list` 和 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
+> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`exec`、`run`、`start`、`test`、`build`、`package`、`clean` 和 `self-update` 命令，并运行项目自己声明的命令。控制台另有 `help`、`list` 和 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
 
 ## 安装
 
@@ -55,21 +55,13 @@ fish 加入 `~/.config/fish/config.fish`：
 eval "$(skernel completion fish)"
 ```
 
-在 `composer` 和 `run` 之后，按 Tab 还会补全 SKERNEL 转交出去的内容：Composer 的命令和选项，以及项目应用的命令和选项。与执行时一样，给 Composer 或应用的选项要放在 `--` 之后。在下面几行末尾按 Tab，会依次给出 `require`，`--dev` 和 `--dry-run`，以及 `swoole:start`：
-
-```bash
-skernel composer req
-skernel composer -- require --d
-skernel run sw
-```
-
-SKERNEL 会去询问 `composer` 实际会运行的那个 Composer，或者用托管 PHP 运行项目的应用；但前提是它们已经在本机上；对 `run` 来说，项目还必须已经构建过。补全从不下载或构建任何东西。补全包名时，Composer 可能会联网搜索 Packagist。
+按 Tab 只补全 SKERNEL 自己知道的内容：它的命令、命令的选项，以及 SKERNEL 为某个选项或参数定义的取值，例如 `completion` 的 shell、`help` 的命令名和 `list --format` 的格式。命令转交给其他程序的参数不会得到任何补全，也就是 `composer`、`exec`、`run`、`start`、`test` 以及项目声明的命令的参数；`--` 之后的内容同样如此。项目声明的命令也不会出现在补全中，因为找到它们需要读取项目的配置文件：补全不读取文件、不启动程序，也不使用网络。
 
 每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel completion --help` 还说明了如何把脚本安装成文件。
 
 ## 控制台
 
-不带命令运行 SKERNEL 会打印总览：SKERNEL 标志、用法、选项和命令。`--help`、`help` 和 `list` 打印的内容相同。在命令之后加 `--help`，或在命令名之前加 `help`，会说明该命令并给出示例：
+不带命令运行 SKERNEL 会打印总览：SKERNEL 标志、用法、选项和命令。`--help`、`help` 和 `list` 打印的内容相同。在声明了自有命令的项目中，总览会在 SKERNEL 的命令之后，以 `Project commands` 为标题列出这些命令。在命令之后加 `--help`，或在命令名之前加 `help`，会说明该命令并给出示例：
 
 ```bash
 skernel --help
@@ -94,11 +86,23 @@ Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
 
 命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法，例如 `skernel new [--composer COMPOSER] [--] <directory>`。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
 
+SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `exec` 的程序）时，Ctrl+C 和 SIGTERM 会先停止该程序：先发送 SIGTERM，10 秒后发送 SIGKILL，因此 SKERNEL 启动的程序都不会继续运行。随后 SKERNEL 以 128 加信号编号的退出码退出（Ctrl+C 之后为 130），且不报告错误。`run`、`start`、`test` 以及项目声明的命令以同样的方式停止它们的应用或步骤，并以其退出码退出。
+
 各命令处理的是当前目录中的 SuperKernel 应用，或全局选项 `-d`/`--working-dir` 指定的目录中的应用。
 
 ## 配置文件
 
-项目供 SKERNEL 各命令使用的设置，从项目根目录的 `skernel.json` 读取；`skernel.json` 不存在时改读 `skernel.json.dist`。两个文件从不合并。这些设置没有命令行选项：命令行只用全局选项 `-d`/`--working-dir` 说明在哪里工作，并在 `run --` 之后传递应用的参数。把项目共享的设置写进 `skernel.json.dist` 并提交，本机特有的设置写进被忽略的 `skernel.json`。
+项目供 SKERNEL 各命令使用的设置放在项目根目录的两个文件中：`skernel.json.dist` 保存项目共享的设置，随项目提交；`skernel.json` 保存本机自己的设置，被项目忽略。SKERNEL 读取叠加在 `skernel.json.dist` 之上的 `skernel.json`：对象逐键合并，列表或单个值则替换下层的值。因此，本地文件以对象形式声明的命令只改变它写出的设置，以单个步骤或步骤列表形式声明的命令则替换共享的命令。共享的 `start` 写成 `{"steps": "run swoole:start"}` 时，下面这样的本地 `skernel.json` 无需重复步骤，就能让它监视项目文件；如果共享的 `start` 写成 `"run swoole:start"`，这个对象就会替换那些步骤，SKERNEL 也会给出相应提示：
+
+```json
+{
+    "commands": {
+        "start": {"watch": true}
+    }
+}
+```
+
+这些设置没有命令行选项：命令行只用全局选项 `-d`/`--working-dir` 说明在哪里工作，并在 `--` 之后把参数转交给应用或其他程序。全部设置如下：
 
 ```json
 {
@@ -106,32 +110,72 @@ Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
     "php": "8.4",
     "prebuilt": true,
     "composer": "composer",
-    "run": {
-        "watch": true,
-        "watch-files": ["*.php", ".env", ".env.*", "composer.json", "composer.lock"]
+    "commands": {
+        "start": {
+            "steps": "run swoole:start",
+            "description": "Start the Swoole server",
+            "watch": true,
+            "watch-files": ["*.php", ".env", ".env.*", "composer.json", "composer.lock"]
+        },
+        "test": ["build", "exec phpunit"],
+        "format:check": "exec php-cs-fixer -- check"
+    },
+    "build": {
+        "after": "format:check"
     },
     "package": {
         "runtime": "build/micro.sfx",
         "output": "target/my-app",
         "dev": false,
-        "phar": false
+        "phar": false,
+        "before": "test"
     }
 }
 ```
 
 | 键 | 使用者 | 默认值 |
 | --- | --- | --- |
-| `php` | `build`、`run`、`package` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
-| `prebuilt` | `build`、`run`、`package` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
+| `php` | `build`、`run`、`package`、`exec` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
+| `prebuilt` | `build`、`run`、`package`、`exec`、`composer` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
 | `composer` | `build`、`run`、`package`、`composer` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同；[`composer`](#composer) 使用 SKERNEL 自己的 |
-| `run.watch` | `run` | `false` |
-| `run.watch-files` | `run` | `["*.php", ".env", ".env.*", "composer.json", "composer.lock"]` |
+| `commands` | `start`、`test` 以及项目声明的命令 | 无，见[项目命令](#项目命令) |
+| `build.before`、`build.after` | `build`、`run`、`package` 以及会构建的步骤 | 无 |
 | `package.runtime` | `package` | 受管 micro 运行时 |
 | `package.output` | `package` | `target/<name>`，PHAR 为 `target/<name>.phar` |
 | `package.dev` | `package` | `false` |
 | `package.phar` | `package` | `false` |
+| `package.before`、`package.after` | `package` | 无 |
 
-配置文件没有写出的设置，以及没有配置文件的项目的所有设置，都取默认值。相对路径相对于项目根目录解析；不含 `/` 的 `composer` 值是在 `PATH` 中查找的名称。出现未知的键或类型不对的值时，命令会停止，并给出包含文件名和键名的提示。[`skernel.schema.json`](skernel.schema.json) 为支持 JSON Schema 的编辑器描述了这个文件。
+两个文件都没有写出的设置，以及没有这两个文件的项目的所有设置，都取默认值。相对路径相对于项目根目录解析；不含 `/` 的 `composer` 值是在 `PATH` 中查找的名称。每个文件本身都必须有效，合在一起时还必须为每个命令声明步骤。出现未知的键、类型不对的值或无法运行的步骤时，命令会停止，并给出包含文件名和键名的提示；原先的 `run` 设置会得到一条提示，说明监视功能移到了哪里。[`skernel.schema.json`](skernel.schema.json) 为支持 JSON Schema 的编辑器描述了这两个文件。
+
+## 项目命令
+
+项目在配置文件的 `commands` 中声明自己的命令。每个命令以 `skernel <name>` 运行，作用于当前目录的项目或 `-d`/`--working-dir` 指定的项目，`skernel list` 会在 `Project commands` 下列出它。`start` 和 `test` 是 SKERNEL 自己的命令，项目以同样的方式声明它们的步骤，见 [start 和 test](#start-和-test)。
+
+命令可以是一个步骤、一个步骤列表，或一个包含 `steps` 和以下设置的对象：`description` 是 `list` 显示的说明，默认是一行列出其步骤的文字；`watch` 表示项目变化时是否从头再来，默认为 `false`；`watch-files` 是它监视的文件的模式。
+
+```json
+{
+    "commands": {
+        "test": ["build", "exec phpunit"],
+        "lint": "exec php-cs-fixer -- check",
+        "ci": ["lint", "test"],
+        "greet": [["run", "app:greet", "Ada Lovelace"]]
+    }
+}
+```
+
+步骤是一条 SKERNEL 命令，写法与在命令行上跟在 `skernel` 之后的词相同，并以 SKERNEL 的身份在项目目录中运行：`build`、`clean`、`composer`、`exec`、`package`、`run`、`start`、`test`，或项目声明的命令。步骤是以空格分隔的一串词；某个词含有空格时，写成词的列表。整个过程不经过 shell，所以步骤中没有管道、变量或引号，它运行的每个程序都由 SKERNEL 管理：`run` 运行应用，`composer` 运行 Composer，`exec` 运行项目依赖中的 PHP 程序。项目自己的逻辑应当写成应用的控制台命令，由 `run` 步骤启动。步骤只作用于自己的项目，不能用 `-d` 或 `--working-dir` 指定其他目录；给应用或其他程序的选项放在 `--` 之后，与命令行上一样。
+
+命令名由小写字母和数字组成，用 `-`、`_` 或 `:` 连接，例如 `format:check`。SKERNEL 其他命令的名称不能声明，SKERNEL 留作后用的 `deploy` 和 `install` 也不能声明。
+
+命令按顺序运行它的步骤，有终端时使用终端。第一个失败的步骤会以它的退出码结束命令；否则命令以 0 退出。命令之后的参数交给它的最后一个步骤，步骤中没有 `--` 时 SKERNEL 会先加上一个，所以当 `test` 是 `["build", "exec phpunit"]` 时，`skernel test -- --filter=Route` 最后运行的是 `exec phpunit -- --filter=Route`。每个步骤都会得到 SKERNEL 的 `--ansi` 或 `--no-ansi`，从而与 SKERNEL 同时着色；SKERNEL 以非交互方式运行时，步骤还会得到 `--no-interaction`。Ctrl+C 和 SIGTERM 会停止正在运行的步骤，步骤在收到 SIGKILL 之前有 15 秒时间，以便先停止它自己运行的程序。
+
+`watch` 为 `true` 的命令会在被监视的文件变化时从第一个步骤重新开始。它每秒检查一次名称匹配 `watch-files` 中某个模式（可用 `*`、`?` 和 `[...]`）的文件，默认是 PHP 文件、`.env` 和 `.env.*` 文件、`composer.json` 以及 `composer.lock`。它总是跳过 vendor 目录、`target/` 和名称以点开头的目录，所以运行中的应用写入日志和缓存不会触发重启。发生变化时，它停止正在运行的步骤，再从第一个步骤开始；某个步骤失败或最后一个步骤退出后，它等待下一次变化。Ctrl+C 和 SIGTERM 会结束它。
+
+`build` 和 `package` 会在各自的工作前后运行步骤。`build.before` 在 Composer 重新生成 autoloader 之前运行，`build.after` 在写出构建产物之后运行，无论构建在哪里进行：`build`、`run` 以及会构建的步骤在项目中构建，`package` 则在它构建的副本中构建，SKERNEL 会把项目的设置放进副本供这些步骤使用。`package.before` 在复制项目之前于项目中运行，`package.after` 在写出包之后运行。这些步骤写到命令在 STDERR 上的输出中，不使用终端，也不提问；第一个失败的步骤会停止命令，并给出指明该步骤的提示。构建前后的步骤不能构建、打包或运行项目，打包前后的步骤不能打包项目。
+
+加载配置时会检查步骤：不指向任何命令的步骤、通过步骤回到自身的命令、构建或打包前后触及不允许命令的步骤，以及运行项目未声明的 `start` 或 `test` 的步骤，都会让命令停止，并给出包含文件名和键名的提示。
 
 ## 受管 PHP
 
@@ -223,17 +267,45 @@ COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpect
 
 缺少 `composer.json`、配置文件无效、无法提供或启动 Composer 或受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
+### exec
+
+```text
+skernel exec [-d|--working-dir=<dir>] [--] <program> [<arguments>...]
+```
+
+`exec` 在项目目录中，用项目的受管 PHP 运行项目依赖安装到 Composer bin 目录中的 PHP 程序，例如 `phpunit`，这样程序就具备项目依赖所需的扩展。bin 目录是项目的 `config.bin-dir`，默认为 `vendor/bin`。给程序的选项放在 `--` 之后，例如 `skernel exec phpunit -- --filter=Route`。`exec` 不会构建项目：需要构建产物的程序放在 `build` 步骤之后运行，例如 `["build", "exec phpunit"]`。
+
+有终端时程序直接使用终端，SKERNEL 以程序的退出码退出。程序不在 bin 目录中（提示会列出目录中已有的程序，或提示先安装依赖）、程序不是 PHP 程序（例如 shell 脚本）、配置文件无效或无法提供受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+
 ### run
 
 ```text
 skernel run [-d|--working-dir=<dir>] [--] [<arguments>...]
 ```
 
-`run` 先像 `build` 一样构建项目，再用受管 PHP 从源码运行项目，在项目目录中以单独的进程执行。`<arguments>` 传给应用，所以 `run swoole:start` 会启动它的 Swoole 服务；要传给应用的选项放在 `--` 之后。项目不监视文件时，SKERNEL 以应用的退出码退出。
+`run` 先像 `build` 一样构建项目，再用受管 PHP 从源码运行项目，在项目目录中以单独的进程执行。`<arguments>` 传给应用，与传给打包后的应用一样，所以 `skernel run app:import` 会运行它的一条命令；要传给应用的选项放在 `--` 之后，例如 `skernel run -- list --raw`。有终端时应用直接使用终端，SKERNEL 以应用的退出码退出。`run` 只运行一次应用，从不监视文件；要启动项目并在文件变化时重新启动，请声明 `start`，见 [start 和 test](#start-和-test)。
 
-配置文件把 `run.watch` 设为 `true` 时，被监视的文件变化后 SKERNEL 会重启应用。它每秒检查一次名称匹配 `run.watch-files` 中某个模式（可用 `*`、`?` 和 `[...]`）的文件，默认是 PHP 文件、`.env` 和 `.env.*` 文件、`composer.json` 以及 `composer.lock`。它总是跳过 vendor 目录、`target/` 和名称以点开头的目录，所以运行中的应用写入日志和缓存不会触发重启。重启时先向应用发送 SIGTERM，10 秒后发送 SIGKILL，并在重启前重新构建项目，包括它的 Composer autoloader。应用自行退出或构建失败后，下一次变化会再次启动它。
+Ctrl+C 和 SIGTERM 会先停止应用（先发送 SIGTERM，10 秒后发送 SIGKILL），SKERNEL 再退出。出现 `build` 的任一种失败或应用无法启动时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
-SIGINT 和 SIGTERM 会先停止应用，SKERNEL 再退出。出现 `build` 的任一种失败或应用无法启动时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+### start 和 test
+
+```text
+skernel start [-d|--working-dir=<dir>] [--] [<arguments>...]
+skernel test [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`start` 启动项目，`test` 测试项目，各自运行项目配置文件在 `commands` 中为它声明的步骤，就像 `new` 创建的项目那样：
+
+```json
+{
+    "commands": {
+        "start": {"steps": "run swoole:start", "watch": true},
+        "test": ["build", "exec phpunit"]
+    }
+}
+```
+
+它们与项目声明的命令一样运行，见[项目命令](#项目命令)：按这些步骤，`skernel start` 构建项目并启动它的 Swoole 服务，被监视的文件变化时从头再来；`skernel test -- --filter=Route` 构建项目，再用受管 PHP 以 `--filter=Route` 运行 PHPUnit。项目没有声明对应命令时，会得到一条说明该声明什么的提示，退出码为 1。
 
 ### clean
 
@@ -263,9 +335,11 @@ skernel build [-d|--working-dir=<dir>]
 
 `build` 在生成任何内容之前，先用 Composer 的 `dump-autoload` 命令重新生成项目的 Composer autoloader，所以 `composer install` 之后新增的类能被构建和应用找到，不需要自己运行 `composer dump-autoload`。它使用 `composer` 设置指定的 Composer，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的，与 [`new`](#new) 相同。Composer 采用项目自己的 autoloader 设置，例如 `composer.json` 中的 `config.optimize-autoloader` 和 `config.classmap-authoritative`；开发环境的自动加载规则随安装方式而定：用 `--no-dev` 安装的项目不会重新获得这些规则。Composer 在自己的进程中运行，它执行的项目 `pre-autoload-dump` 和 `post-autoload-dump` 脚本也是如此。无法提供 Composer 或 Composer 执行失败时，构建会在生成任何内容之前停止，并保留之前的产物。
 
+项目的 `build.before` 步骤在 Composer 重新生成 autoloader 之前运行，`build.after` 步骤在写出构建产物之后运行，见[项目命令](#项目命令)；步骤失败会停止构建。
+
 构建在受管 PHP CLI 的两个单独进程中运行，所以 SKERNEL 自己从不加载项目的代码。第一个进程加载项目自己的 autoloader，确认已安装的 `super-kernel/metadata` 使用本 SKERNEL 生成的构建协议，为每个已安装的包建立类映射，收集声明了注解的类的注解，再通过项目自己的 `super-kernel/metadata` 和 `super-kernel/annotator` 发布这些记录。无法加载的类，或注解无法创建的类，会被跳过，即使加载它时进程因致命错误而结束也是如此。第二个进程从这些记录引导出容器；项目同时具备该事件和事件分发器时，再通过项目的 PSR-14 事件分发器发布 `ApplicationBuild`。整个过程不解析也不运行应用。
 
-Composer 和这些进程写出的所有内容都转到 STDERR，之后列出被跳过的类，每行一个，按包和类排序：
+步骤、Composer 和这些进程写出的所有内容都转到 STDERR，之后列出被跳过的类，每行一个，按包和类排序：
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
@@ -279,7 +353,7 @@ SKERNEL skipped 2 classes whose attributes could not be collected:
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-项目的 `super-kernel/metadata` 使用其他构建协议时，构建会在写入任何内容之前停止，并说明该升级哪一方：SKERNEL（例如用 `skernel self-update`），或项目的 SuperKernel 包。没有 `super-kernel/metadata` 的项目早于由 SKERNEL 生成产物的做法，需要 SuperKernel 1.0.0-alpha.2 或更高版本。出现这种情况，或项目或依赖不存在、配置文件无效、无法提供受管 PHP 或 Composer、Composer 重新生成 autoloader 失败、构建失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+项目的 `super-kernel/metadata` 使用其他构建协议时，构建会在写入任何内容之前停止，并说明该升级哪一方：SKERNEL（例如用 `skernel self-update`），或项目的 SuperKernel 包。没有 `super-kernel/metadata` 的项目早于由 SKERNEL 生成产物的做法，需要 SuperKernel 1.0.0-alpha.2 或更高版本。出现这种情况，或项目或依赖不存在、配置文件无效、无法提供受管 PHP 或 Composer、Composer 重新生成 autoloader 失败、步骤失败、构建失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
 ### package
 
@@ -287,21 +361,23 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 skernel package [-d|--working-dir=<dir>]
 ```
 
-`package` 把项目做成可直接执行的独立二进制，`package.phar` 为 `true` 时则做成 PHAR。它在项目的临时副本上工作，不会改动项目本身：
+`package` 把项目做成可直接执行的独立二进制，`package.phar` 为 `true` 时则做成 PHAR。它构建的是项目的临时副本，因此只有项目自己的打包前后步骤会作用于项目本身：
 
-1. 复制项目，但不包括 vendor 目录、`.git` 等 VCS 元数据、`target/` 目录、`skernel.json` 和 `skernel.json.dist`，以及根目录下的 `.env` 和 `.env.*` 文件（这些文件通常保存本机密钥）；打包后的应用从进程环境变量读取环境配置。
-2. 按项目的 `composer.lock` 为副本安装依赖，使用的 Composer 与 `build` 相同：`composer` 设置指定的那个，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的。除非 `package.dev` 为 `true`，否则不安装开发依赖。项目必须有 `composer.lock`，但项目自身不必安装依赖。Composer 不会按运行它的那个 PHP 检查平台要求，因为包的运行平台是受管 PHP。
-3. 用该次安装对应的受管 PHP 和同一个 Composer 对副本运行 `build`。
-4. 把副本归档为 PHAR，它的 stub 加载副本的 autoloader、获取应用容器并运行应用，因此不需要入口脚本。
-5. 把受管 micro 运行时（或 `package.runtime` 指定的文件）和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。
+1. 在项目中运行项目的 `package.before` 步骤，见[项目命令](#项目命令)。
+2. 复制项目，但不包括 vendor 目录、`.git` 等 VCS 元数据、`target/` 目录、`skernel.json` 和 `skernel.json.dist`，以及根目录下的 `.env` 和 `.env.*` 文件（这些文件通常保存本机密钥）；打包后的应用从进程环境变量读取环境配置。
+3. 按项目的 `composer.lock` 为副本安装依赖，使用的 Composer 与 `build` 相同：`composer` 设置指定的那个，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的。除非 `package.dev` 为 `true`，否则不安装开发依赖。项目必须有 `composer.lock`，但项目自身不必安装依赖。Composer 不会按运行它的那个 PHP 检查平台要求，因为包的运行平台是受管 PHP。
+4. 用该次安装对应的受管 PHP 和同一个 Composer 对副本运行 `build`。项目的 `build.before` 和 `build.after` 步骤在副本中运行，并使用项目的设置；这些设置会在归档之前从副本中移除。
+5. 把副本归档为 PHAR，它的 stub 加载副本的 autoloader、获取应用容器并运行应用，因此不需要入口脚本。
+6. 把受管 micro 运行时（或 `package.runtime` 指定的文件）和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。
+7. 在项目中运行项目的 `package.after` 步骤。
 
-输出路径是 `package.output`，默认是 `target/<name>`，PHAR 为 `target/<name>.phar`；其中 `<name>` 是根包名称的最后一段，根包没有名称时取项目目录名。副本的 Composer、构建和归档进程写出的所有内容都转到 STDERR；成功时 STDOUT 只有一行：
+输出路径是 `package.output`，默认是 `target/<name>`，PHAR 为 `target/<name>.phar`；其中 `<name>` 是根包名称的最后一段，根包没有名称时取项目目录名。步骤以及副本的 Composer、构建和归档进程写出的所有内容都转到 STDERR；成功时 STDOUT 只有一行：
 
 ```text
 Package written to /path/to/my-app/target/my-app.
 ```
 
-缺少 `composer.lock`、找不到运行时文件、安装、构建或归档失败，或出现 `build` 的任一种失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+缺少 `composer.lock`、找不到运行时文件、步骤失败、安装、构建或归档失败，或出现 `build` 的任一种失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
 ## 发布
 
