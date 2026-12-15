@@ -14,10 +14,13 @@ use function array_reverse;
 use function implode;
 use function in_array;
 use function is_file;
+use function json_encode;
 use function preg_match;
 use function property_exists;
 use function sprintf;
 use function str_contains;
+
+use const JSON_UNESCAPED_SLASHES;
 
 /**
  * Reads a project's configuration: `skernel.json.dist`, which the project shares, and over it `skernel.json`, which
@@ -55,6 +58,10 @@ final readonly class ConfigurationLoader
             return new ProjectConfiguration();
         }
 
+        if (isset($files['skernel.json.dist'], $files['skernel.json'])) {
+            self::checkReplacedSteps($files['skernel.json.dist'], $files['skernel.json']);
+        }
+
         $merged = new stdClass();
 
         foreach ($files as $settings) {
@@ -62,6 +69,45 @@ final readonly class ConfigurationLoader
         }
 
         return self::read($merged, implode(' over ', array_reverse(array_keys($files))), $projectDirectory, true);
+    }
+
+    /**
+     * Explains a command that the local file declares as an object without steps over one that the shared file
+     * declares as a step or a list of steps: the object replaces those steps rather than extending them.
+     *
+     * @throws RuntimeException When a command object of the local file would leave the shared command without steps
+     */
+    private static function checkReplacedSteps(mixed $shared, mixed $local): void
+    {
+        $sharedCommands = $shared instanceof stdClass ? $shared->commands ?? null : null;
+        $localCommands = $local instanceof stdClass ? $local->commands ?? null : null;
+
+        if (!$sharedCommands instanceof stdClass || !$localCommands instanceof stdClass) {
+            return;
+        }
+
+        foreach ((array) $localCommands as $name => $command) {
+            $steps = $sharedCommands->{$name} ?? null;
+
+            if (
+                $command instanceof stdClass
+                && !property_exists($command, 'steps')
+                && null !== $steps
+                && !$steps instanceof stdClass
+            ) {
+                throw new RuntimeException(sprintf(
+                    'skernel.json: "commands.%s" declares no steps, and an object replaces the steps that'
+                    . ' skernel.json.dist declares for %s; declare %s there as %s for skernel.json to change only its'
+                    . ' other settings.',
+                    $name,
+                    $name,
+                    $name,
+                    (string) json_encode([
+                        'steps' => $steps,
+                    ], JSON_UNESCAPED_SLASHES),
+                ));
+            }
+        }
     }
 
     /** Merges the settings of a file over the ones before it: objects key by key, anything else by replacing it */

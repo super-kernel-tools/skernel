@@ -242,11 +242,26 @@ final class ConfigurationLoaderTest extends TestCase
 
     public function testTheMergedSettingsMustDeclareTheStepsOfEveryCommand(): void
     {
+        $this->write('skernel.json.dist', '{"commands": {"start": {"steps": "run swoole:start"}}}');
+        $this->write('skernel.json', '{"commands": {"lint": {"description": "Check the code style"}}}');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs('skernel.json over skernel.json.dist: "commands.lint" declares no steps.');
+
+        new ConfigurationLoader()->load($this->directory);
+    }
+
+    public function testExplainsThatALocalObjectReplacesTheSharedStepsOfACommand(): void
+    {
         $this->write('skernel.json.dist', '{"commands": {"start": "run swoole:start"}}');
         $this->write('skernel.json', '{"commands": {"start": {"watch": true}}}');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessageIs('skernel.json over skernel.json.dist: "commands.start" declares no steps.');
+        $this->expectExceptionMessageIs(
+            'skernel.json: "commands.start" declares no steps, and an object replaces the steps that skernel.json.dist'
+            . ' declares for start; declare start there as {"steps":"run swoole:start"} for skernel.json to change'
+            . ' only its other settings.',
+        );
 
         new ConfigurationLoader()->load($this->directory);
     }
