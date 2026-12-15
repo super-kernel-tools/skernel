@@ -31,25 +31,6 @@ final readonly class ProjectRuntime
     }
 
     /**
-     * Returns the project, its settings, and its managed PHP, without the Composer that a build needs.
-     *
-     * @return array{Project, ProjectConfiguration, Runtime}
-     *
-     * @throws RuntimeException When the project or its configuration is invalid, or its managed PHP cannot be provided
-     */
-    public function php(InputInterface $input, OutputInterface $errorOutput): array
-    {
-        $project = $this->projectLocator->locate($input->getOption('working-dir'));
-        $configuration = $this->configurationLoader->load($project->directory);
-
-        return [
-            $project,
-            $configuration,
-            $this->managedPhp->runtime($project, $configuration->php, $configuration->prebuilt, $errorOutput),
-        ];
-    }
-
-    /**
      * Returns the project, its settings, its managed PHP, and the command that runs its Composer.
      *
      * @return array{Project, ProjectConfiguration, Runtime, non-empty-list<string>}
