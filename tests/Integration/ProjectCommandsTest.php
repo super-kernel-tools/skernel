@@ -30,6 +30,7 @@ use function file_put_contents;
 use function getenv;
 use function glob;
 use function implode;
+use function is_file;
 use function json_encode;
 use function microtime;
 use function mkdir;
@@ -92,6 +93,25 @@ final class ProjectCommandsTest extends TestCase
                 };
             }
         }
+
+        PHP;
+
+    /** A program that records its process ID and sleeps, and that needs a moment to clean up when SIGTERM stops it */
+    private const string SLEEPER = <<<'PHP'
+        #!/usr/bin/env php
+        <?php
+
+        declare(strict_types=1);
+
+        pcntl_async_signals(true);
+        pcntl_signal(SIGTERM, static function (): never {
+            usleep(300_000);
+            file_put_contents(getcwd() . '/sleeper.stopped', getmypid() . "\n", FILE_APPEND);
+
+            exit(0);
+        });
+        file_put_contents(getcwd() . '/sleeper.pid', (string) getmypid());
+        sleep(60);
 
         PHP;
 
@@ -215,7 +235,7 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(7, $status);
     }
 
-    public function testRunCompletesTheCommandsOfTheApplication(): void
+    public function testRunCompletionNeverStartsTheApplication(): void
     {
         $manifests = glob($this->directory . '/home/runtimes/*/php-*/*/manifest.json');
         self::assertIsArray($manifests);
@@ -229,12 +249,13 @@ final class ProjectCommandsTest extends TestCase
             'platform' => Platform::current(),
         ]));
 
-        // The stand-in application answers with the arguments it received.
+        // Symfony Console answers no suggestions with an empty line.
         self::assertSame([
-            'started in project with _complete --no-interaction -sbash -c2 -iapplication -iserve -i--po',
+            '',
         ], $this->skernel('_complete --no-interaction -sbash -c6 -iskernel -i-d '
             . escapeshellarg('-i' . $this->project) . ' -irun -i-- -iserve -i--po', $status));
         self::assertSame(0, $status);
+        self::assertFileDoesNotExist($this->directory . '/composer-arguments');
     }
 
     public function testRunCompletesNothingWithoutAnInstalledManagedPhp(): void
@@ -249,24 +270,17 @@ final class ProjectCommandsTest extends TestCase
         self::assertFileDoesNotExist($this->directory . '/composer-arguments');
     }
 
-    public function testRunWithWatchRestartsOnAChangeAndStopsOnASignal(): void
+    public function testAWatchingStartStartsOverOnAChangeAndStopsOnASignal(): void
     {
         $this->settings([
-            'run' => [
-                'watch' => true,
+            'commands' => [
+                'start' => [
+                    'steps' => 'run sleep',
+                    'watch' => true,
+                ],
             ],
         ]);
-        $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 2) . '/bin/bootstrap.php',
-            'run',
-            '-d',
-            $this->project,
-            'sleep',
-        ], null, [
-            'SKERNEL_HOME' => $this->directory . '/home',
-            'PATH'         => $this->path(),
-        ], null, 60);
+        $process = $this->background('start', '-d', $this->project);
         $process->start();
 
         try {
@@ -278,21 +292,11 @@ final class ProjectCommandsTest extends TestCase
 
             $this->write($this->project . '/src/App.php', '<?php // changed');
             $this->waitFor(static fn(): bool => 2 === substr_count($process->getOutput(), 'started in project'));
-            self::assertStringContainsString('The project changed; restarting.', $process->getErrorOutput());
+            self::assertStringContainsString('The project changed; starting over.', $process->getErrorOutput());
             self::assertSame(2, substr_count(
                 (string) file_get_contents($this->directory . '/composer-arguments'),
                 $this->project . " dump-autoload --no-interaction --no-dev --no-ansi\n",
             ));
-
-            $this->write($this->project . '/composer.json', (string) json_encode([
-                'name'     => 'acme/demo',
-                'autoload' => [
-                    'classmap' => [
-                        'lib/',
-                    ],
-                ],
-            ]));
-            $this->waitFor(static fn(): bool => 3 === substr_count($process->getOutput(), 'started in project'));
 
             $process->signal(SIGTERM);
             $process->wait();
@@ -302,30 +306,23 @@ final class ProjectCommandsTest extends TestCase
         }
     }
 
-    public function testRunWithWatchWaitsForAChangeAfterTheApplicationExits(): void
+    public function testAWatchingStartWaitsForAChangeAfterItsLastStepExits(): void
     {
         $this->settings([
-            'run' => [
-                'watch' => true,
+            'commands' => [
+                'start' => [
+                    'steps' => 'run fail',
+                    'watch' => true,
+                ],
             ],
         ]);
-        $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 2) . '/bin/bootstrap.php',
-            'run',
-            '-d',
-            $this->project,
-            'fail',
-        ], null, [
-            'SKERNEL_HOME' => $this->directory . '/home',
-            'PATH'         => $this->path(),
-        ], null, 60);
+        $process = $this->background('start', '-d', $this->project);
         $process->start();
 
         try {
             $this->waitFor(static fn(): bool => str_contains(
                 $process->getErrorOutput(),
-                'The application exited with status 7; waiting for a change.',
+                '"run fail" exited with status 7; waiting for a change.',
             ));
             self::assertTrue($process->isRunning());
 
@@ -373,24 +370,17 @@ final class ProjectCommandsTest extends TestCase
         self::assertFileDoesNotExist($this->project . '/vendor/.cache/build.json');
     }
 
-    public function testRunWithWatchWaitsForAChangeWhenComposerFailsOnARebuild(): void
+    public function testAWatchingStartWaitsForAChangeWhenComposerFailsOnARebuild(): void
     {
         $this->settings([
-            'run' => [
-                'watch' => true,
+            'commands' => [
+                'start' => [
+                    'steps' => 'run sleep',
+                    'watch' => true,
+                ],
             ],
         ]);
-        $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 2) . '/bin/bootstrap.php',
-            'run',
-            '-d',
-            $this->project,
-            'sleep',
-        ], null, [
-            'SKERNEL_HOME' => $this->directory . '/home',
-            'PATH'         => $this->path(),
-        ], null, 60);
+        $process = $this->background('start', '-d', $this->project);
         $process->start();
 
         try {
@@ -400,8 +390,12 @@ final class ProjectCommandsTest extends TestCase
             $this->write($this->project . '/src/App.php', '<?php // changed');
             $this->waitFor(static fn(): bool => str_contains(
                 $process->getErrorOutput(),
-                'Regenerating the Composer autoloader failed with exit status 4. Waiting for a change.',
+                '"run sleep" exited with status 1; waiting for a change.',
             ));
+            self::assertStringContainsString(
+                'Regenerating the Composer autoloader failed with exit status 4.',
+                $process->getErrorOutput(),
+            );
             self::assertTrue($process->isRunning());
 
             $this->composer('');
@@ -433,10 +427,257 @@ final class ProjectCommandsTest extends TestCase
             $this->write($this->project . '/src/App.php', '<?php // changed');
             usleep(1_300_000);
             self::assertSame(1, substr_count($process->getOutput(), 'started in project'));
-            self::assertStringNotContainsString('restarting', $process->getErrorOutput());
+            self::assertStringNotContainsString('starting over', $process->getErrorOutput());
         } finally {
             $process->stop(1);
         }
+    }
+
+    public function testADeclaredCommandRunsItsStepsInOrderAndStopsAtTheFirstFailure(): void
+    {
+        $this->settings([
+            'commands' => [
+                'ci' => [
+                    'run serve',
+                    'run fail',
+                    'run never',
+                ],
+            ],
+        ]);
+
+        self::assertSame([
+            'started in project with serve',
+            'started in project with fail',
+        ], $this->skernel('ci -d ' . escapeshellarg($this->project), $status));
+        self::assertSame(7, $status);
+    }
+
+    public function testTestRunsItsDeclaredStepsAndPassesItsArgumentsToTheLastOne(): void
+    {
+        $this->settings([
+            'commands' => [
+                'test' => [
+                    'build',
+                    'run check',
+                ],
+            ],
+        ]);
+
+        self::assertSame([
+            'Build artifacts written to ' . $this->project . '/vendor/.cache.',
+            'started in project with check --filter=Route',
+        ], $this->skernel('test -d ' . escapeshellarg($this->project) . ' -- --filter=Route', $status));
+        self::assertSame(0, $status);
+    }
+
+    public function testStartExplainsWhatToDeclareWhenTheProjectDeclaresNothing(): void
+    {
+        $output = $this->skernel('start -d ' . escapeshellarg($this->project), $status, '2>&1');
+
+        self::assertSame(1, $status);
+        self::assertStringContainsString(
+            'Theprojectdeclaresnostartcommand;declareitsstepsinskernel.json.dist,asin{"commands":{"start":"runswoole:start"}}.',
+            (string) preg_replace('/\s+/', '', implode('', $output)),
+        );
+    }
+
+    public function testListShowsTheCommandsThatTheProjectDeclares(): void
+    {
+        $this->settings([
+            'commands' => [
+                'test' => 'build',
+                'lint' => [
+                    'steps'       => 'exec tool',
+                    'description' => 'Check the code style',
+                ],
+            ],
+        ]);
+
+        $output = implode("\n", $this->skernel('list --no-ansi -d ' . escapeshellarg($this->project), $status));
+
+        self::assertSame(0, $status);
+        self::assertMatchesRegularExpression('/Project commands:\n  lint +Check the code style\n/', $output);
+        self::assertStringNotContainsString('test         Run build', $output);
+    }
+
+    public function testExecRunsAProgramOfTheBinDirectoryOnTheManagedPhp(): void
+    {
+        $this->write(
+            $this->project . '/vendor/bin/tool',
+            "#!/usr/bin/env php\n<?php echo 'tool on ', PHP_VERSION, ' with ', implode(' ', array_slice(\$argv, 1)), \"\\n\";\n",
+        );
+
+        self::assertSame([
+            'tool on ' . $this->version . ' with --flag value',
+        ], $this->skernel('exec -d ' . escapeshellarg($this->project) . ' tool -- --flag value', $status));
+        self::assertSame(0, $status);
+    }
+
+    public function testExecRefusesAProgramThatIsNotInstalledOrNotPhp(): void
+    {
+        $this->write($this->project . '/vendor/bin/tool', "#!/bin/sh\necho shell\n");
+
+        $output = $this->skernel('exec -d ' . escapeshellarg($this->project) . ' missing', $status, '2>&1');
+        self::assertSame(1, $status);
+        self::assertStringContainsString(
+            'Theprojecthasnoprogrammissingin' . $this->project . '/vendor/bin;ithastool.',
+            (string) preg_replace('/\s+/', '', implode('', $output)),
+        );
+
+        $output = $this->skernel('exec -d ' . escapeshellarg($this->project) . ' tool', $status, '2>&1');
+        self::assertSame(1, $status);
+        self::assertStringContainsString(
+            'toolisnotaPHPprogram;execrunsthePHPprogramsoftheproject\'sdependenciesonitsmanagedPHP.',
+            (string) preg_replace('/\s+/', '', implode('', $output)),
+        );
+    }
+
+    public function testTheStepsAroundABuildRunBeforeAndAfterIt(): void
+    {
+        $this->write(
+            $this->project . '/vendor/bin/tool',
+            "#!/usr/bin/env php\n<?php file_put_contents(getcwd() . '/steps', \$argv[1] . \"\\n\", FILE_APPEND);\n",
+        );
+        $this->settings([
+            'build' => [
+                'before' => 'exec tool before',
+                'after'  => [
+                    'exec tool after',
+                ],
+            ],
+        ]);
+
+        $this->skernel('build -d ' . escapeshellarg($this->project), $status);
+
+        self::assertSame(0, $status);
+        self::assertStringEqualsFile($this->project . '/steps', "before\nafter\n");
+    }
+
+    public function testAFailingStepStopsTheBuildBeforeComposerRuns(): void
+    {
+        $this->write($this->project . '/vendor/bin/tool', "#!/usr/bin/env php\n<?php exit(3);\n");
+        $this->settings([
+            'build' => [
+                'before' => 'exec tool',
+            ],
+        ]);
+
+        $output = $this->skernel('build -d ' . escapeshellarg($this->project), $status, '2>&1');
+
+        self::assertSame(1, $status);
+        self::assertStringContainsString(
+            'Thebuild.beforestep"exectool"failedwithexitstatus3.',
+            (string) preg_replace('/\s+/', '', implode('', $output)),
+        );
+        self::assertFileDoesNotExist($this->directory . '/composer-arguments');
+    }
+
+    public function testExecStopsItsProgramBeforeItExits(): void
+    {
+        $this->sleeper();
+        $process = $this->background('exec', '-d', $this->project, 'sleeper');
+        $process->start();
+
+        try {
+            $sleeper = $this->sleeping();
+            $process->signal(SIGTERM);
+            $process->wait();
+
+            self::assertSame(143, $process->getExitCode());
+            $this->assertStoppedGracefully($sleeper);
+            self::assertSame('', $process->getErrorOutput(), 'a stop is not an error');
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testAStoppedBuildStopsTheStepItRunsAndWhatTheStepRuns(): void
+    {
+        $this->sleeper();
+        $this->settings([
+            'build' => [
+                'before' => 'exec sleeper',
+            ],
+        ]);
+        $process = $this->background('build', '-d', $this->project);
+        $process->start();
+
+        try {
+            $sleeper = $this->sleeping();
+            $process->signal(SIGTERM);
+            $process->wait();
+
+            self::assertSame(143, $process->getExitCode());
+            $this->assertStoppedGracefully($sleeper);
+            self::assertSame('', $process->getErrorOutput());
+            self::assertFileDoesNotExist($this->directory . '/composer-arguments', 'the build stops with its step');
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testAWatchingStartStopsTheBuildOfItsStepWhenItStartsOver(): void
+    {
+        $this->sleeper();
+        $this->settings([
+            'commands' => [
+                'start' => [
+                    'steps' => 'run sleep',
+                    'watch' => true,
+                ],
+            ],
+            'build' => [
+                'before' => 'exec sleeper',
+            ],
+        ]);
+        $process = $this->background('start', '-d', $this->project);
+        $process->start();
+
+        try {
+            $first = $this->sleeping();
+            $this->write($this->project . '/src/App.php', '<?php // changed');
+            $second = $this->sleeping($first);
+
+            $this->assertStoppedGracefully($first);
+
+            $process->signal(SIGTERM);
+            $process->wait();
+            $this->assertStoppedGracefully($second);
+        } finally {
+            $process->stop(1);
+        }
+    }
+
+    public function testStepsGetTheColorsAndInteractivityOfSkernel(): void
+    {
+        $this->settings([
+            'composer' => $this->directory . '/path/composer',
+            'commands' => [
+                'ci'    => 'about',
+                'about' => 'composer -- about',
+            ],
+            'build' => [
+                'before' => 'composer -- about',
+            ],
+        ]);
+
+        $this->skernel('--no-ansi -n ci -d ' . escapeshellarg($this->project), $status);
+
+        self::assertSame(0, $status);
+        self::assertStringEqualsFile(
+            $this->directory . '/composer-arguments',
+            $this->project . " --no-ansi --no-interaction about\n",
+        );
+
+        unlink($this->directory . '/composer-arguments');
+        $this->skernel('--ansi build -d ' . escapeshellarg($this->project), $status);
+
+        self::assertSame(0, $status);
+        self::assertStringStartsWith(
+            $this->project . " --ansi --no-interaction about\n",
+            (string) file_get_contents($this->directory . '/composer-arguments'),
+            'a step around a build asks no questions',
+        );
     }
 
     public function testBuildUsesTheComposerOfTheConfigurationFile(): void
@@ -603,6 +844,46 @@ final class ProjectCommandsTest extends TestCase
     private function path(): string
     {
         return $this->directory . '/path:' . getenv('PATH');
+    }
+
+    /** Installs vendor/bin/sleeper, which writes its process ID into the project's sleeper.pid and then sleeps */
+    private function sleeper(): void
+    {
+        $this->write($this->project . '/vendor/bin/sleeper', self::SLEEPER);
+    }
+
+    /** Asserts that SIGTERM gave the sleeper with the given process ID the time to clean up, and that it exited */
+    private function assertStoppedGracefully(int $sleeper): void
+    {
+        self::assertStringContainsString(
+            $sleeper . "\n",
+            (string) @file_get_contents($this->project . '/sleeper.stopped'),
+            'the program had time to clean up after SIGTERM',
+        );
+        self::assertDirectoryDoesNotExist('/proc/' . $sleeper, 'the program does not outlive SKERNEL');
+    }
+
+    /** The process ID that the running sleeper wrote, once it has written one other than the given one */
+    private function sleeping(?int $other = null): int
+    {
+        $file = $this->project . '/sleeper.pid';
+        $this->waitFor(static fn(): bool => is_file($file) && '' !== (string) file_get_contents($file)
+            && $other !== (int) file_get_contents($file));
+
+        return (int) file_get_contents($file);
+    }
+
+    /** SKERNEL from source with the given arguments, started by the caller, with the test's home and PATH */
+    private function background(string ...$arguments): Process
+    {
+        return new Process([
+            PHP_BINARY,
+            dirname(__DIR__, 2) . '/bin/bootstrap.php',
+            ...$arguments,
+        ], null, [
+            'SKERNEL_HOME' => $this->directory . '/home',
+            'PATH'         => $this->path(),
+        ], null, 60);
     }
 
     /** @return list<string> */

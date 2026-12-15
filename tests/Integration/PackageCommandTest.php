@@ -20,10 +20,12 @@ use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 use Symfony\Component\Console\Output\NullOutput;
 
+use function array_filter;
 use function chmod;
 use function dirname;
 use function escapeshellarg;
 use function exec;
+use function explode;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
@@ -40,7 +42,9 @@ use function substr_count;
 use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
+use function trim;
 use function unlink;
+use function var_export;
 
 use const PHP_BINARY;
 use const PHP_MAJOR_VERSION;
@@ -206,6 +210,42 @@ final class PackageCommandTest extends TestCase
         self::assertSame([
             'running from demo.phar',
         ], $run);
+    }
+
+    public function testRunsTheStepsAroundPackagingInTheProjectAndAroundTheBuildInTheStagedCopy(): void
+    {
+        $tool = "#!/usr/bin/env php\n<?php file_put_contents(" . var_export($this->directory . '/steps', true)
+            . ", getcwd() . ' ' . \$argv[1] . \"\\n\", FILE_APPEND);\n";
+        $this->write($this->directory . '/template/vendor/bin/tool', $tool);
+        $this->write($this->project . '/vendor/bin/tool', $tool);
+        $this->write($this->project . '/skernel.json', (string) json_encode([
+            'php'      => $this->version,
+            'composer' => $this->directory . '/bin/composer',
+            'build'    => [
+                'before' => 'exec tool build-before',
+                'after'  => 'exec tool build-after',
+            ],
+            'package' => [
+                'phar'   => true,
+                'before' => 'exec tool package-before',
+                'after'  => 'exec tool package-after',
+            ],
+        ]));
+
+        $output = $this->package($status);
+
+        self::assertSame(0, $status, implode("\n", $output));
+        $steps = explode("\n", trim((string) file_get_contents($this->directory . '/steps')));
+        self::assertCount(4, $steps);
+        self::assertSame($this->project . ' package-before', $steps[0]);
+        self::assertStringEndsWith('/project build-before', $steps[1]);
+        self::assertStringStartsNotWith($this->project . ' ', $steps[1]);
+        self::assertStringEndsWith('/project build-after', $steps[2]);
+        self::assertSame($this->project . ' package-after', $steps[3]);
+        self::assertSame([], array_filter(
+            $this->entries($this->project . '/target/demo.phar'),
+            static fn(string $entry): bool => str_starts_with($entry, 'skernel.json'),
+        ), 'the configuration written for the build leaves the copy before the archive is made');
     }
 
     public function testPackagesAStandaloneBinaryWithTheManagedMicroRuntime(): void

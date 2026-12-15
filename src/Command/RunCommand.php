@@ -14,13 +14,13 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Builds and runs the project from source with its managed PHP, and when the project's configuration file enables
- * watching, rebuilds and restarts it whenever a watched file changes.
+ * Builds the project and runs it from source with its managed PHP, with the arguments of its application.
  */
-#[AttributeCommand(name: 'run', description: 'Build and run the project, and restart it on changes when it watches')]
+#[AttributeCommand(name: 'run', description: 'Build the project and run it with the arguments of its application')]
 final class RunCommand extends Command implements PassesOnArguments
 {
     use ProgramUsage;
+    use SignalStop;
 
     public function __construct(
         private readonly ProjectRuntime $projectRuntime,
@@ -34,39 +34,23 @@ final class RunCommand extends Command implements PassesOnArguments
     {
         $this->setHelp(<<<'HELP'
             The <info>run</info> command builds the project and runs it from source. The arguments go
-            to the application, for example to start its Swoole server:
+            to the application, as they go to a packaged one, for example to run one of its
+            commands:
 
-              <info>skernel run swoole:start</info>
+              <info>skernel run app:import</info>
 
             Put <info>--</info> before the arguments when they include options for the application:
 
               <info>skernel run -- list --raw</info>
 
-            Press Ctrl+C to stop the application. To restart it whenever a file changes,
-            turn watching on in the project's skernel.json:
-
-              <info>{"run": {"watch": true}}</info>
+            Press Ctrl+C to stop the application. The project starts with <info>skernel start</info>,
+            whose steps its skernel.json declares, and which can restart it on changes.
             HELP);
         $this->addArgument(
             'arguments',
             InputArgument::IS_ARRAY,
-            'The arguments of the application, such as swoole:start; put options after --',
+            'The arguments of the application, such as app:import; put options after --',
         );
-    }
-
-    /**
-     * The application completes its commands and their options, when the project is installed and built and its
-     * managed PHP is installed.
-     */
-    public function completePassedOn(InputInterface $input, array $words, string $current): array
-    {
-        try {
-            [$project, $runtime] = $this->projectRuntime->installed($input);
-        } catch (RuntimeException) {
-            return [];
-        }
-
-        return null === $runtime ? [] : $this->projectRunner->complete($project, $runtime->php, $words, $current);
     }
 
     /**
@@ -85,7 +69,7 @@ final class RunCommand extends Command implements PassesOnArguments
             $runtime->php,
             $composer,
             $input->getArgument('arguments'),
-            $configuration->run,
+            $configuration->build,
             (string) $this->getApplication()?->getVersion(),
             $output,
             $errorOutput,

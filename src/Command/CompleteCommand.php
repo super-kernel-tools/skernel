@@ -27,11 +27,12 @@ use function strlen;
 use function substr;
 
 /**
- * Answers the shell's completion requests, and lets the program that a command passes its arguments on to complete
- * them, such as Composer for the composer command.
+ * Answers the shell's completion requests from what SKERNEL knows itself, without starting a program or reading a
+ * file.
  *
- * Every other request goes to Symfony Console's command. That command completes a word that starts with a dash as an
- * option of the command even after --, where the word is passed on instead.
+ * A word that a command passes on to another program, such as an argument of run or composer, or anything after --,
+ * gets no suggestions: it belongs to that program. Every other request goes to Symfony Console's command, which
+ * completes a word that starts with a dash as an option of the command even after --, where the word is passed on.
  */
 final class CompleteCommand extends Command
 {
@@ -56,14 +57,13 @@ final class CompleteCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $shell = $input->getOption('shell');
-        $suggestions = is_string($shell) && isset(self::OUTPUTS[$shell])
-            ? $this->passOn($input->getOption('input'), (int) $input->getOption('current'))
-            : null;
 
-        if (null !== $suggestions) {
-            $completions = new CompletionSuggestions();
-            $completions->suggestValues($suggestions);
-            new (self::OUTPUTS[$shell])()->write($completions, $output);
+        if (
+            is_string($shell)
+            && isset(self::OUTPUTS[$shell])
+            && $this->passesOn($input->getOption('input'), (int) $input->getOption('current'))
+        ) {
+            new (self::OUTPUTS[$shell])()->write(new CompletionSuggestions(), $output);
 
             return self::SUCCESS;
         }
@@ -85,10 +85,9 @@ final class CompleteCommand extends Command
      * @param list<string> $tokens  The words on the command line, starting with the program's name
      * @param int          $current The index of the word being completed
      *
-     * @return list<string>|null The suggestions of the program that the command passes the word on to, or null when
-     *                           SKERNEL completes the word itself
+     * @return bool Whether the command passes the word on to another program instead of using it itself
      */
-    private function passOn(array $tokens, int $current): ?array
+    private function passesOn(array $tokens, int $current): bool
     {
         $application = $this->getApplication();
         $input = CompletionInput::fromTokens($tokens, $current);
@@ -98,7 +97,7 @@ final class CompleteCommand extends Command
             $name = $input->getFirstArgument();
             $command = null === $name ? null : $application->find((string) $name);
         } catch (ExceptionInterface) {
-            return null;
+            return false;
         }
 
         // A command that the application loads when it is used comes wrapped.
@@ -107,7 +106,7 @@ final class CompleteCommand extends Command
         }
 
         if (!$command instanceof PassesOnArguments) {
-            return null;
+            return false;
         }
 
         $command->mergeApplicationDefinition();
@@ -116,7 +115,7 @@ final class CompleteCommand extends Command
         try {
             $input->bind($definition);
         } catch (ExceptionInterface) {
-            return null;
+            return false;
         }
 
         // The words after the command name: before --, its options are SKERNEL's and the rest is passed on; after --,
@@ -124,10 +123,9 @@ final class CompleteCommand extends Command
         $start = count($tokens) - count($input->getRawTokens(true));
 
         if ($current < $start) {
-            return null;
+            return false;
         }
 
-        $words = [];
         $passing = false;
         $skip = false;
 
@@ -135,8 +133,10 @@ final class CompleteCommand extends Command
             $token = $tokens[$index];
 
             if ($passing) {
-                $words[] = $token;
-            } elseif ($skip) {
+                continue;
+            }
+
+            if ($skip) {
                 $skip = false;
             } elseif ('--' === $token) {
                 $passing = true;
@@ -152,17 +152,11 @@ final class CompleteCommand extends Command
                     default => null,
                 };
                 $skip = null !== $option && $option->isValueRequired();
-            } else {
-                $words[] = $token;
             }
         }
 
         $word = $tokens[$current] ?? '';
 
-        if ($skip || (!$passing && str_starts_with($word, '-'))) {
-            return null;
-        }
-
-        return $command->completePassedOn($input, $words, $word);
+        return !$skip && ($passing || !str_starts_with($word, '-'));
     }
 }

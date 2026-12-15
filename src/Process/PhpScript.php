@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Process;
 
+use Src\Process\Exception\StoppedException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -24,6 +25,7 @@ final class PhpScript
      * @return int The exit status of the PHP process
      *
      * @throws RuntimeException When the PHP binary is not found or cannot be started, or the script cannot be written
+     * @throws StoppedException When SIGINT or SIGTERM stopped the PHP process
      */
     public static function run(
         string          $code,

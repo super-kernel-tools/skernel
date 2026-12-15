@@ -7,6 +7,7 @@ namespace Src\Command;
 use FilesystemIterator;
 use Src\Composer\ComposerLocator;
 use Src\Process\AnsiOption;
+use Src\Process\ProcessRunner;
 use Src\Project\AbsolutePath;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -17,7 +18,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
 
 use function file_exists;
@@ -40,6 +40,7 @@ use function sprintf;
 final class NewCommand extends Command
 {
     use ProgramUsage;
+    use SignalStop;
 
     private const string SKELETON = 'super-kernel/skeleton';
 
@@ -124,11 +125,7 @@ final class NewCommand extends Command
             };
         }
 
-        try {
-            $status = $process->run($forward);
-        } catch (ProcessStartFailedException $exception) {
-            throw new RuntimeException('Unable to start Composer.', 0, $exception);
-        }
+        $status = ProcessRunner::wait($process, $forward, 'Composer');
 
         if (0 !== $status) {
             $message = sprintf('Creating the project failed with exit status %d.', $status);

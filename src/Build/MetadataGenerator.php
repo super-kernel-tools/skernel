@@ -11,6 +11,7 @@ use SKERNEL\Generator\Exception\ProtocolMismatchException;
 use SKERNEL\Generator\Exchange\Report;
 use SKERNEL\Generator\Exchange\Request;
 use SKERNEL\Generator\Publish\Protocol;
+use Src\Process\Exception\StoppedException;
 use Src\Process\Executable;
 use Src\Process\ProcessRunner;
 use Src\Project\Project;
@@ -42,6 +43,7 @@ final readonly class MetadataGenerator
      *
      * @throws RuntimeException When the PHP binary is not found, the project's build protocol differs, or the build
      *                          fails
+     * @throws StoppedException When SIGINT or SIGTERM stopped the build process
      */
     public function generate(
         Project         $project,

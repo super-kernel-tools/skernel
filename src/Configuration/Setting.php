@@ -17,21 +17,30 @@ use function implode;
 use function is_array;
 use function is_bool;
 use function is_string;
+use function preg_match;
+use function preg_split;
 use function sprintf;
+use function str_starts_with;
+use function trim;
+
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * Validates the values of an SKERNEL configuration file and names the offending setting in its messages.
  */
 final class Setting
 {
+    /** The name of an SKERNEL command, built in or declared, such as `start` or `format:check` */
+    public const string COMMAND_NAME = '/^[a-z][a-z0-9]*(?:[:_-][a-z0-9]+)*$/';
+
     /**
-     * @param list<string> $allowed
+     * @param list<string>|null $allowed The setting names that the object may hold, or null for any
      *
      * @return array<string, mixed>
      *
      * @throws RuntimeException When the value is not an object or holds a setting outside the allowed ones
      */
-    public static function object(mixed $value, string $file, string $key, array $allowed): array
+    public static function object(mixed $value, string $file, string $key, ?array $allowed): array
     {
         if (!$value instanceof stdClass) {
             throw new RuntimeException('' === $key
@@ -40,7 +49,7 @@ final class Setting
         }
 
         $settings = get_object_vars($value);
-        $unknown = array_diff(array_keys($settings), $allowed);
+        $unknown = null === $allowed ? [] : array_diff(array_keys($settings), $allowed);
 
         if ([] !== $unknown) {
             throw new RuntimeException(sprintf(
@@ -100,5 +109,90 @@ final class Setting
         }
 
         return $value;
+    }
+
+    /**
+     * Reads one step, or a list of steps, in the order they run.
+     *
+     * @return non-empty-list<Step>|null
+     *
+     * @throws RuntimeException When a present value is neither a step nor a non-empty list of steps
+     */
+    public static function steps(mixed $value, string $file, string $key): ?array
+    {
+        if (null === $value) {
+            return null;
+        }
+
+        if (is_string($value)) {
+            return [
+                self::step($value, $file, $key),
+            ];
+        }
+
+        if (!is_array($value) || [] === $value || !array_is_list($value)) {
+            throw new RuntimeException(sprintf(
+                '%s: "%s" must be a step, such as "run swoole:start", or a list of steps.',
+                $file,
+                $key,
+            ));
+        }
+
+        $steps = [];
+
+        foreach ($value as $index => $step) {
+            $steps[] = self::step($step, $file, sprintf('%s[%d]', $key, $index));
+        }
+
+        return $steps;
+    }
+
+    /**
+     * Reads a step: a string of words separated by spaces, or a list of words when a word holds a space.
+     *
+     * @throws RuntimeException When the value is not a step, does not start with a command name, or names another
+     *                          project directory
+     */
+    public static function step(mixed $value, string $file, string $key): Step
+    {
+        $words = is_string($value) ? preg_split('/\s+/', trim($value), -1, PREG_SPLIT_NO_EMPTY) : $value;
+
+        if (
+            !is_array($words)
+            || [] === $words
+            || !array_is_list($words)
+            || [] !== array_filter($words, static fn(mixed $word): bool => !is_string($word) || '' === $word)
+        ) {
+            throw new RuntimeException(sprintf(
+                '%s: "%s" must be a step: a string of words, such as "run swoole:start", or a list of words.',
+                $file,
+                $key,
+            ));
+        }
+
+        if (1 !== preg_match(self::COMMAND_NAME, $words[0])) {
+            throw new RuntimeException(sprintf(
+                '%s: "%s" must start with the name of an SKERNEL command, such as run or exec.',
+                $file,
+                $key,
+            ));
+        }
+
+        foreach ($words as $word) {
+            if ('--' === $word) {
+                break;
+            }
+
+            if ('-d' === $word || str_starts_with($word, '--working-dir') || 1 === preg_match('/^-[a-z]*d/', $word)) {
+                throw new RuntimeException(sprintf(
+                    '%s: "%s" runs in the project and cannot name another directory with -d or --working-dir;'
+                    . ' words for another program go after --.',
+                    $file,
+                    $key,
+                ));
+            }
+        }
+
+        return new Step($words);
     }
 }

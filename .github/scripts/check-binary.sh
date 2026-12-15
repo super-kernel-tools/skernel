@@ -1,7 +1,8 @@
 #!/bin/sh
-# Checks a packaged SKERNEL with an empty environment and no PHP on the PATH, then uses it to create, build, package, and
-# serve a project. build needs the managed PHP with the project's development requirements and package the one without
-# them, so both are downloaded prebuilt, or built when they are not published.
+# Checks a packaged SKERNEL with an empty environment and no PHP on the PATH, then uses it to create, test, package, and
+# serve a project. test builds the project and runs its tests on the managed PHP with the project's development
+# requirements, and package uses the one without them, so both are downloaded prebuilt, or built when they are not
+# published.
 set -eu
 
 binary=$1
@@ -49,7 +50,12 @@ env -i "$binary" completion bash >/dev/null
 
 "$binary" new -n "$work/app"
 printf '{"package": {"output": "%s"}}\n' "$work/app-binary" >"$work/app/skernel.json"
-"$binary" build -d "$work/app"
+
+# The project declares test, whose steps start SKERNEL again; its tests start SKERNEL by name, as a developer's shell
+# finds it.
+mkdir "$work/bin"
+ln -s "$binary" "$work/bin/skernel"
+PATH="$work/bin:$PATH" "$binary" test -d "$work/app"
 "$binary" package -d "$work/app"
 
 mkdir "$work/elsewhere"

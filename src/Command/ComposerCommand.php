@@ -8,8 +8,7 @@ use Src\Composer\ComposerLocator;
 use Src\Composer\ManagedComposer;
 use Src\Configuration\ConfigurationLoader;
 use Src\Process\AnsiOption;
-use Src\Process\Executable;
-use Src\Process\PassedOnCompletion;
+use Src\Process\ProcessRunner;
 use Src\Project\ProjectLocator;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -18,7 +17,6 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
 
 use function getenv;
@@ -37,6 +35,7 @@ use function sprintf;
 final class ComposerCommand extends Command implements PassesOnArguments
 {
     use ProgramUsage;
+    use SignalStop;
 
     /** The extension requirements that Composer leaves to SKERNEL, unless the environment chooses its own */
     private const string IGNORED_PLATFORM_REQUIREMENTS = 'ext-*';
@@ -75,24 +74,6 @@ final class ComposerCommand extends Command implements PassesOnArguments
             InputArgument::IS_ARRAY,
             'The Composer command and its arguments, such as require monolog/monolog; put options after --',
         );
-    }
-
-    /** Composer completes its commands, options, and packages, when it is available without being downloaded. */
-    public function completePassedOn(InputInterface $input, array $words, string $current): array
-    {
-        try {
-            $project = $this->projectLocator->find($input->getOption('working-dir'));
-            $configuration = $this->configurationLoader->load($project->directory);
-            $composer = null === $configuration->composer ? $this->managedComposer->installed() : [
-                Executable::find($configuration->composer, 'Composer'),
-            ];
-        } catch (RuntimeException) {
-            return [];
-        }
-
-        return null === $composer
-            ? []
-            : PassedOnCompletion::suggest($composer, $project->directory, 'composer', $words, $current);
     }
 
     /**
@@ -135,10 +116,6 @@ final class ComposerCommand extends Command implements PassesOnArguments
             };
         }
 
-        try {
-            return $process->run($forward);
-        } catch (ProcessStartFailedException $exception) {
-            throw new RuntimeException(sprintf('Unable to start the Composer binary %s.', $composer[0]), 0, $exception);
-        }
+        return ProcessRunner::wait($process, $forward, sprintf('the Composer binary %s', $composer[0]));
     }
 }

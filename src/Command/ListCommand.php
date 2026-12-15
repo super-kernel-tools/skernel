@@ -6,11 +6,13 @@ namespace Src\Command;
 
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\ListCommand as ConsoleListCommand;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\DescriptorHelper;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_diff_key;
 use function array_filter;
 use function array_keys;
 use function array_map;
@@ -82,8 +84,25 @@ final class ListCommand extends ConsoleListCommand
             '<comment>Available commands:</comment>',
         ]);
 
-        foreach ($commands as $name => $command) {
+        $declared = array_filter($commands, static fn(Command $command): bool => $command instanceof DeclaredCommand);
+
+        foreach (array_diff_key($commands, $declared) as $name => $command) {
             $output->writeln(sprintf('  <info>%s</info>  %s', str_pad($name, $width), $command->getDescription()));
+        }
+
+        if ([] !== $declared) {
+            $output->writeln([
+                '',
+                '<comment>Project commands:</comment>',
+            ]);
+
+            foreach ($declared as $name => $command) {
+                $output->writeln(sprintf(
+                    '  <info>%s</info>  %s',
+                    str_pad($name, $width),
+                    OutputFormatter::escape($command->getDescription()),
+                ));
+            }
         }
 
         $output->writeln([

@@ -7,6 +7,7 @@ namespace Src\Toolchain;
 use PharData;
 use Src\Filesystem\Directory;
 use Src\Process\AnsiOption;
+use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -118,6 +119,7 @@ final readonly class StaticPhpCli
      *
      * @throws RuntimeException When the platform is unsupported, or the binary, Zig, or pkg-config cannot be installed
      *                          or started
+     * @throws StoppedException When SIGINT or SIGTERM stopped static-php-cli
      */
     public function run(array $arguments, string $job, OutputInterface $output): int
     {
@@ -214,6 +216,7 @@ final readonly class StaticPhpCli
      * @param array<string, string> $environment
      *
      * @throws RuntimeException When Zig cannot be downloaded, verified, or installed
+     * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
      */
     private function installZig(
         string          $executable,
