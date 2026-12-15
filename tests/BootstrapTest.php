@@ -63,12 +63,15 @@ final class BootstrapTest extends TestCase
         'clean',
         'completion',
         'composer',
+        'exec',
         'help',
         'list',
         'new',
         'package',
         'run',
         'self-update',
+        'start',
+        'test',
     ];
 
     /** @throws JsonException When the root manifest is not valid JSON */

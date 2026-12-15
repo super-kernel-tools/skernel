@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Src\Build;
 
 use SKERNEL\Generator\Diagnostic\DiagnosticFormatter;
+use Src\Configuration\BuildConfiguration;
 use Src\Process\PhpScript;
 use Src\Project\Project;
+use Src\Run\StepRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -44,7 +46,7 @@ final readonly class ProjectBuilder
 
         PHP;
 
-    public function __construct(private MetadataGenerator $metadataGenerator)
+    public function __construct(private MetadataGenerator $metadataGenerator, private StepRunner $stepRunner)
     {
     }
 
@@ -52,20 +54,25 @@ final readonly class ProjectBuilder
      * Runs the build in the project directory with the given PHP binary, a path or a name looked up in PATH, forwards
      * everything the processes write, and then lists the classes whose attributes could not be collected.
      *
+     * The project's `build.before` steps run first, in the directory being built, and its `build.after` steps last.
+     *
      * @param non-empty-list<string> $composer       The command that runs Composer
+     * @param BuildConfiguration     $build          The steps around the build
      * @param string                 $skernelVersion The running SKERNEL's version, `UNKNOWN` or empty when it has none
      *
-     * @throws RuntimeException When Composer cannot be started or fails, the PHP binary is not found or cannot be
-     *                          started, the project's build protocol differs, or either PHP process fails
+     * @throws RuntimeException When a step fails, Composer cannot be started or fails, the PHP binary is not found or
+     *                          cannot be started, the project's build protocol differs, or either PHP process fails
      */
     public function build(
-        Project         $project,
-        string          $phpBinary,
-        array           $composer,
-        string          $skernelVersion,
-        OutputInterface $output,
+        Project            $project,
+        string             $phpBinary,
+        array              $composer,
+        BuildConfiguration $build,
+        string             $skernelVersion,
+        OutputInterface    $output,
     ): void
     {
+        $this->stepRunner->runAround($build->before, 'build.before', $project->directory, $output, $output);
         ComposerAutoloader::regenerate($project, $composer, $output);
         $diagnostics = $this->metadataGenerator->generate(
             $project,
@@ -85,5 +92,7 @@ final readonly class ProjectBuilder
             // The first line is the header that says how many classes were skipped.
             $output->writeln(0 === $index ? '<comment>' . $line . '</comment>' : $line);
         }
+
+        $this->stepRunner->runAround($build->after, 'build.after', $project->directory, $output, $output);
     }
 }

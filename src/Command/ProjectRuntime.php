@@ -9,16 +9,11 @@ use Src\Configuration\ConfigurationLoader;
 use Src\Configuration\ProjectConfiguration;
 use Src\Project\Project;
 use Src\Project\ProjectLocator;
-use Src\Toolchain\Extensions;
-use Src\Toolchain\Home;
-use Src\Toolchain\InstalledRuntimes;
 use Src\Toolchain\ManagedPhp;
 use Src\Toolchain\Runtime;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-
-use function substr_count;
 
 /**
  * Provides what a command that builds an installed project needs: the project from `--working-dir`, its configuration
@@ -36,24 +31,21 @@ final readonly class ProjectRuntime
     }
 
     /**
-     * Returns the project and the installed managed PHP that suits it, without resolving, downloading, or building
-     * anything, as a shell completion needs.
+     * Returns the project, its settings, and its managed PHP, without the Composer that a build needs.
      *
-     * @return array{Project, Runtime|null} The project, and its managed PHP or null when none is installed
+     * @return array{Project, ProjectConfiguration, Runtime}
      *
-     * @throws RuntimeException When the project or its configuration is invalid, or the home cannot be located
+     * @throws RuntimeException When the project or its configuration is invalid, or its managed PHP cannot be provided
      */
-    public function installed(InputInterface $input): array
+    public function php(InputInterface $input, OutputInterface $errorOutput): array
     {
         $project = $this->projectLocator->locate($input->getOption('working-dir'));
-        $php = $this->configurationLoader->load($project->directory)->php;
+        $configuration = $this->configurationLoader->load($project->directory);
 
         return [
             $project,
-            new InstalledRuntimes(new Home())->find(
-                Extensions::required($project),
-                null === $php ? $project->phpRequirement : (2 === substr_count($php, '.') ? $php : $php . '.*'),
-            ),
+            $configuration,
+            $this->managedPhp->runtime($project, $configuration->php, $configuration->prebuilt, $errorOutput),
         ];
     }
 

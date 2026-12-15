@@ -13,16 +13,18 @@ use SuperKernel\Contract\ApplicationInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\LazyCommand;
+use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Tester\ApplicationTester;
 
 use function count;
+use function trim;
 
 final class CompleteCommandTest extends TestCase
 {
-    /** @return iterable<string, array{list<string>, list<string>, string}> */
+    /** @return iterable<string, array{list<string>, string}> */
     public static function passedOnWords(): iterable
     {
         yield 'the first word' => [
@@ -31,16 +33,12 @@ final class CompleteCommandTest extends TestCase
                 'passes',
                 're',
             ],
-            [],
             're',
         ];
         yield 'an empty word after others' => [
             [
                 'skernel',
                 'passes',
-                'require',
-            ],
-            [
                 'require',
             ],
             '',
@@ -57,9 +55,6 @@ final class CompleteCommandTest extends TestCase
                 'require',
                 'mono',
             ],
-            [
-                'require',
-            ],
             'mono',
         ];
         yield 'options after --' => [
@@ -70,21 +65,17 @@ final class CompleteCommandTest extends TestCase
                 'require',
                 '--d',
             ],
-            [
-                'require',
-            ],
             '--d',
         ];
     }
 
     /**
      * @param list<string> $tokens The words on the command line; the last one is completed unless it is empty
-     * @param list<string> $words  The words that the command passes on before the completed one
      *
      * @throws Exception If Console command initialization or execution fails
      */
     #[DataProvider('passedOnWords')]
-    public function testPassesTheWordsOnToTheCommandsProgram(array $tokens, array $words, string $current): void
+    public function testOffersNothingForAWordThatTheCommandPassesOn(array $tokens, string $current): void
     {
         $command = $this->passingCommand();
         $tester = $this->tester($command);
@@ -96,18 +87,14 @@ final class CompleteCommandTest extends TestCase
             '--input'   => $tokens,
         ]));
 
-        self::assertSame([
-            $words,
-            $current,
-        ], $command->received);
-        self::assertSame("first\nsecond\n", $tester->getDisplay(true));
+        self::assertFalse($command->asked, 'the word belongs to the other program, which completion never starts');
+        self::assertSame('', trim($tester->getDisplay(true)), 'the shell gets no suggestions');
     }
 
     /** @throws Exception If Console command initialization or execution fails */
     public function testLeavesTheOptionsOfSkernelBeforeDoubleDashToSymfonyConsole(): void
     {
-        $command = $this->passingCommand();
-        $tester = $this->tester($command);
+        $tester = $this->tester($this->passingCommand());
 
         self::assertSame(Command::SUCCESS, $tester->run([
             'command'   => '_complete',
@@ -121,15 +108,13 @@ final class CompleteCommandTest extends TestCase
             ],
         ]));
 
-        self::assertNull($command->received);
         self::assertStringContainsString("--working-dir\n", $tester->getDisplay(true));
     }
 
     /** @throws Exception If Console command initialization or execution fails */
-    public function testLeavesOtherCommandsToSymfonyConsole(): void
+    public function testLeavesTheCommandNamesToSymfonyConsole(): void
     {
-        $command = $this->passingCommand();
-        $tester = $this->tester($command);
+        $tester = $this->tester($this->passingCommand());
 
         self::assertSame(Command::SUCCESS, $tester->run([
             'command'   => '_complete',
@@ -141,14 +126,14 @@ final class CompleteCommandTest extends TestCase
             ],
         ]));
 
-        self::assertNull($command->received);
         self::assertSame("passes\n", $tester->getDisplay(true));
     }
 
     /** @throws Exception If Console command initialization or execution fails */
-    public function testWritesTheSuggestionsForTheShell(): void
+    public function testWritesNoSuggestionsForAnyShell(): void
     {
-        $tester = $this->tester($this->passingCommand());
+        $command = $this->passingCommand();
+        $tester = $this->tester($command);
 
         self::assertSame(Command::SUCCESS, $tester->run([
             'command'   => '_complete',
@@ -160,7 +145,8 @@ final class CompleteCommandTest extends TestCase
             ],
         ]));
 
-        self::assertSame("first\nsecond\n", $tester->getDisplay(true));
+        self::assertFalse($command->asked);
+        self::assertSame('', trim($tester->getDisplay(true)), 'the shell gets no suggestions');
     }
 
     /** @throws Exception If Console command initialization or execution fails */
@@ -182,10 +168,8 @@ final class CompleteCommandTest extends TestCase
             ],
         ]));
 
-        self::assertSame([
-            [],
-            'r',
-        ], $command->received);
+        self::assertFalse($command->asked);
+        self::assertSame('', trim($tester->getDisplay(true)), 'the shell gets no suggestions');
     }
 
     private function tester(Command $command): ApplicationTester
@@ -206,24 +190,19 @@ final class CompleteCommandTest extends TestCase
         return $application;
     }
 
-    /** A command that passes its arguments on and records what it was asked to complete */
+    /** A command that passes its arguments on and would suggest words for them, recording whether it was asked */
     private function passingCommand(): Command
     {
         return new class('passes') extends Command implements PassesOnArguments {
-            /** @var array{list<string>, string}|null */
-            public ?array $received = null;
+            public bool $asked = false;
 
-            public function completePassedOn(InputInterface $input, array $words, string $current): array
+            public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
             {
-                $this->received = [
-                    $words,
-                    $current,
-                ];
-
-                return [
+                $this->asked = true;
+                $suggestions->suggestValues([
                     'first',
                     'second',
-                ];
+                ]);
             }
 
             protected function configure(): void

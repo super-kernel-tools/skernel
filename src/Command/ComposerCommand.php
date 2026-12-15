@@ -8,8 +8,6 @@ use Src\Composer\ComposerLocator;
 use Src\Composer\ManagedComposer;
 use Src\Configuration\ConfigurationLoader;
 use Src\Process\AnsiOption;
-use Src\Process\Executable;
-use Src\Process\PassedOnCompletion;
 use Src\Project\ProjectLocator;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -75,24 +73,6 @@ final class ComposerCommand extends Command implements PassesOnArguments
             InputArgument::IS_ARRAY,
             'The Composer command and its arguments, such as require monolog/monolog; put options after --',
         );
-    }
-
-    /** Composer completes its commands, options, and packages, when it is available without being downloaded. */
-    public function completePassedOn(InputInterface $input, array $words, string $current): array
-    {
-        try {
-            $project = $this->projectLocator->find($input->getOption('working-dir'));
-            $configuration = $this->configurationLoader->load($project->directory);
-            $composer = null === $configuration->composer ? $this->managedComposer->installed() : [
-                Executable::find($configuration->composer, 'Composer'),
-            ];
-        } catch (RuntimeException) {
-            return [];
-        }
-
-        return null === $composer
-            ? []
-            : PassedOnCompletion::suggest($composer, $project->directory, 'composer', $words, $current);
     }
 
     /**

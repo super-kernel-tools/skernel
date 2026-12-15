@@ -8,7 +8,6 @@ use Src\Filesystem\Directory;
 use Src\Toolchain\Download;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\Home;
-use Src\Toolchain\InstalledRuntimes;
 use Src\Toolchain\PhpReleases;
 use Src\Toolchain\RuntimeProvider;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -56,25 +55,6 @@ final readonly class ManagedComposer
     public function version(): string
     {
         return self::VERSION;
-    }
-
-    /**
-     * @return non-empty-list<string>|null The command that runs SKERNEL's own Composer, or null when the Composer or a
-     *                                     PHP for it is not installed yet
-     *
-     * @throws RuntimeException When the home directory cannot be located
-     */
-    public function installed(): ?array
-    {
-        $composer = $this->home->directory() . '/tools/composer/' . self::VERSION . '/composer.phar';
-        $runtime = is_file($composer)
-            ? new InstalledRuntimes($this->home)->find(new ExtensionRequirements(self::EXTENSIONS), self::PHP . '.*')
-            : null;
-
-        return null === $runtime ? null : [
-            $runtime->php,
-            $composer,
-        ];
     }
 
     /**

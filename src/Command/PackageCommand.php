@@ -13,6 +13,7 @@ use Src\Package\PackageFile;
 use Src\Package\PharBuilder;
 use Src\Package\ProjectCopier;
 use Src\Project\ProjectLocator;
+use Src\Run\StepRunner;
 use Src\Toolchain\ManagedPhp;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -23,13 +24,19 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function basename;
+use function file_put_contents;
 use function is_file;
+use function json_encode;
 use function sprintf;
 use function strrchr;
 use function substr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
 
 /**
  * Builds a staged copy of the project with its managed PHP and packages it as a standalone binary or a PHAR.
@@ -49,6 +56,7 @@ final class PackageCommand extends Command
         private readonly ManagedPhp          $managedPhp,
         private readonly ProjectBuilder      $projectBuilder,
         private readonly PharBuilder         $pharBuilder,
+        private readonly StepRunner          $stepRunner,
     )
     {
         parent::__construct();
@@ -102,6 +110,13 @@ final class PackageCommand extends Command
             : substr((string) strrchr('/' . $project->name, '/'), 1);
         $target = $configuration->output ?? $project->directory . '/target/' . $name . ($phar ? '.phar' : '');
         $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+        $this->stepRunner->runAround(
+            $configuration->before,
+            'package.before',
+            $project->directory,
+            $errorOutput,
+            $errorOutput,
+        );
         $staging = tempnam(sys_get_temp_dir(), 'skernel-package-');
 
         if (false === $staging || !unlink($staging)) {
@@ -134,13 +149,31 @@ final class PackageCommand extends Command
 
             $staged = $this->projectLocator->locate($staging . '/project');
             $managed = $this->managedPhp->runtime($staged, $settings->php, $settings->prebuilt, $errorOutput);
+            // The steps around the build run in the copy as SKERNEL processes, which read the project's settings there;
+            // the file leaves again before the archive is made.
+            $configurationFile = $staged->directory . '/skernel.json';
+            $hooked = [] !== $settings->build->before || [] !== $settings->build->after;
+
+            if ($hooked && false === file_put_contents(
+                $configurationFile,
+                json_encode($settings->export(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            )) {
+                throw new RuntimeException(sprintf('Unable to write %s.', $configurationFile));
+            }
+
             $this->projectBuilder->build(
                 $staged,
                 $managed->php,
                 $composer,
+                $settings->build,
                 (string) $this->getApplication()?->getVersion(),
                 $errorOutput,
             );
+
+            if ($hooked && !unlink($configurationFile)) {
+                throw new RuntimeException(sprintf('Unable to remove %s.', $configurationFile));
+            }
+
             $archive = $staging . '/' . $name . '.phar';
             $status = $this->pharBuilder->build($staged, $archive, $phar, $managed->php, $errorOutput);
 
@@ -158,6 +191,13 @@ final class PackageCommand extends Command
             Directory::remove($staging);
         }
 
+        $this->stepRunner->runAround(
+            $configuration->after,
+            'package.after',
+            $project->directory,
+            $errorOutput,
+            $errorOutput,
+        );
         $output->writeln(sprintf('<info>Package written to %s.</info>', OutputFormatter::escape($target)));
 
         return self::SUCCESS;

@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/super-kernel-tools/skernel/main/skernel.schema.json",
     "title": "SKERNEL configuration",
-    "description": "The settings of a project for SKERNEL's commands, read from skernel.json or skernel.json.dist in the project root. A setting left out keeps its default.",
+    "description": "The settings of a project for SKERNEL's commands, read from skernel.json.dist, which the project shares, and skernel.json, which merges over it on this machine. A setting left out keeps its default.",
     "type": "object",
     "additionalProperties": false,
     "properties": {
@@ -26,35 +26,61 @@
             "default": true
         },
         "composer": {
-            "description": "The Composer that build, run, package, and composer use: a path, relative to the project root when it contains a /, or a name looked up in PATH; by default the first working Composer 2 or else SKERNEL's own, and SKERNEL's own for composer.",
+            "description": "The Composer that build, run, package, and composer use: a path, relative to the project root when it contains a /, or a name looked up in PATH; by default the first working Composer 2 on PHP 8.4 or later, or else SKERNEL's own, and SKERNEL's own for composer.",
             "type": "string",
             "minLength": 1
         },
-        "run": {
-            "description": "Settings of the run command.",
+        "commands": {
+            "description": "The project's commands, by name: start and test, which SKERNEL runs as skernel start and skernel test, and any other name, run as skernel <name>. A command runs its steps in order.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9]*(?:[:_-][a-z0-9]+)*$",
+                "not": {
+                    "enum": [
+                        "build",
+                        "clean",
+                        "completion",
+                        "composer",
+                        "deploy",
+                        "exec",
+                        "help",
+                        "install",
+                        "list",
+                        "new",
+                        "package",
+                        "run",
+                        "self-update"
+                    ]
+                }
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/command"
+            },
+            "examples": [
+                {
+                    "start": {
+                        "steps": "run swoole:start",
+                        "watch": true
+                    },
+                    "test": [
+                        "build",
+                        "exec phpunit"
+                    ]
+                }
+            ]
+        },
+        "build": {
+            "description": "Steps that run around every build of the project, in the directory being built.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "watch": {
-                    "description": "Whether run rebuilds and restarts the application when a watched file changes.",
-                    "type": "boolean",
-                    "default": false
+                "before": {
+                    "description": "The steps that run before Composer regenerates the autoloader.",
+                    "$ref": "#/$defs/steps"
                 },
-                "watch-files": {
-                    "description": "The name patterns of the watched files, with *, ?, and [...]; the vendor directory, target/, and directories whose name starts with a dot are never watched.",
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "default": [
-                        "*.php",
-                        ".env",
-                        ".env.*",
-                        "composer.json",
-                        "composer.lock"
-                    ]
+                "after": {
+                    "description": "The steps that run after the build artifacts are written.",
+                    "$ref": "#/$defs/steps"
                 }
             }
         },
@@ -82,8 +108,109 @@
                     "description": "Whether packaging stops at the PHAR instead of a standalone binary.",
                     "type": "boolean",
                     "default": false
+                },
+                "before": {
+                    "description": "The steps that run in the project before the package is staged.",
+                    "$ref": "#/$defs/steps"
+                },
+                "after": {
+                    "description": "The steps that run in the project after the package is written.",
+                    "$ref": "#/$defs/steps"
                 }
             }
+        }
+    },
+    "$defs": {
+        "word": {
+            "type": "string",
+            "minLength": 1
+        },
+        "command-name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:[:_-][a-z0-9]+)*$"
+        },
+        "step": {
+            "description": "An SKERNEL command with its words, as typed after skernel in the project: a string of words separated by spaces, or a list of words when a word holds a space. Words for another program go after --.",
+            "oneOf": [
+                {
+                    "type": "string",
+                    "pattern": "^\\s*[a-z][a-z0-9]*(?:[:_-][a-z0-9]+)*(\\s|$)"
+                },
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "prefixItems": [
+                        {
+                            "$ref": "#/$defs/command-name"
+                        }
+                    ],
+                    "items": {
+                        "$ref": "#/$defs/word"
+                    }
+                }
+            ]
+        },
+        "steps": {
+            "description": "A step, or a list of steps that run in order; the first failing step ends the command with its status.",
+            "oneOf": [
+                {
+                    "type": "string",
+                    "pattern": "^\\s*[a-z][a-z0-9]*(?:[:_-][a-z0-9]+)*(\\s|$)"
+                },
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/step"
+                    }
+                }
+            ]
+        },
+        "command": {
+            "description": "A declared command: its steps, or an object with its steps and settings.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/steps"
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "steps"
+                    ],
+                    "properties": {
+                        "steps": {
+                            "$ref": "#/$defs/steps"
+                        },
+                        "description": {
+                            "description": "What the command does, which list shows.",
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "watch": {
+                            "description": "Whether the command starts over from its first step when a watched file changes.",
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "watch-files": {
+                            "description": "The name patterns of the watched files, with *, ?, and [...]; the vendor directory, target/, and directories whose name starts with a dot are never watched.",
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "default": [
+                                "*.php",
+                                ".env",
+                                ".env.*",
+                                "composer.json",
+                                "composer.lock"
+                            ]
+                        }
+                    }
+                }
+            ]
         }
     }
 }

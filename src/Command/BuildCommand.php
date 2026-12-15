@@ -63,11 +63,12 @@ final class BuildCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-        [$project, , $runtime, $composer] = $this->projectRuntime->resolve($input, $errorOutput);
+        [$project, $configuration, $runtime, $composer] = $this->projectRuntime->resolve($input, $errorOutput);
         $this->projectBuilder->build(
             $project,
             $runtime->php,
             $composer,
+            $configuration->build,
             (string) $this->getApplication()?->getVersion(),
             $errorOutput,
         );

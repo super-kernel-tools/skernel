@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Tests\Unit\Run;
 
-use Src\Configuration\RunConfiguration;
+use Src\Configuration\CommandDeclaration;
 use Src\Project\Project;
 use Src\Run\ProjectFiles;
 use Src\Tests\Unit\Toolchain\ToolchainTestCase;
@@ -107,7 +107,7 @@ final class ProjectFilesTest extends ToolchainTestCase
     /** @return non-empty-list<string> */
     private function defaults(): array
     {
-        return new RunConfiguration()->watchFiles;
+        return CommandDeclaration::WATCH_FILES;
     }
 
     private function project(): Project

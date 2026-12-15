@@ -185,55 +185,17 @@ final class ComposerCommandTest extends TestCase
         self::assertFileDoesNotExist($this->record('path'));
     }
 
-    public function testCompletesWithTheConfiguredComposer(): void
+    public function testCompletionNeverStartsTheConfiguredComposer(): void
     {
         $this->configure(self::RECORD . escapeshellarg($this->record('configured')) . "\nprintf 'require\\nremove\\n'");
 
+        // Symfony Console answers no suggestions with an empty line.
         self::assertSame([
-            'require',
-            'remove',
+            '',
         ], $this->skernel('_complete --no-interaction -sbash -c4 -iskernel -i-d '
             . escapeshellarg('-i' . $this->project) . ' -icomposer -ire', $status));
         self::assertSame(0, $status);
-        self::assertStringEqualsFile(
-            $this->record('configured'),
-            $this->project . "|_complete --no-interaction -sbash -c1 -icomposer -ire|unset|unset\n",
-        );
-    }
-
-    public function testCompletesWithItsOwnComposerOnceItIsInstalled(): void
-    {
-        $this->write($this->project . '/skernel.json', '{}');
-        $home = $this->directory . '/home';
-        $composer = $home . '/tools/composer/2.11.1/composer.phar';
-        $this->write($composer, '');
-        $runtime = $home . '/runtimes/' . Platform::current() . '/php-8.4.27/any';
-        $this->executable($runtime . '/php', self::RECORD . escapeshellarg($this->record('own')) . "\necho install");
-        $this->write($runtime . '/manifest.json', (string) json_encode([
-            'php'        => '8.4.27',
-            'extensions' => [
-                'curl',
-                'filter',
-                'iconv',
-                'openssl',
-                'phar',
-                'tokenizer',
-                'zlib',
-            ],
-            'platform' => Platform::current(),
-        ]));
-
-        self::assertSame([
-            'install',
-        ], $this->skernel('_complete --no-interaction -sbash -c6 -iskernel -i-d ' . escapeshellarg(
-            '-i' . $this->project,
-        )
-            . ' -icomposer -i-- -iinstall -i--d', $status));
-        self::assertSame(0, $status);
-        self::assertStringEqualsFile(
-            $this->record('own'),
-            $this->project . '|' . $composer . " _complete --no-interaction -sbash -c2 -icomposer -iinstall -i--d|unset|unset\n",
-        );
+        self::assertFileDoesNotExist($this->record('configured'));
     }
 
     public function testCompletesNothingAndDownloadsNothingWithoutAComposer(): void
