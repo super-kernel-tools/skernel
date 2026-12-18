@@ -93,7 +93,10 @@ final readonly class ComposerLocator
                 continue;
             }
 
-            if ($process->isSuccessful() && self::supported($process->getOutput())) {
+            // Composer writes its own version to STDOUT and the version of its PHP to STDERR.
+            if ($process->isSuccessful() && self::supported(
+                $process->getOutput() . "\n" . $process->getErrorOutput(),
+            )) {
                 return [
                     $candidate,
                 ];

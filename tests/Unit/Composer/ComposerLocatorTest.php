@@ -36,7 +36,8 @@ use function touch;
 #[RequiresOperatingSystemFamily('Linux')]
 final class ComposerLocatorTest extends ToolchainTestCase
 {
-    private const string VERSION_2 = 'printf "Composer version 2.10.3 2026-08-27 13:34:23\nPHP version 8.4.27 (/usr/bin/php)\n"';
+    /** What Composer 2 answers to --version: its own version on STDOUT, and the version of its PHP on STDERR */
+    private const string VERSION_2 = 'printf "Composer version 2.10.3 2026-08-27 13:34:23\n"; printf "PHP version 8.4.27 (/usr/bin/php)\n" >&2';
 
     private string|false $previousPath;
 
