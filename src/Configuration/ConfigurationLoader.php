@@ -152,6 +152,7 @@ final readonly class ConfigurationLoader
             'php',
             'prebuilt',
             'composer',
+            'ini',
             'commands',
             'build',
             'package',
@@ -206,6 +207,7 @@ final readonly class ConfigurationLoader
                 Setting::steps($package['before'] ?? null, $file, 'package.before') ?? [],
                 Setting::steps($package['after'] ?? null, $file, 'package.after') ?? [],
             ),
+            Setting::ini($settings['ini'] ?? null, $file, 'ini'),
         );
 
         if ($complete) {

@@ -8,6 +8,7 @@ use JsonException;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Project\ProjectLocator;
+use Src\Tests\Support\ManagedPhpStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\Extensions;
 use Src\Toolchain\ExtensionVersions;
@@ -35,7 +36,6 @@ use function json_encode;
 use function mkdir;
 use function preg_replace;
 use function putenv;
-use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
 use function time;
@@ -244,7 +244,7 @@ final class BootstrapTest extends TestCase
                 new NullOutput(),
             );
             self::assertTrue(mkdir($runtime, 0o700, true));
-            self::assertTrue(symlink(PHP_BINARY, $runtime . '/php'));
+            ManagedPhpStandIn::install($runtime);
             self::assertTrue(touch($runtime . '/micro.sfx') && touch($runtime . '/manifest.json'));
             // A stand-in Composer found first in PATH keeps the build from regenerating SKERNEL's own autoloader.
             self::assertTrue(mkdir($home . '/path', 0o700));

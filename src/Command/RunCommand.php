@@ -66,7 +66,7 @@ final class RunCommand extends Command implements PassesOnArguments
 
         return $this->projectRunner->run(
             $project,
-            $runtime->php,
+            $runtime->command($configuration->ini),
             $composer,
             $input->getArgument('arguments'),
             $configuration->build,

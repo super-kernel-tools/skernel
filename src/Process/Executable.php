@@ -7,6 +7,7 @@ namespace Src\Process;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
+use function array_slice;
 use function is_executable;
 use function is_file;
 use function sprintf;
@@ -30,5 +31,22 @@ final class Executable
         }
 
         return $executable;
+    }
+
+    /**
+     * Resolves the binary of a command and keeps its arguments.
+     *
+     * @param non-empty-list<string> $command
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws RuntimeException When the binary is not found
+     */
+    public static function command(array $command, string $label): array
+    {
+        return [
+            self::find($command[0], $label),
+            ...array_slice($command, 1),
+        ];
     }
 }

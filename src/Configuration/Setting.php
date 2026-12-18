@@ -16,6 +16,7 @@ use function get_object_vars;
 use function implode;
 use function is_array;
 use function is_bool;
+use function is_int;
 use function is_string;
 use function preg_match;
 use function preg_split;
@@ -89,6 +90,58 @@ final class Setting
         }
 
         return $value;
+    }
+
+    /**
+     * Reads the PHP settings of the managed PHP as the text that `-d name=value` gives each of them: an integer as its
+     * digits, and true and false as 1 and 0.
+     *
+     * @return array<string, string>
+     *
+     * @throws RuntimeException When a present value is not an object of settings, a name is not a setting name or
+     *                          loads an extension, or a value is not a string on one line, an integer, or a boolean
+     */
+    public static function ini(mixed $value, string $file, string $key): array
+    {
+        $settings = [];
+
+        foreach (null === $value ? [] : self::object($value, $file, $key, null) as $name => $setting) {
+            $name = (string) $name;
+
+            if (1 !== preg_match('/^[A-Za-z0-9_][A-Za-z0-9_.-]*\z/', $name)) {
+                throw new RuntimeException(sprintf(
+                    '%s: "%s.%s" is not a PHP setting; a name holds letters, digits, _, ., and -.',
+                    $file,
+                    $key,
+                    $name,
+                ));
+            }
+
+            // A static PHP loads no extension at run time; it has those of the ext-* requirements built in.
+            if ('extension' === $name || 'zend_extension' === $name) {
+                throw new RuntimeException(sprintf(
+                    '%s: "%s.%s" cannot load an extension: the managed PHP has the extensions that the project\'s'
+                    . ' ext-* requirements name built in.',
+                    $file,
+                    $key,
+                    $name,
+                ));
+            }
+
+            $settings[$name] = match (true) {
+                is_bool($setting)                                                 => $setting ? '1' : '0',
+                is_int($setting)                                                  => (string) $setting,
+                is_string($setting) && 1 !== preg_match('/[\x00\r\n]/', $setting) => $setting,
+                default                                                           => throw new RuntimeException(sprintf(
+                    '%s: "%s.%s" must be a string on one line, an integer, or true or false.',
+                    $file,
+                    $key,
+                    $name,
+                )),
+            };
+        }
+
+        return $settings;
     }
 
     /** @throws RuntimeException When a present value is not a boolean */

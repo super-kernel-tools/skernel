@@ -99,7 +99,7 @@ final class ExecCommand extends Command implements PassesOnArguments
         $configuration = $this->configurationLoader->load($project->directory);
         $runtime = $this->managedPhp->runtime($project, $configuration->php, $configuration->prebuilt, $errorOutput);
         $process = new Process([
-            $runtime->php,
+            ...$runtime->command($configuration->ini),
             $program,
             ...$input->getArgument('arguments'),
         ], $project->directory, null, null, null);

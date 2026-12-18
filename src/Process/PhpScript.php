@@ -20,7 +20,7 @@ use function unlink;
 final class PhpScript
 {
     /**
-     * @param array<string, string> $settings INI settings passed with -d
+     * @param non-empty-list<string> $php The command that starts PHP, its binary a path or a name looked up in PATH
      *
      * @return int The exit status of the PHP process
      *
@@ -29,21 +29,12 @@ final class PhpScript
      */
     public static function run(
         string          $code,
-        string          $phpBinary,
-        array           $settings,
+        array           $php,
         string          $directory,
         OutputInterface $output,
     ): int
     {
-        $command = [
-            Executable::find($phpBinary, 'PHP'),
-        ];
-
-        foreach ($settings as $name => $value) {
-            $command[] = '-d';
-            $command[] = $name . '=' . $value;
-        }
-
+        $command = Executable::command($php, 'PHP');
         $script = tempnam(sys_get_temp_dir(), 'skernel-');
 
         if (false === $script) {
@@ -57,7 +48,7 @@ final class PhpScript
 
             $command[] = $script;
 
-            return ProcessRunner::run($command, $directory, $output, sprintf('the PHP binary %s', $phpBinary));
+            return ProcessRunner::run($command, $directory, $output, sprintf('the PHP binary %s', $php[0]));
         } finally {
             unlink($script);
         }

@@ -80,12 +80,12 @@ final readonly class ManagedComposer
         }
 
         return [
-            $this->runtimes->provide(
+            ...$this->runtimes->provide(
                 $this->releases->resolve(self::PHP, null, $output),
                 new ExtensionRequirements(self::EXTENSIONS),
                 $prebuilt,
                 $output,
-            )->php,
+            )->command(),
             $composer,
         ];
     }

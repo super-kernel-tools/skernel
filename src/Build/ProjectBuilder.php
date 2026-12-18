@@ -52,11 +52,12 @@ final readonly class ProjectBuilder
     }
 
     /**
-     * Runs the build in the project directory with the given PHP binary, a path or a name looked up in PATH, forwards
-     * everything the processes write, and then lists the classes whose attributes could not be collected.
+     * Runs the build in the project directory with the given PHP command, its binary a path or a name looked up in PATH,
+     * forwards everything the processes write, and then lists the classes whose attributes could not be collected.
      *
      * The project's `build.before` steps run first, in the directory being built, and its `build.after` steps last.
      *
+     * @param non-empty-list<string> $php            The command that starts PHP
      * @param non-empty-list<string> $composer       The command that runs Composer
      * @param BuildConfiguration     $build          The steps around the build
      * @param string                 $skernelVersion The running SKERNEL's version, `UNKNOWN` or empty when it has none
@@ -67,7 +68,7 @@ final readonly class ProjectBuilder
      */
     public function build(
         Project            $project,
-        string             $phpBinary,
+        array              $php,
         array              $composer,
         BuildConfiguration $build,
         string             $skernelVersion,
@@ -78,12 +79,12 @@ final readonly class ProjectBuilder
         ComposerAutoloader::regenerate($project, $composer, $output);
         $diagnostics = $this->metadataGenerator->generate(
             $project,
-            $phpBinary,
+            $php,
             '' === $skernelVersion || 'UNKNOWN' === $skernelVersion ? 'dev' : $skernelVersion,
             $output,
         );
         $entry = sprintf(self::ENTRY, var_export($project->vendorDirectory . '/autoload.php', true));
-        $status = PhpScript::run($entry, $phpBinary, [], $project->directory, $output);
+        $status = PhpScript::run($entry, $php, $project->directory, $output);
 
         if (0 !== $status) {
             throw new RuntimeException(sprintf('The project build failed with exit status %d.', $status));

@@ -55,8 +55,11 @@ final readonly class PharBuilder
         PHP;
 
     /**
-     * @param string $phar       The archive path, ending in .phar; its file name becomes the archive alias
-     * @param bool   $executable Whether the stub starts with a shebang line so that the PHAR runs directly
+     * @param string                 $phar       The archive path, ending in .phar; its file name becomes the archive
+     *                                           alias
+     * @param bool                   $executable Whether the stub starts with a shebang line so that the PHAR runs
+     *                                           directly
+     * @param non-empty-list<string> $php        The command that starts PHP
      *
      * @return int The exit status of the PHP process
      *
@@ -67,7 +70,7 @@ final readonly class PharBuilder
         Project         $project,
         string          $phar,
         bool            $executable,
-        string          $phpBinary,
+        array           $php,
         OutputInterface $output,
     ): int
     {
@@ -94,8 +97,10 @@ final readonly class PharBuilder
             var_export($stub, true),
         );
 
-        return PhpScript::run($entry, $phpBinary, [
-            'phar.readonly' => '0',
+        return PhpScript::run($entry, [
+            ...$php,
+            '-d',
+            'phar.readonly=0',
         ], $project->directory, $output);
     }
 }

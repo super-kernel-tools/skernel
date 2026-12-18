@@ -61,7 +61,8 @@ final readonly class ProjectRunner
     }
 
     /**
-     * @param string                 $phpBinary      A path or a name looked up in PATH
+     * @param non-empty-list<string> $php            The command that starts PHP, its binary a path or a name looked up
+     *                                               in PATH
      * @param non-empty-list<string> $composer       The command that runs Composer
      * @param list<string>           $arguments      The arguments of the application
      * @param BuildConfiguration     $build          The steps around the build
@@ -75,7 +76,7 @@ final readonly class ProjectRunner
      */
     public function run(
         Project            $project,
-        string             $phpBinary,
+        array              $php,
         array              $composer,
         array              $arguments,
         BuildConfiguration $build,
@@ -84,8 +85,8 @@ final readonly class ProjectRunner
         OutputInterface    $errorOutput,
     ): int
     {
-        $php = Executable::find($phpBinary, 'PHP');
-        $this->projectBuilder->build($project, $phpBinary, $composer, $build, $skernelVersion, $errorOutput);
+        $php = Executable::command($php, 'PHP');
+        $this->projectBuilder->build($project, $php, $composer, $build, $skernelVersion, $errorOutput);
         $script = tempnam(sys_get_temp_dir(), 'skernel-');
 
         if (false === $script) {
@@ -100,7 +101,7 @@ final readonly class ProjectRunner
             }
 
             $process = new Process([
-                $php,
+                ...$php,
                 $script,
                 ...$arguments,
             ], $project->directory, null, null, null);
@@ -133,7 +134,7 @@ final readonly class ProjectRunner
             try {
                 $process->start($forward);
             } catch (ProcessStartFailedException $exception) {
-                throw new RuntimeException(sprintf('Unable to start the PHP binary %s.', $php), 0, $exception);
+                throw new RuntimeException(sprintf('Unable to start the PHP binary %s.', $php[0]), 0, $exception);
             }
 
             while ($process->isRunning()) {

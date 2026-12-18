@@ -167,6 +167,7 @@ final class ComposerLocatorTest extends ToolchainTestCase
 
         self::assertSame([
             $runtime . '/php',
+            '-n',
             $composer,
         ], $this->locator()->command(null, false, $output));
         self::assertSame(

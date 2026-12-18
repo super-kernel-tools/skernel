@@ -137,12 +137,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
     #[RequiresOperatingSystemFamily('Linux')]
     public function testBuildsAMicroRuntimeThatReportsTheCliSapi(): void
     {
-        $this->staticPhpCli(
-            'echo "$*" >> ' . $this->home . "/spc.log\n"
-            . 'if [ "$1" = build ]; then mkdir -p "$BUILD_ROOT_PATH/bin"; '
-            . ': > "$BUILD_ROOT_PATH/bin/php"; : > "$BUILD_ROOT_PATH/bin/micro.sfx"; fi',
-        );
-        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/bin/pkg-config', 'exit 0');
+        $this->build('6.2.4');
         $provider = $this->provider();
 
         $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
@@ -153,7 +148,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'download --with-php=8.4 --for-extensions=phar '
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
             . '--without-suggestions --retry=2 --no-ansi',
-            'build phar --build-cli --build-micro --with-micro-fake-cli --no-ansi',
+            "build phar --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
+            . "--with-config-file-scan-dir='' --no-ansi",
         ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
         self::assertFileExists($runtime->micro);
     }
@@ -169,7 +165,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
             . '--custom-url=swoole:https://pecl.php.net/get/swoole-6.2.4.tgz '
             . '--without-suggestions --retry=2 --no-ansi',
-            'build swoole --build-cli --build-micro --with-micro-fake-cli --no-ansi',
+            "build swoole --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
+            . "--with-config-file-scan-dir='' --no-ansi",
         ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
         $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
         self::assertSame([
@@ -188,6 +185,28 @@ final class RuntimeProviderTest extends ToolchainTestCase
         } catch (RuntimeException $exception) {
             self::assertSame(
                 'static-php-cli built swoole 6.3.0, which the project does not accept: >=6.2.3 <6.3.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->home . '/runtimes');
+        self::assertNotSame([], glob($this->home . '/work/runtime-*'));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testKeepsTheJobWhenTheBuiltPhpReadsAConfigurationOfTheMachine(): void
+    {
+        $this->build('6.2.4', '["/usr/local/etc/php",""]');
+
+        try {
+            $this->provider()->provide('8.4.27', new ExtensionRequirements([
+                'phar',
+            ]), false, new BufferedOutput());
+            self::fail('A runtime that reads a php.ini of the machine must not be published.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'static-php-cli built a PHP that reads its configuration from /usr/local/etc/php, where a managed PHP'
+                . ' reads none.',
                 $exception->getMessage(),
             );
         }
@@ -265,13 +284,18 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     /** Installs a recording static-php-cli whose build produces a PHP that reports the given version of swoole */
-    private function build(string $version): void
+    /**
+     * Installs a static-php-cli that builds a PHP reporting the given extension version and the given configuration
+     * paths.
+     */
+    private function build(string $version, string $paths = '["",""]'): void
     {
         $this->staticPhpCli(
             'echo "$*" >> ' . $this->home . "/spc.log\n"
             . 'if [ "$1" = build ]; then mkdir -p "$BUILD_ROOT_PATH/bin"; '
             . ': > "$BUILD_ROOT_PATH/bin/micro.sfx"; '
-            . 'printf \'#!/bin/sh\necho \047["' . $version . '"]\047\n\' > "$BUILD_ROOT_PATH/bin/php"; '
+            . 'printf \'#!/bin/sh\ncase "$3" in *PHP_CONFIG_FILE_PATH*) echo \047' . $paths . '\047;; '
+            . '*) echo \047["' . $version . '"]\047;; esac\n\' > "$BUILD_ROOT_PATH/bin/php"; '
             . 'chmod +x "$BUILD_ROOT_PATH/bin/php"; fi',
         );
         $this->executable($this->home . '/pkgroot/' . Platform::current() . '/bin/pkg-config', 'exit 0');

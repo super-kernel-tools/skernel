@@ -20,6 +20,8 @@ final readonly class ProjectConfiguration
      * @param string|null                       $composer An absolute Composer path or a name looked up in PATH, or null
      *                                                    for the first working Composer 2 or else SKERNEL's own
      * @param array<string, CommandDeclaration> $commands The commands that the project declares, by name
+     * @param array<string, string>             $ini      The settings of the managed PHP, which reads no php.ini, as the
+     *                                                    values that `-d name=value` gives them
      */
     public function __construct(
         public ?string              $php = null,
@@ -28,13 +30,14 @@ final readonly class ProjectConfiguration
         public array                $commands = [],
         public BuildConfiguration   $build = new BuildConfiguration(),
         public PackageConfiguration $package = new PackageConfiguration(),
+        public array                $ini = [],
     )
     {
     }
 
     /**
      * The settings that the steps of a build need, as a configuration file holds them, for a copy of the project
-     * that is built elsewhere: the PHP, the Composer, and the declared commands. Paths are absolute.
+     * that is built elsewhere: the PHP, its settings, the Composer, and the declared commands. Paths are absolute.
      *
      * @return array<string, mixed>
      */
@@ -44,6 +47,7 @@ final readonly class ProjectConfiguration
             'php'      => $this->php,
             'prebuilt' => $this->prebuilt,
             'composer' => $this->composer,
+            'ini'      => $this->ini,
             'commands' => array_map(static fn(CommandDeclaration $command): array => array_filter([
                 'steps'       => array_map(static fn(Step $step): array => $step->words, $command->steps),
                 'description' => $command->description,

@@ -37,7 +37,9 @@ final readonly class MetadataGenerator
      * Runs the generator again without each class that ends its process with a fatal error, and forwards whatever
      * the process writes.
      *
-     * @param non-empty-string $skernelVersion
+     * @param non-empty-list<string> $php            The command that starts PHP, its binary a path or a name looked up
+     *                                               in PATH
+     * @param non-empty-string       $skernelVersion
      *
      * @return list<Diagnostic> The skipped classes in scan order
      *
@@ -47,13 +49,13 @@ final readonly class MetadataGenerator
      */
     public function generate(
         Project         $project,
-        string          $phpBinary,
+        array           $php,
         string          $skernelVersion,
         OutputInterface $output,
     ): array
     {
         $command = [
-            Executable::find($phpBinary, 'PHP'),
+            ...Executable::command($php, 'PHP'),
             $this->generatorLocator->directory() . '/generate.php',
         ];
         $request = tempnam(sys_get_temp_dir(), 'skernel-request-');
@@ -85,7 +87,7 @@ final readonly class MetadataGenerator
                     ],
                     $project->directory,
                     $output,
-                    sprintf('the PHP binary %s', $phpBinary),
+                    sprintf('the PHP binary %s', $php[0]),
                 );
                 $report = Report::read($reportPath)
                     ?? throw new RuntimeException(sprintf('The build ended with exit status %d.', $status));
