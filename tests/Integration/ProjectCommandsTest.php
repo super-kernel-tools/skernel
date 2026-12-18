@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Tests\Support\BuildApiStandIn;
+use Src\Tests\Support\ManagedPhpStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -39,7 +40,6 @@ use function putenv;
 use function realpath;
 use function str_contains;
 use function substr_count;
-use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
 use function touch;
@@ -81,6 +81,10 @@ final class ProjectCommandsTest extends TestCase
                                 $arguments = implode(' ', array_slice($_SERVER['argv'], 1));
                                 echo 'started in ', basename(getcwd()), ' with ', $arguments, "\n";
                                 fwrite(STDERR, "application error output\n");
+
+                                if (in_array('settings', $_SERVER['argv'], true)) {
+                                    echo 'memory_limit ', ini_get('memory_limit'), ', precision ', ini_get('precision'), "\n";
+                                }
 
                                 if (in_array('sleep', $_SERVER['argv'], true)) {
                                     sleep(60);
@@ -165,7 +169,7 @@ final class ProjectCommandsTest extends TestCase
         }
 
         self::assertTrue(mkdir($runtime, 0o700, true));
-        self::assertTrue(symlink(PHP_BINARY, $runtime . '/php'));
+        ManagedPhpStandIn::install($runtime);
         self::assertTrue(touch($runtime . '/micro.sfx') && touch($runtime . '/manifest.json'));
     }
 
@@ -233,6 +237,30 @@ final class ProjectCommandsTest extends TestCase
 
         $this->skernel($arguments . ' fail', $status);
         self::assertSame(7, $status);
+    }
+
+    public function testRunAndExecStartTheManagedPhpWithTheSettingsOfTheProject(): void
+    {
+        $this->settings([
+            'ini' => [
+                'memory_limit' => '123M',
+                'precision'    => 7,
+            ],
+        ]);
+        $this->write(
+            $this->project . '/vendor/bin/tool',
+            "#!/usr/bin/env php\n<?php echo ini_get('memory_limit'), ' ', ini_get('precision'), \"\\n\";\n",
+        );
+
+        self::assertSame([
+            'started in project with settings',
+            'memory_limit 123M, precision 7',
+        ], $this->skernel('run -d ' . escapeshellarg($this->project) . ' settings', $status));
+        self::assertSame(0, $status);
+        self::assertSame([
+            '123M 7',
+        ], $this->skernel('exec -d ' . escapeshellarg($this->project) . ' tool', $status));
+        self::assertSame(0, $status);
     }
 
     public function testRunCompletionNeverStartsTheApplication(): void

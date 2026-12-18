@@ -9,7 +9,9 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use RecursiveIteratorIterator;
 use Src\Filesystem\Directory;
+use Src\Package\MicroSettings;
 use Src\Tests\Support\BuildApiStandIn;
+use Src\Tests\Support\ManagedPhpStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -39,7 +41,6 @@ use function str_starts_with;
 use function strlen;
 use function substr;
 use function substr_count;
-use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
 use function trim;
@@ -163,7 +164,7 @@ final class PackageCommandTest extends TestCase
         }
 
         self::assertTrue(mkdir($runtime, 0o700, true));
-        self::assertTrue(symlink(PHP_BINARY, $runtime . '/php'));
+        ManagedPhpStandIn::install($runtime);
         $this->write($runtime . '/micro.sfx', 'MICRO');
         $this->write($runtime . '/manifest.json', '{}');
     }
@@ -266,6 +267,33 @@ final class PackageCommandTest extends TestCase
         $this->assertDumpedInTheStagedCopy('--dev');
         $binary = (string) file_get_contents($this->project . '/target/demo');
         self::assertStringStartsWith('MICRO<?php', $binary);
+    }
+
+    public function testWritesTheSettingsOfTheProjectIntoAStandaloneBinaryButNotIntoAPhar(): void
+    {
+        foreach ([
+            false,
+            true,
+        ] as $phar) {
+            $this->write($this->project . '/skernel.json', (string) json_encode([
+                'php'      => $this->version,
+                'composer' => $this->directory . '/bin/composer',
+                'ini'      => [
+                    'memory_limit' => '256M',
+                    'precision'    => 7,
+                ],
+                'package' => [
+                    'phar' => $phar,
+                ],
+            ]));
+            $output = $this->package($status);
+
+            self::assertSame(0, $status, implode("\n", $output));
+            self::assertStringStartsWith($phar ? "#!/usr/bin/env php\n" : 'MICRO' . MicroSettings::block([
+                'memory_limit' => '256M',
+                'precision'    => '7',
+            ]) . '<?php', (string) file_get_contents($this->project . '/target/demo' . ($phar ? '.phar' : '')));
+        }
     }
 
     public function testWritesThePackageToTheOutputOfTheDistributedConfigurationFile(): void

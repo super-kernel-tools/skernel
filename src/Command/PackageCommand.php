@@ -9,6 +9,7 @@ use Src\Composer\ComposerLocator;
 use Src\Configuration\ConfigurationLoader;
 use Src\Filesystem\Directory;
 use Src\Package\DependencyInstaller;
+use Src\Package\MicroSettings;
 use Src\Package\PackageFile;
 use Src\Package\PharBuilder;
 use Src\Package\ProjectCopier;
@@ -158,7 +159,7 @@ final class PackageCommand extends Command
 
             $this->projectBuilder->build(
                 $staged,
-                $managed->php,
+                $managed->command($settings->ini),
                 $composer,
                 $settings->build,
                 (string) $this->getApplication()?->getVersion(),
@@ -170,18 +171,33 @@ final class PackageCommand extends Command
             }
 
             $archive = $staging . '/' . $name . '.phar';
-            $status = $this->pharBuilder->build($staged, $archive, $phar, $managed->php, $errorOutput);
+            $status = $this->pharBuilder->build($staged, $archive, $phar, $managed->command(), $errorOutput);
 
             if (0 !== $status) {
                 throw new RuntimeException(sprintf('Assembling the PHAR failed with exit status %d.', $status));
             }
 
-            PackageFile::write($target, $phar ? [
-                $archive,
-            ] : [
-                $runtime ?? $managed->micro,
-                $archive,
-            ]);
+            if ($phar) {
+                PackageFile::write($target, [
+                    $archive,
+                ]);
+            } else {
+                $parts = [
+                    $runtime ?? $managed->micro,
+                ];
+
+                // A standalone binary reads no php.ini either, so the project's settings go into it.
+                if ([] !== $settings->ini) {
+                    $parts[] = $staging . '/settings';
+
+                    if (false === file_put_contents($parts[1], MicroSettings::block($settings->ini))) {
+                        throw new RuntimeException(sprintf('Unable to write %s.', $parts[1]));
+                    }
+                }
+
+                $parts[] = $archive;
+                PackageFile::write($target, $parts);
+            }
         } finally {
             Directory::remove($staging);
         }

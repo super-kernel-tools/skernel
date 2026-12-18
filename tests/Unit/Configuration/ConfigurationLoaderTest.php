@@ -62,11 +62,12 @@ final class ConfigurationLoaderTest extends TestCase
         self::assertSame([], $configuration->commands);
         self::assertEquals(new BuildConfiguration(), $configuration->build);
         self::assertEquals(new PackageConfiguration(null, null, false, false), $configuration->package);
+        self::assertSame([], $configuration->ini);
     }
 
     public function testAnEmptyFileKeepsEveryDefault(): void
     {
-        $this->write('skernel.json', '{"commands": {}, "build": {}, "package": {}}');
+        $this->write('skernel.json', '{"ini": {}, "commands": {}, "build": {}, "package": {}}');
 
         self::assertEquals(new ProjectConfiguration(), new ConfigurationLoader()->load($this->directory));
     }
@@ -79,6 +80,7 @@ final class ConfigurationLoaderTest extends TestCase
                 "php": "8.4",
                 "prebuilt": false,
                 "composer": "tools/composer",
+                "ini": {"memory_limit": "512M", "precision": 7, "display_errors": false, "zend.assertions": true},
                 "commands": {
                     "start": {
                         "steps": "run swoole:start",
@@ -174,6 +176,12 @@ final class ConfigurationLoaderTest extends TestCase
                     ]),
                 ],
             ),
+            [
+                'memory_limit'    => '512M',
+                'precision'       => '7',
+                'display_errors'  => '0',
+                'zend.assertions' => '1',
+            ],
         ), new ConfigurationLoader()->load($this->directory));
     }
 
@@ -202,6 +210,7 @@ final class ConfigurationLoaderTest extends TestCase
         $this->write('skernel.json.dist', <<<'JSON'
             {
                 "php": "8.3",
+                "ini": {"memory_limit": "256M", "precision": 7},
                 "package": {"dev": true, "phar": true},
                 "commands": {
                     "start": {"steps": "run swoole:start", "description": "Start the server"},
@@ -212,6 +221,7 @@ final class ConfigurationLoaderTest extends TestCase
         $this->write('skernel.json', <<<'JSON'
             {
                 "php": "8.4.27",
+                "ini": {"memory_limit": "512M"},
                 "package": {"phar": false},
                 "commands": {
                     "start": {"watch": true},
@@ -224,6 +234,14 @@ final class ConfigurationLoaderTest extends TestCase
         $configuration = new ConfigurationLoader()->load($this->directory);
 
         self::assertSame('8.4.27', $configuration->php);
+        self::assertSame([
+            'memory_limit' => '512M',
+            'precision'    => '7',
+        ], $configuration->ini);
+        self::assertSame([
+            'memory_limit' => '512M',
+            'precision'    => '7',
+        ], $configuration->export()['ini'], 'a copy of the project is built with the same settings');
         self::assertEquals(new PackageConfiguration(dev: true), $configuration->package);
         self::assertEquals(new CommandDeclaration('start', [
             new Step([
@@ -295,6 +313,31 @@ final class ConfigurationLoaderTest extends TestCase
                 '{"run": {"watch": true}}',
                 'skernel.json: "run" is no longer a setting; a declared command watches instead, as in'
                 . ' {"commands": {"start": {"steps": "run swoole:start", "watch": true}}}.',
+            ],
+            'settings of PHP that are no object' => [
+                '{"ini": ["memory_limit=512M"]}',
+                'skernel.json: "ini" must be an object.',
+            ],
+            'a PHP setting with a space' => [
+                '{"ini": {"memory limit": "512M"}}',
+                'skernel.json: "ini.memory limit" is not a PHP setting; a name holds letters, digits, _, ., and -.',
+            ],
+            'a PHP setting that loads an extension' => [
+                '{"ini": {"extension": "redis"}}',
+                'skernel.json: "ini.extension" cannot load an extension: the managed PHP has the extensions that the'
+                . ' project\'s ext-* requirements name built in.',
+            ],
+            'a PHP setting on two lines' => [
+                '{"ini": {"user_agent": "a\\nb"}}',
+                'skernel.json: "ini.user_agent" must be a string on one line, an integer, or true or false.',
+            ],
+            'a PHP setting with a fraction' => [
+                '{"ini": {"precision": 1.5}}',
+                'skernel.json: "ini.precision" must be a string on one line, an integer, or true or false.',
+            ],
+            'a PHP setting without a value' => [
+                '{"ini": {"precision": null}}',
+                'skernel.json: "ini.precision" must be a string on one line, an integer, or true or false.',
             ],
             'unknown package' => [
                 '{"package": {"target": "dist"}}',
@@ -473,10 +516,15 @@ final class ConfigurationLoaderTest extends TestCase
             'php',
             'prebuilt',
             'composer',
+            'ini',
             'commands',
             'build',
             'package',
         ], array_keys($schema['properties']));
+        self::assertSame([
+            'extension',
+            'zend_extension',
+        ], $schema['properties']['ini']['propertyNames']['not']['enum']);
         self::assertSame([
             'before',
             'after',

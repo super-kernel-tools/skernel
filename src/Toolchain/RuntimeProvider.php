@@ -39,11 +39,17 @@ final readonly class RuntimeProvider
     /**
      * Every runtime has both binaries. micro reports `cli` as its SAPI, so that a standalone binary starts what
      * requires the CLI, such as a Swoole main process.
+     *
+     * The CLI reads no php.ini and scans no directory, so that a runtime behaves alike on every machine. static-php-cli
+     * leaves out an empty path and joins the others into a shell command, where `''` becomes the empty path that PHP's
+     * configure needs for that; each build checks the result.
      */
     private const array BUILD_OPTIONS = [
         '--build-cli',
         '--build-micro',
         '--with-micro-fake-cli',
+        "--with-config-file-path=''",
+        "--with-config-file-scan-dir=''",
     ];
 
     public function __construct(
@@ -61,7 +67,8 @@ final readonly class RuntimeProvider
      *
      * @throws RuntimeException When no accepted extension version can be selected, a published prebuilt runtime
      *                          cannot be installed, static-php-cli cannot download or build the runtime, it has an
-     *                          extension version the project does not accept, or it cannot be published
+     *                          extension version the project does not accept or reads a php.ini, or it cannot be
+     *                          published
      */
     public function provide(
         string                $version,
@@ -130,6 +137,7 @@ final readonly class RuntimeProvider
         }
 
         $extensionVersions = $this->extensionVersions->verify($job . '/buildroot/bin/' . $php, $extensions);
+        IniPaths::assertNone($job . '/buildroot/bin/' . $php);
         $staged = $job . '/runtime';
         Directory::create($staged);
         $manifest = [

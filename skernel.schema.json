@@ -30,6 +30,39 @@
             "type": "string",
             "minLength": 1
         },
+        "ini": {
+            "description": "The PHP settings of the managed PHP, which reads no php.ini, by name: build, run, and exec start it with each as -d name=value, and package writes them into the standalone binary, but not into a PHAR. A value is a string on one line, an integer, or true or false, given as 1 or 0. Extensions come from the ext-* requirements, not from extension or zend_extension.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+                "not": {
+                    "enum": [
+                        "extension",
+                        "zend_extension"
+                    ]
+                }
+            },
+            "additionalProperties": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "pattern": "^[^\\u0000\\r\\n]*$"
+                    },
+                    {
+                        "type": "integer"
+                    },
+                    {
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "examples": [
+                {
+                    "memory_limit": "512M",
+                    "swoole.use_shortname": "Off"
+                }
+            ]
+        },
         "commands": {
             "description": "The project's commands, by name: start and test, which SKERNEL runs as skernel start and skernel test, and any other name, run as skernel <name>. A command runs its steps in order.",
             "type": "object",

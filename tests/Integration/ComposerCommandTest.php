@@ -180,7 +180,7 @@ final class ComposerCommandTest extends TestCase
         self::assertSame(0, $status);
         self::assertStringEqualsFile(
             $this->record('own'),
-            $this->project . '|' . $composer . " --no-ansi show|ext-*|unset\n",
+            $this->project . '|-n ' . $composer . " --no-ansi show|ext-*|unset\n",
         );
         self::assertFileDoesNotExist($this->record('path'));
     }

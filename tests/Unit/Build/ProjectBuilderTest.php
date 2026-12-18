@@ -155,7 +155,9 @@ final class ProjectBuilderTest extends TestCase
         try {
             $this->builder()->build(
                 $project,
-                'skernel-missing-php',
+                [
+                    'skernel-missing-php',
+                ],
                 $this->command(),
                 new BuildConfiguration(),
                 '1.0.0',
@@ -170,7 +172,9 @@ final class ProjectBuilderTest extends TestCase
     {
         $output = new BufferedOutput();
         $project = $this->project(true, true);
-        $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.2.3', $output);
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.2.3', $output);
 
         self::assertSame("container\ndispatched SuperKernel\\Event\\ApplicationBuild\n", $output->fetch());
         self::assertStringEqualsFile($project->vendorDirectory . '/.cache/build.json', '1.2.3');
@@ -181,7 +185,9 @@ final class ProjectBuilderTest extends TestCase
         $project = $this->project(true, true);
         $this->builder()->build(
             $project,
-            PHP_BINARY,
+            [
+                PHP_BINARY,
+            ],
             $this->command(),
             new BuildConfiguration(),
             'UNKNOWN',
@@ -196,7 +202,9 @@ final class ProjectBuilderTest extends TestCase
         $output = new BufferedOutput();
         $this->builder()->build(
             $this->project(true, false),
-            PHP_BINARY,
+            [
+                PHP_BINARY,
+            ],
             $this->command(),
             new BuildConfiguration(),
             '1.0.0',
@@ -211,7 +219,9 @@ final class ProjectBuilderTest extends TestCase
         $output = new BufferedOutput();
         $this->builder()->build(
             $this->project(false, true),
-            PHP_BINARY,
+            [
+                PHP_BINARY,
+            ],
             $this->command(),
             new BuildConfiguration(),
             '1.0.0',
@@ -228,7 +238,9 @@ final class ProjectBuilderTest extends TestCase
         $this->source('Fatal', '#[\Attribute] final class Fatal implements \Countable {}');
         $this->source('Kept', '#[\Attribute] final class Kept {}');
         $output = new BufferedOutput();
-        $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.0.0', $output);
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
 
         self::assertSame(
             "container\n"
@@ -245,7 +257,9 @@ final class ProjectBuilderTest extends TestCase
         $project = $this->project(false, false);
         $this->source('Broken', '#[Missing] final class Broken {}');
         $output = new BufferedOutput(decorated: true);
-        $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.0.0', $output);
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
 
         self::assertSame(
             "container\n"
@@ -260,7 +274,9 @@ final class ProjectBuilderTest extends TestCase
         $project = $this->project(false, false, authoritative: true);
         $this->source('Added', '#[\Attribute] final class Added {}');
         $output = new BufferedOutput();
-        $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.0.0', $output);
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
 
         self::assertSame("container\n", $output->fetch());
         self::assertStringEqualsFile(
@@ -274,7 +290,9 @@ final class ProjectBuilderTest extends TestCase
         $project = $this->project(false, false, dev: true);
         $this->builder()->build(
             $project,
-            PHP_BINARY,
+            [
+                PHP_BINARY,
+            ],
             $this->command(),
             new BuildConfiguration(),
             '1.0.0',
@@ -294,7 +312,16 @@ final class ProjectBuilderTest extends TestCase
         $output = new BufferedOutput();
 
         try {
-            $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.0.0', $output);
+            $this->builder()->build(
+                $project,
+                [
+                    PHP_BINARY,
+                ],
+                $this->command(),
+                new BuildConfiguration(),
+                '1.0.0',
+                $output,
+            );
             self::fail('Built a project whose autoloader could not be regenerated.');
         } catch (RuntimeException $exception) {
             self::assertSame(
@@ -313,7 +340,16 @@ final class ProjectBuilderTest extends TestCase
         $output = new BufferedOutput();
 
         try {
-            $this->builder()->build($project, PHP_BINARY, $this->command(), new BuildConfiguration(), '1.0.0', $output);
+            $this->builder()->build(
+                $project,
+                [
+                    PHP_BINARY,
+                ],
+                $this->command(),
+                new BuildConfiguration(),
+                '1.0.0',
+                $output,
+            );
             self::fail('Built a project without super-kernel/metadata.');
         } catch (RuntimeException $exception) {
             self::assertStringStartsWith(

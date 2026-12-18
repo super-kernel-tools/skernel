@@ -67,7 +67,7 @@ final class BuildCommand extends Command
         [$project, $configuration, $runtime, $composer] = $this->projectRuntime->resolve($input, $errorOutput);
         $this->projectBuilder->build(
             $project,
-            $runtime->php,
+            $runtime->command($configuration->ini),
             $composer,
             $configuration->build,
             (string) $this->getApplication()?->getVersion(),

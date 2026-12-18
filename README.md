@@ -110,6 +110,7 @@ The files have no command-line options: the command line says only where to work
     "php": "8.4",
     "prebuilt": true,
     "composer": "composer",
+    "ini": {"memory_limit": "512M"},
     "commands": {
         "start": {
             "steps": "run swoole:start",
@@ -138,6 +139,7 @@ The files have no command-line options: the command line says only where to work
 | `php` | `build`, `run`, `package`, `exec` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
 | `prebuilt` | `build`, `run`, `package`, `exec`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
 | `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
+| `ini` | `build`, `run`, `package`, `exec` | none: the managed PHP starts with PHP's defaults, see [Managed PHP](#managed-php) |
 | `commands` | `start`, `test`, and the commands that the project declares | none, see [Project commands](#project-commands) |
 | `build.before`, `build.after` | `build`, `run`, `package`, and the steps that build | none |
 | `package.runtime` | `package` | the managed micro runtime |
@@ -182,6 +184,19 @@ Loading the configuration checks the steps: a step that names no command, a comm
 SKERNEL builds, runs, and packages a project with a static PHP build of its own rather than with the PHP on your system. The `php` setting gives the version as `major.minor`, such as `8.4`, which selects that branch's latest release on php.net, or as `major.minor.patch`, such as `8.4.27`. Without a version, SKERNEL selects the latest supported PHP release that satisfies the root package's `require.php`.
 
 The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which it verifies and installs into its home on first use. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it.
+
+The managed PHP reads no `php.ini` file and scans no directory for one, whatever PHP the machine has installed, and SKERNEL starts it with `-n`, so a `php.ini` that `PHPRC` or `PHP_INI_SCAN_DIR` names stays out as well. It runs with PHP's defaults and the project's `ini` setting, which `build`, `run`, and `exec` pass as `-d name=value` and `package` writes into the standalone binary, so the project behaves alike on every machine and in its package:
+
+```json
+{
+    "ini": {
+        "memory_limit": "512M",
+        "swoole.use_shortname": "Off"
+    }
+}
+```
+
+A value is a string on one line, an integer, or `true` or `false`, which become `1` and `0`, and PHP reads it as it reads `-d name=value`, so `"E_ALL & ~E_DEPRECATED"` sets `error_reporting` as on the command line. The extensions come from the `ext-*` requirements and are built in, so `extension` and `zend_extension` are refused. A PHAR that `package.phar` writes carries no settings and runs with those of the PHP that starts it. A PHP process that the application starts through `PHP_BINARY` gets PHP's defaults, as with `php -d`, unless the application passes the settings on.
 
 When the installation limits the version of `ext-swoole` or `ext-redis`, through a requirement or a conflict, SKERNEL builds the latest stable PECL release that it accepts. Any other extension is built at the version static-php-cli selects, and a build that ends up with an extension version the installation does not accept fails instead of being used.
 
@@ -368,7 +383,7 @@ skernel package [-d|--working-dir=<dir>]
 3. It installs the copy's dependencies from the project's `composer.lock` with the Composer that `build` uses: the one the `composer` setting names, or else the first working Composer 2 it finds, or else its own. Development dependencies are left out unless `package.dev` is `true`. The project must have a `composer.lock`, but its own dependencies need not be installed. Composer does not check platform requirements against the PHP that runs it, because the managed PHP is the package's platform.
 4. It runs `build` on the copy with the managed PHP of that installation and the same Composer. The project's `build.before` and `build.after` steps run in the copy, with the project's settings, which leave the copy again before it is archived.
 5. It archives the copy into a PHAR whose stub loads the copy's autoloader, obtains the application container, and runs the application, so no entry script is needed.
-6. It writes the managed micro runtime, or the file that `package.runtime` names, followed by the PHAR to the output path, or only the PHAR when `package.phar` is `true`, and makes the result executable. A micro runtime named by `package.runtime` must report `cli` as `PHP_SAPI` for the result to start a Swoole server; with static-php-cli, build it with `--with-micro-fake-cli`.
+6. It writes the managed micro runtime, or the file that `package.runtime` names, followed by the project's `ini` settings and the PHAR to the output path, or only the PHAR when `package.phar` is `true`, and makes the result executable. A micro runtime named by `package.runtime` must report `cli` as `PHP_SAPI` for the result to start a Swoole server; with static-php-cli, build it with `--with-micro-fake-cli`.
 7. It runs the project's `package.after` steps in the project.
 
 The output path is `package.output`, by default `target/<name>`, or `target/<name>.phar` for a PHAR, where `<name>` is the last segment of the root package's name, or the project directory's name when the package has none. Everything that the steps and the copy's Composer, build, and archive processes write goes to STDERR, and on success STDOUT carries one line:
