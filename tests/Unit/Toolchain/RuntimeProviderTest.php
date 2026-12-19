@@ -9,6 +9,7 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
+use Src\Toolchain\MicroOffsetPatch;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
@@ -23,10 +24,13 @@ use function file;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
+use function hash_file;
 use function is_array;
 use function json_decode;
 use function json_encode;
 use function mkdir;
+use function preg_quote;
+use function preg_replace;
 use function time;
 use function touch;
 
@@ -149,8 +153,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
             . '--without-suggestions --retry=2 --no-ansi',
             "build phar --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
-            . "--with-config-file-scan-dir='' --no-ansi",
-        ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php --no-ansi",
+        ], $this->staticPhpCliLog());
         self::assertFileExists($runtime->micro);
     }
 
@@ -166,8 +170,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--custom-url=swoole:https://pecl.php.net/get/swoole-6.2.4.tgz '
             . '--without-suggestions --retry=2 --no-ansi',
             "build swoole --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
-            . "--with-config-file-scan-dir='' --no-ansi",
-        ], file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES));
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php --no-ansi",
+        ], $this->staticPhpCliLog());
         $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
         self::assertSame([
             'swoole' => '6.2.4',
@@ -293,12 +297,34 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $this->staticPhpCli(
             'echo "$*" >> ' . $this->home . "/spc.log\n"
             . 'if [ "$1" = build ]; then mkdir -p "$BUILD_ROOT_PATH/bin"; '
+            . 'for argument in "$@"; do case "$argument" in --with-added-patch=*) '
+            . 'cp "${argument#--with-added-patch=}" ' . $this->home . '/patch.php;; esac; done; '
             . ': > "$BUILD_ROOT_PATH/bin/micro.sfx"; '
             . 'printf \'#!/bin/sh\ncase "$3" in *PHP_CONFIG_FILE_PATH*) echo \047' . $paths . '\047;; '
             . '*) echo \047["' . $version . '"]\047;; esac\n\' > "$BUILD_ROOT_PATH/bin/php"; '
             . 'chmod +x "$BUILD_ROOT_PATH/bin/php"; fi',
         );
         $this->executable($this->home . '/pkgroot/' . Platform::current() . '/bin/pkg-config', 'exit 0');
+    }
+
+    /**
+     * @return list<string> The commands that static-php-cli received, with the job directory of the patch script that
+     *                      the build received as <job>, after checking that the script is SKERNEL's
+     */
+    private function staticPhpCliLog(): array
+    {
+        self::assertSame(MicroOffsetPatch::identity(), hash_file('sha256', $this->home . '/patch.php'));
+        $lines = [];
+
+        foreach (file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            $lines[] = (string) preg_replace(
+                '~--with-added-patch=' . preg_quote($this->home, '~') . '/work/runtime-[^/ ]+/~',
+                '--with-added-patch=<job>/',
+                $line,
+            );
+        }
+
+        return $lines;
     }
 
     private function provider(): RuntimeProvider
