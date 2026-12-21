@@ -200,7 +200,7 @@ A value is a string on one line, an integer, or `true` or `false`, which become 
 
 When the installation limits the version of `ext-swoole` or `ext-redis`, through a requirement or a conflict, SKERNEL builds the latest stable PECL release that it accepts. Any other extension is built at the version static-php-cli selects, and a build that ends up with an extension version the installation does not accept fails instead of being used.
 
-Before SKERNEL builds a runtime, it looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the runtimes of a project that `new` creates, with and without its development requirements and with and without `super-kernel/redis`, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patch of the build SKERNEL would do:
+Before SKERNEL builds a runtime, it looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the runtimes of a project that `new` creates, with and without its development requirements, alone and with `super-kernel/redis`, `super-kernel/mysql`, or both added, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patch of the build SKERNEL would do:
 
 ```text
 Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
