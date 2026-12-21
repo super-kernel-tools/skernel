@@ -183,7 +183,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 
 SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不是系统上的 PHP。`php` 设置把版本写成 `major.minor`（例如 `8.4`）时，选用 php.net 上该分支的最新发布；写成 `major.minor.patch`（例如 `8.4.27`）时精确使用该版本。不指定版本时，SKERNEL 选用满足根包 `require.php` 的最新受支持 PHP 版本。
 
-构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们，首次使用时校验并安装到自己的主目录中。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
+构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们，首次使用时校验并安装到自己的主目录中。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
 
 无论机器上装了什么 PHP，受管 PHP 都不读取任何 `php.ini` 文件，也不扫描任何配置目录；SKERNEL 启动它时还会加上 `-n`，所以 `PHPRC` 或 `PHP_INI_SCAN_DIR` 指定的 `php.ini` 也不会生效。它只使用 PHP 的默认设置和项目的 `ini` 设置：`build`、`run` 和 `exec` 以 `-d name=value` 的形式传入这些设置，`package` 把它们写进独立二进制文件，因此项目在每台机器上和打包之后的行为都相同：
 
@@ -200,7 +200,7 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 
 当项目安装通过要求或冲突限制了 `ext-swoole` 或 `ext-redis` 的版本时，SKERNEL 会构建它接受的最新 PECL 稳定版。其他扩展使用 static-php-cli 选择的版本；如果构建出的扩展版本不被项目安装接受，构建会失败，而不是继续使用。
 
-构建运行时之前，SKERNEL 先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖、加与不加 `super-kernel/redis` 的组合，以及 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链和构建选项都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
+构建运行时之前，SKERNEL 先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖、加与不加 `super-kernel/redis` 的组合，以及 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链、构建选项和补丁都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
 
 ```text
 Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
@@ -383,7 +383,7 @@ skernel package [-d|--working-dir=<dir>]
 3. 按项目的 `composer.lock` 为副本安装依赖，使用的 Composer 与 `build` 相同：`composer` 设置指定的那个，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的。除非 `package.dev` 为 `true`，否则不安装开发依赖。项目必须有 `composer.lock`，但项目自身不必安装依赖。Composer 不会按运行它的那个 PHP 检查平台要求，因为包的运行平台是受管 PHP。
 4. 用该次安装对应的受管 PHP 和同一个 Composer 对副本运行 `build`。项目的 `build.before` 和 `build.after` 步骤在副本中运行，并使用项目的设置；这些设置会在归档之前从副本中移除。
 5. 把副本归档为 PHAR，它的 stub 加载副本的 autoloader、获取应用容器并运行应用，因此不需要入口脚本。
-6. 把受管 micro 运行时（或 `package.runtime` 指定的文件）、项目的 `ini` 设置和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。
+6. 把受管 micro 运行时（或 `package.runtime` 指定的文件）、项目的 `ini` 设置和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。这样的运行时没有 SKERNEL 自己构建的运行时所带的补丁，因此在开启 Swoole 文件钩子的协程中，会从二进制读到错误的字节。
 7. 在项目中运行项目的 `package.after` 步骤。
 
 输出路径是 `package.output`，默认是 `target/<name>`，PHAR 为 `target/<name>.phar`；其中 `<name>` 是根包名称的最后一段，根包没有名称时取项目目录名。步骤以及副本的 Composer、构建和归档进程写出的所有内容都转到 STDERR；成功时 STDOUT 只有一行：

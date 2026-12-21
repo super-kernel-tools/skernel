@@ -123,6 +123,7 @@ final readonly class RuntimeProvider
             'build',
             $list,
             ...self::BUILD_OPTIONS,
+            '--with-added-patch=' . MicroOffsetPatch::write($job),
         ], $job, $output);
 
         if (0 !== $status) {
@@ -178,8 +179,8 @@ final readonly class RuntimeProvider
 
     /**
      * Names the directory of a runtime: its platform, PHP version, and a hash of what else its binaries depend on,
-     * namely its extensions and their selected versions, the toolchain that builds it, and the options it is built
-     * with. The versions accepted of an extension with no selected version count too, so that a new requirement
+     * namely its extensions and their selected versions, the toolchain that builds it, and the options and patch it is
+     * built with. The versions accepted of an extension with no selected version count too, so that a new requirement
      * checks a new build.
      *
      * @throws RuntimeException When the home directory cannot be located, the platform is unsupported, or no accepted
@@ -192,6 +193,7 @@ final readonly class RuntimeProvider
             implode(',', $extensions->names),
             $this->staticPhpCli->toolchain(),
             ...self::BUILD_OPTIONS,
+            MicroOffsetPatch::identity(),
             (string) json_encode([
                 $selected,
                 array_diff_key($extensions->constraints, $selected),
