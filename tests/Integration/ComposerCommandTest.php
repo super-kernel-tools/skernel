@@ -11,7 +11,6 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
-use Src\Toolchain\Platform;
 use Src\Toolchain\PrebuiltRuntime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
