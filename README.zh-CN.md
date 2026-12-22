@@ -254,7 +254,7 @@ skernel new <directory> [--composer=<binary>]
 
 已发布的 SKERNEL 会创建与自身版本完全相同的骨架，例如 SKERNEL 1.0.0-alpha.3 创建 `super-kernel/skeleton` 1.0.0-alpha.3；从源码运行的 SKERNEL 没有版本，会从开发线创建。这个版本只用于选择模板：模板不带 `composer.lock`，所以 Composer 在创建项目时解析它的依赖要求。
 
-指定 `--composer` 时使用该程序。否则 SKERNEL 使用找到的第一个可用的 Composer 2：先找 `PATH` 中的 `composer` 或 `composer.phar`，再找 `~/.local/bin/composer`、`~/bin/composer`、`~/.config/composer/vendor/bin/composer` 和 `~/.composer/vendor/bin/composer`。可用的 Composer 2 是指在 `--version` 中报告 PHP 8.4 或更高版本的 Composer：Composer 用它自己的 PHP 运行项目的脚本（例如骨架的安装器），而 SuperKernel 不支持更早的 PHP；明确指定的 Composer 不做检查。都没有时，它把固定版本的 Composer 下载到自己的主目录，按 SHA-256 摘要校验，再用受管 PHP 运行；这个 PHP 在首次使用时下载预构建版本或在本机构建，详见[受管 PHP](#受管-php)。此时还没有项目，也就没有配置文件，所以 `prebuilt` 设置在这里不起作用。
+指定 `--composer` 时使用该程序。否则 SKERNEL 使用找到的第一个可用的 Composer 2：先找 `PATH` 中的 `composer` 或 `composer.phar`，再找 `~/.local/bin/composer`、`~/bin/composer`、`~/.config/composer/vendor/bin/composer` 和 `~/.composer/vendor/bin/composer`。可用的 Composer 2 是指在 `--version` 中报告 PHP 8.4 或更高版本的 Composer：Composer 用它自己的 PHP 运行项目的脚本（例如骨架的安装器），而 SuperKernel 不支持更早的 PHP；明确指定的 Composer 不做检查。都没有时，它把固定版本的 Composer 下载到自己的主目录，按 SHA-256 摘要校验，再用受管 PHP 运行；这个 PHP 在首次使用时下载预构建版本或在本机构建，详见[受管 PHP](#受管-php)。这个 PHP 带有 `zip` 扩展，因此在没有 `unzip` 或 `7z` 的机器上 Composer 也能解压包，并会给出一条警告说明这一点；安装 `unzip` 后，Composer 改用该命令。此时还没有项目，也就没有配置文件，所以 `prebuilt` 设置在这里不起作用。
 
 有终端时，Composer 会使用该终端，因此骨架可以询问是否添加引导入口脚本 `bin/bootstrap.php`。默认回答为否，因为 SKERNEL 在构建、运行或打包项目时会自行写入项目的入口。使用 `--no-interaction` 或没有终端时，骨架采用该默认回答。
 

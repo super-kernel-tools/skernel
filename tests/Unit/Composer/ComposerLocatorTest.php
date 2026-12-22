@@ -160,6 +160,7 @@ final class ComposerLocatorTest extends ToolchainTestCase
             'openssl',
             'phar',
             'tokenizer',
+            'zip',
             'zlib',
         ]), new NullOutput());
         self::assertTrue(mkdir($runtime, 0o700, true));

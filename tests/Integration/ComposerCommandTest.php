@@ -166,6 +166,7 @@ final class ComposerCommandTest extends TestCase
                 'openssl',
                 'phar',
                 'tokenizer',
+                'zip',
                 'zlib',
             ]), new NullOutput());
         } finally {

@@ -33,7 +33,12 @@ final readonly class ManagedComposer
     /** The PHP branch that runs Composer, which is the one SuperKernel requires */
     private const string PHP = '8.4';
 
-    /** @var list<string> The extensions that Composer needs to download and unpack packages */
+    /**
+     * The extensions that Composer needs to download and unpack packages. zip unpacks package archives on a machine
+     * that has neither unzip nor 7z.
+     *
+     * @var list<string>
+     */
     private const array EXTENSIONS = [
         'curl',
         'filter',
@@ -41,6 +46,7 @@ final readonly class ManagedComposer
         'openssl',
         'phar',
         'tokenizer',
+        'zip',
         'zlib',
     ];
 
