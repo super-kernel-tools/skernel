@@ -39,13 +39,14 @@ final class ExchangeTest extends GeneratorTestCase
         $path = $this->directory . '/report.json';
         Report::built(new GenerationResult(3, 12, [
             new Diagnostic(1, 'acme/app', 'App\\Broken', 'Error', "Multi\nline"),
-        ]))->write($path);
+        ], 'acme/app'))->write($path);
         $report = Report::read($path);
 
         self::assertNotNull($report);
         self::assertSame(ReportStatus::Built, $report->status);
         self::assertSame(3, $report->packages);
         self::assertSame(12, $report->classes);
+        self::assertSame('acme/app', $report->rootPackage);
         self::assertEquals([
             new Diagnostic(1, 'acme/app', 'App\\Broken', 'Error', "Multi\nline"),
         ], $report->diagnostics);
@@ -56,6 +57,7 @@ final class ExchangeTest extends GeneratorTestCase
         self::assertSame('acme/app', $report->package);
         self::assertSame('App\\Broken', $report->class);
         self::assertSame('Fatal', $report->message);
+        self::assertNull($report->rootPackage);
 
         self::assertNull(Report::read($this->directory . '/missing.json'));
         $this->write('empty.json', '');
@@ -63,6 +65,41 @@ final class ExchangeTest extends GeneratorTestCase
         $this->write('invalid.json', '{"status": "unknown"}');
         $this->expectException(GeneratorException::class);
         Report::read($this->directory . '/invalid.json');
+    }
+
+    public function testABuiltReportKeepsEverySkippedClassAndNamesThoseOfTheProjectItself(): void
+    {
+        $path = $this->directory . '/report.json';
+        $own = new Diagnostic(2, 'acme/app', 'App\\Broken', 'Error', 'Class "App\\Missing" not found');
+        Report::built(new GenerationResult(3, 12, [
+            new Diagnostic(1, 'acme/library', 'Library\\Optional', 'Error', 'Class "Other\\Missing" not found'),
+            $own,
+            new Diagnostic(3, 'acme/app-tools', 'Tools\\Broken', 'Error', 'Class "Tools\\Missing" not found'),
+        ], 'acme/app'))->write($path);
+        $report = Report::read($path);
+
+        self::assertNotNull($report);
+        self::assertCount(3, $report->diagnostics);
+        self::assertEquals([
+            $own,
+        ], $report->projectDiagnostics());
+        self::assertSame(
+            [],
+            Report::built(new GenerationResult(2, 4, [
+                new Diagnostic(1, 'acme/library', 'Library\\Optional', 'Error', 'Class "Other\\Missing" not found'),
+            ], 'acme/app'))->projectDiagnostics(),
+        );
+    }
+
+    public function testRejectsABuiltReportThatDoesNotNameTheRootPackage(): void
+    {
+        $path = $this->write(
+            'built.json',
+            '{"status": "built", "packages": 1, "classes": 0, "diagnostics": []}',
+        );
+        $this->expectException(GeneratorException::class);
+        $this->expectExceptionMessageIs('Invalid generator report ' . $path . '.');
+        Report::read($path);
     }
 
     public function testProtocolMismatchesNameTheSideToUpgrade(): void

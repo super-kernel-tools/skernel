@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Src\Build;
 
 use SKERNEL\Generator\Constants\ReportStatus;
-use SKERNEL\Generator\Diagnostic\Diagnostic;
 use SKERNEL\Generator\Exception\GeneratorException;
 use SKERNEL\Generator\Exception\ProtocolMismatchException;
 use SKERNEL\Generator\Exchange\Report;
@@ -41,7 +40,7 @@ final readonly class MetadataGenerator
      *                                               in PATH
      * @param non-empty-string       $skernelVersion
      *
-     * @return list<Diagnostic> The skipped classes in scan order
+     * @return Report The report of the run that built, with every skipped class in scan order
      *
      * @throws RuntimeException When the PHP binary is not found, the project's build protocol differs, or the build
      *                          fails
@@ -52,7 +51,7 @@ final readonly class MetadataGenerator
         array           $php,
         string          $skernelVersion,
         OutputInterface $output,
-    ): array
+    ): Report
     {
         $command = [
             ...Executable::command($php, 'PHP'),
@@ -94,7 +93,7 @@ final readonly class MetadataGenerator
 
                 switch ($report->status) {
                     case ReportStatus::Built:
-                        return $report->diagnostics;
+                        return $report;
 
                     case ReportStatus::ProtocolMismatch:
                         throw new RuntimeException(

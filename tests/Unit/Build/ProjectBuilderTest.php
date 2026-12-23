@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Tests\Unit\Build;
 
 use PHPUnit\Framework\TestCase;
+use SKERNEL\Generator\Diagnostic\Diagnostic;
 use Src\Build\GeneratorLocator;
 use Src\Build\MetadataGenerator;
 use Src\Build\ProjectBuilder;
@@ -17,6 +18,7 @@ use Src\Toolchain\Home;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+use function array_map;
 use function chmod;
 use function escapeshellarg;
 use function file_put_contents;
@@ -85,6 +87,10 @@ final class ProjectBuilderTest extends TestCase
             spl_autoload_register(static function (string $class): void {
                 if (str_starts_with($class, 'App\\')) {
                     require dirname(__DIR__) . '/src/' . substr($class, 4) . '.php';
+                }
+
+                if (str_starts_with($class, 'Library\\')) {
+                    require __DIR__ . '/acme/library/src/' . substr($class, 8) . '.php';
                 }
             });
         }
@@ -269,6 +275,50 @@ final class ProjectBuilderTest extends TestCase
         );
     }
 
+    public function testListsOnlyTheSkippedClassesOfTheProjectItself(): void
+    {
+        $project = $this->project(false, false);
+        $this->source('Broken', '#[Missing] final class Broken {}');
+        $this->dependency();
+        $report = new MetadataGenerator(new GeneratorLocator(new Home()))->generate($project, [
+            PHP_BINARY,
+        ], '1.0.0', new BufferedOutput());
+
+        self::assertSame('acme/app', $report->rootPackage);
+        self::assertSame([
+            'acme/app App\\Broken: Attribute class "App\\Missing" not found',
+            'acme/library Library\\Optional: Attribute class "Other\\Missing" not found',
+        ], array_map(
+            static fn(Diagnostic $diagnostic): string => $diagnostic->package . ' ' . $diagnostic->class . ': '
+                . $diagnostic->message,
+            $report->diagnostics,
+        ));
+
+        $output = new BufferedOutput();
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
+
+        self::assertSame(
+            "container\n"
+            . "SKERNEL skipped 1 class whose attributes could not be collected:\n"
+            . "  acme/app App\\Broken: Error: Attribute class \"App\\Missing\" not found\n",
+            $output->fetch(),
+        );
+    }
+
+    public function testListsNothingWhenOnlyClassesOfDependenciesAreSkipped(): void
+    {
+        $project = $this->project(false, false);
+        $this->dependency();
+        $output = new BufferedOutput();
+        $this->builder()->build($project, [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
+
+        self::assertSame("container\n", $output->fetch());
+    }
+
     public function testRegeneratesTheComposerAutoloaderBeforeCollectingAttributes(): void
     {
         $project = $this->project(false, false, authoritative: true);
@@ -424,6 +474,36 @@ final class ProjectBuilderTest extends TestCase
         self::assertNotFalse(file_put_contents($this->project . '/vendor/autoload.php', $autoload));
 
         return new Project($this->project, $this->project . '/vendor', 'acme/app', null);
+    }
+
+    /**
+     * Installs the dependency acme/library, whose class `Library\Optional` uses an attribute of a package that the
+     * project does not install.
+     */
+    private function dependency(): void
+    {
+        self::assertTrue(mkdir($this->project . '/vendor/acme/library/src', 0o700, true));
+        self::assertNotFalse(file_put_contents(
+            $this->project . '/vendor/acme/library/src/Optional.php',
+            "<?php\n\nnamespace Library;\n\n#[\\Other\\Missing] final class Optional {}\n",
+        ));
+        self::assertNotFalse(file_put_contents($this->project . '/composer.lock', (string) json_encode([
+            'packages' => [
+                [
+                    'name'    => 'acme/library',
+                    'version' => '1.0.0',
+                    'dist'    => [
+                        'reference' => 'library-reference',
+                    ],
+                    'autoload' => [
+                        'psr-4' => [
+                            'Library\\' => 'src/',
+                        ],
+                    ],
+                ],
+            ],
+            'packages-dev' => [],
+        ])));
     }
 
     private function source(string $class, string $declaration): void

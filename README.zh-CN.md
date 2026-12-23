@@ -354,13 +354,15 @@ skernel build [-d|--working-dir=<dir>]
 
 构建在受管 PHP CLI 的两个单独进程中运行，所以 SKERNEL 自己从不加载项目的代码。第一个进程加载项目自己的 autoloader，确认已安装的 `super-kernel/metadata` 使用本 SKERNEL 生成的构建协议，为每个已安装的包建立类映射，收集声明了注解的类的注解，再通过项目自己的 `super-kernel/metadata` 和 `super-kernel/annotator` 发布这些记录。无法加载的类，或注解无法创建的类，会被跳过，即使加载它时进程因致命错误而结束也是如此。第二个进程从这些记录引导出容器；项目同时具备该事件和事件分发器时，再通过项目的 PSR-14 事件分发器发布 `ApplicationBuild`。整个过程不解析也不运行应用。
 
-步骤、Composer 和这些进程写出的所有内容都转到 STDERR，之后列出被跳过的类，每行一个，按包和类排序：
+步骤、Composer 和这些进程写出的所有内容都转到 STDERR，之后列出项目自己被跳过的类，每行一个，按类排序：
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
   acme/app App\Broken\Listener: Error: Class "App\Missing" not found
   acme/app App\Broken\Proxy: fatal error: Declaration of App\Broken\Proxy::run() must be compatible with ...
 ```
+
+依赖中被跳过的类不会列出，因为项目无法修改它：已安装的包可能带有某个集成的类，而该集成自己的包并未被项目安装。构建记录保留每一个被跳过的类，应用通过 `SuperKernel\Contract\ScanDiagnosticsInterface` 读取它们。
 
 成功时 STDOUT 只有一行：
 
