@@ -82,6 +82,6 @@ final class Generator
             }
         }
 
-        return new GenerationResult(count($records), $classes, $diagnostics);
+        return new GenerationResult(count($records), $classes, $diagnostics, $records[0]->declaration->name);
     }
 }

@@ -53,7 +53,9 @@ final readonly class ProjectBuilder
 
     /**
      * Runs the build in the project directory with the given PHP command, its binary a path or a name looked up in PATH,
-     * forwards everything the processes write, and then lists the classes whose attributes could not be collected.
+     * forwards everything the processes write, and then lists the project's own classes whose attributes could not be
+     * collected. The skipped classes of its dependencies are not listed, because the project cannot change them; the
+     * records keep every skipped class.
      *
      * The project's `build.before` steps run first, in the directory being built, and its `build.after` steps last.
      *
@@ -77,7 +79,7 @@ final readonly class ProjectBuilder
     {
         $this->stepRunner->runAround($build->before, 'build.before', $project->directory, $output);
         ComposerAutoloader::regenerate($project, $composer, $output);
-        $diagnostics = $this->metadataGenerator->generate(
+        $report = $this->metadataGenerator->generate(
             $project,
             $php,
             '' === $skernelVersion || 'UNKNOWN' === $skernelVersion ? 'dev' : $skernelVersion,
@@ -90,7 +92,7 @@ final readonly class ProjectBuilder
             throw new RuntimeException(sprintf('The project build failed with exit status %d.', $status));
         }
 
-        foreach (DiagnosticFormatter::format($diagnostics) as $index => $line) {
+        foreach (DiagnosticFormatter::format($report->projectDiagnostics()) as $index => $line) {
             $line = OutputFormatter::escape($line);
             // The first line is the header that says how many classes were skipped.
             $output->writeln(0 === $index ? '<comment>' . $line . '</comment>' : $line);

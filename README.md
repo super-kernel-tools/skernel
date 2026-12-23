@@ -354,13 +354,15 @@ The project's `build.before` steps run before Composer regenerates the autoloade
 
 The build runs in two separate processes of the managed PHP CLI, so SKERNEL never loads the project's code itself. The first loads the project's own autoloader, checks that the installed `super-kernel/metadata` uses the build protocol this SKERNEL generates, maps the classes of every installed package, collects the attributes of the classes that declare any, and publishes the records through the project's own `super-kernel/metadata` and `super-kernel/annotator`. A class that cannot be loaded or whose attribute cannot be created is skipped, even when loading it ends the process with a fatal error. The second process bootstraps the container from the records and then publishes `ApplicationBuild` through the project's PSR-14 event dispatcher, when the project has both the event and a dispatcher, without resolving or running the application.
 
-Everything that the steps, Composer, and the processes write goes to STDERR, followed by the skipped classes, one per line, sorted by package and class:
+Everything that the steps, Composer, and the processes write goes to STDERR, followed by the project's own skipped classes, one per line, sorted by class:
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
   acme/app App\Broken\Listener: Error: Class "App\Missing" not found
   acme/app App\Broken\Proxy: fatal error: Declaration of App\Broken\Proxy::run() must be compatible with ...
 ```
+
+A skipped class of a dependency is not listed, because the project cannot change it: an installed package can carry classes for an integration whose own packages the project does not install. The build records keep every skipped class, and the application reads them through `SuperKernel\Contract\ScanDiagnosticsInterface`.
 
 On success STDOUT carries one line:
 

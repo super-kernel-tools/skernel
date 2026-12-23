@@ -10,7 +10,9 @@ use SKERNEL\Generator\Diagnostic\Diagnostic;
 use SKERNEL\Generator\Exception\GeneratorException;
 use SKERNEL\Generator\GenerationResult;
 
+use function array_filter;
 use function array_map;
+use function array_values;
 use function file_get_contents;
 use function file_put_contents;
 use function is_array;
@@ -33,6 +35,7 @@ final readonly class Report
     /**
      * @param int|null         $projectProtocol For a protocol mismatch: the project's protocol, null without metadata
      * @param list<Diagnostic> $diagnostics     For a build: the skipped classes in scan order
+     * @param string|null      $rootPackage     For a build: the name of the root package, the project itself
      */
     public function __construct(
         public ReportStatus $status,
@@ -43,6 +46,7 @@ final readonly class Report
         public int          $packages = 0,
         public int          $classes = 0,
         public array        $diagnostics = [],
+        public ?string      $rootPackage = null,
     )
     {
     }
@@ -54,7 +58,24 @@ final readonly class Report
             packages: $result->packages,
             classes: $result->classes,
             diagnostics: $result->diagnostics,
+            rootPackage: $result->rootPackage,
         );
+    }
+
+    /**
+     * The records keep every skipped class; the project can only fix its own.
+     *
+     * @return list<Diagnostic> For a build: the skipped classes of the project itself in scan order, without those of
+     *                          its dependencies
+     */
+    public function projectDiagnostics(): array
+    {
+        $rootPackage = $this->rootPackage;
+
+        return array_values(array_filter(
+            $this->diagnostics,
+            static fn(Diagnostic $diagnostic): bool => $diagnostic->package === $rootPackage,
+        ));
     }
 
     /**
@@ -78,6 +99,7 @@ final readonly class Report
                     'type'     => $diagnostic->type,
                     'message'  => $diagnostic->message,
                 ], $this->diagnostics),
+                'root' => $this->rootPackage,
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         } catch (JsonException $exception) {
             throw new GeneratorException('Unable to encode the generator report.', previous: $exception);
@@ -116,6 +138,8 @@ final readonly class Report
             || !is_int($report['packages'] ?? null)
             || !is_int($report['classes'] ?? null)
             || !is_array($report['diagnostics'] ?? null)
+            // Without the root package's name, a build would list none of the project's own skipped classes.
+            || (ReportStatus::Built === $status && !is_string($report['root'] ?? null))
         ) {
             throw new GeneratorException(sprintf('Invalid generator report %s.', $path));
         }
@@ -153,6 +177,7 @@ final readonly class Report
             $report['packages'],
             $report['classes'],
             $diagnostics,
+            is_string($report['root'] ?? null) ? $report['root'] : null,
         );
     }
 }
