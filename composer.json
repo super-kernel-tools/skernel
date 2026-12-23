@@ -25,7 +25,7 @@
         "super-kernel/framework": "dev-main",
         "super-kernel/logger": "dev-main",
         "super-kernel/metadata": "dev-main",
-        "symfony/console": "^8.1.9",
+        "symfony/console": "^8.2.2",
         "symfony/process": "^8.1.10"
     },
     "require-dev": {
