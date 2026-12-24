@@ -1,0 +1,77 @@
+name: Rerun unstarted jobs
+
+# GitHub cancels a job after 15 minutes when no hosted runner takes it, which happens to macOS arm64 jobs in particular.
+# Such a job ran nothing, so running it again repeats no failure: this workflow reruns it, up to four times and about 25
+# minutes apart. It leaves alone a run in which a job ran and failed, a run that a person cancelled, and the run of a
+# pull request from a fork. It may rerun jobs and nothing else, and it must never check out or run anything of the run
+# it handles.
+run-name: >-
+  ${{ github.event.workflow_run.name }} #${{ github.event.workflow_run.run_number }},
+  attempt ${{ github.event.workflow_run.run_attempt }}
+
+on:
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Rerun the jobs that never got a runner
+    # A run that a person cancelled concludes as cancelled, not as a failure, and a fifth attempt is the last.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt < 5
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Rerunning jobs needs write access to Actions, which includes reading them.
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      # A job that never got a runner is cancelled before any step and without a runner. One job that did not succeed
+      # in another way keeps the whole run from being rerun.
+      - name: Check the jobs that did not succeed
+        id: jobs
+        run: |
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" --jq '.jobs[]')
+
+          jq --raw-output '
+            select(.conclusion != "success" and .conclusion != "skipped")
+            | "\(.name): \(.conclusion) after \(.steps | length) steps"
+          ' <<< "$jobs"
+
+          rerun=$(jq --slurp '
+            def unstarted: .conclusion == "cancelled" and (.steps | length) == 0 and (.runner_id // 0) == 0;
+
+            map(select(.conclusion != "success" and .conclusion != "skipped"))
+            | length > 0 and all(unstarted)
+          ' <<< "$jobs")
+
+          echo "rerun=$rerun" | tee -a "$GITHUB_OUTPUT"
+
+      # GitHub waits 15 minutes for a runner by itself, so the attempts start about 25 minutes apart.
+      - name: Wait before the rerun
+        if: steps.jobs.outputs.rerun == 'true'
+        run: sleep 600
+
+      # Someone who reran the jobs in the meantime leaves nothing to do.
+      - name: Rerun them
+        if: steps.jobs.outputs.rerun == 'true'
+        run: |
+          attempt=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.run_attempt')
+
+          if [ "$attempt" != "$RUN_ATTEMPT" ]; then
+            echo "The run is at attempt $attempt already."
+            exit 0
+          fi
+
+          gh run rerun "$RUN_ID" --failed
