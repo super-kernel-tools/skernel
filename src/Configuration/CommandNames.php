@@ -24,6 +24,7 @@ final class CommandNames
         'composer',
         'exec',
         'package',
+        'php',
         'run',
         'start',
         'test',
@@ -49,6 +50,7 @@ final class CommandNames
         'list',
         'new',
         'package',
+        'php',
         'run',
         'self-update',
     ];

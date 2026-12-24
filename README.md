@@ -7,7 +7,7 @@
 `super-kernel/skernel` is SKERNEL, the command-line project tool for SuperKernel applications. It is itself built as a SuperKernel console application and is distributed as a standalone binary.
 
 > [!NOTE]
-> SKERNEL is under active development. It provides the `new`, `composer`, `exec`, `run`, `start`, `test`, `build`, `package`, `clean`, and `self-update` commands, and runs the commands that a project declares. Its console also offers the `help`, `list`, and `completion` commands and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
+> SKERNEL is under active development. It provides the `new`, `composer`, `exec`, `php`, `run`, `start`, `test`, `build`, `package`, `clean`, and `self-update` commands, and runs the commands that a project declares. Its console also offers the `help`, `list`, and `completion` commands and the `--version` option. Binaries are published through this repository's [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
 
 ## Installation
 
@@ -55,7 +55,7 @@ In fish, add it to `~/.config/fish/config.fish`:
 eval "$(skernel completion fish)"
 ```
 
-Tab completes what SKERNEL knows itself: its commands, their options, and the values that SKERNEL defines for an option or an argument, such as the shells of `completion`, the commands of `help`, and the formats of `list --format`. It offers nothing for the arguments that a command passes on to another program, which are those of `composer`, `exec`, `run`, `start`, `test`, and the commands that a project declares, and nothing after `--`. Nor does it offer the commands that a project declares, since finding them means reading the project's configuration file: completing reads no file, starts no program, and uses no network.
+Tab completes what SKERNEL knows itself: its commands, their options, and the values that SKERNEL defines for an option or an argument, such as the shells of `completion`, the commands of `help`, and the formats of `list --format`. It offers nothing for the arguments that a command passes on to another program, which are those of `composer`, `exec`, `php`, `run`, `start`, `test`, and the commands that a project declares, and nothing after `--`. Nor does it offer the commands that a project declares, since finding them means reading the project's configuration file: completing reads no file, starts no program, and uses no network.
 
 Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel completion --help` also describes installing the script as a file.
 
@@ -136,10 +136,10 @@ The files have no command-line options: the command line says only where to work
 
 | Key | Used by | Default |
 | --- | --- | --- |
-| `php` | `build`, `run`, `package`, `exec` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
-| `prebuilt` | `build`, `run`, `package`, `exec`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
+| `php` | `build`, `run`, `package`, `exec`, `php` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
+| `prebuilt` | `build`, `run`, `package`, `exec`, `php`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
 | `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
-| `ini` | `build`, `run`, `package`, `exec` | none: the managed PHP starts with PHP's defaults, see [Managed PHP](#managed-php) |
+| `ini` | `build`, `run`, `package`, `exec`, `php` | none: the managed PHP starts with PHP's defaults, see [Managed PHP](#managed-php) |
 | `commands` | `start`, `test`, and the commands that the project declares | none, see [Project commands](#project-commands) |
 | `build.before`, `build.after` | `build`, `run`, `package`, and the steps that build | none |
 | `package.runtime` | `package` | the managed micro runtime |
@@ -167,7 +167,7 @@ A command is a step, a list of steps, or an object with its `steps` and settings
 }
 ```
 
-A step is an SKERNEL command written as its words would follow `skernel` on the command line, and it runs as SKERNEL in the project directory: `build`, `clean`, `composer`, `exec`, `package`, `run`, `start`, `test`, or a command that the project declares. It is a string of words separated by spaces, or a list of words when a word contains a space. No shell takes part, so a step has no pipes, variables, or quotes, and every program it runs is one that SKERNEL manages: the application with `run`, Composer with `composer`, and a PHP program of the project's dependencies with `exec`. Logic of the project's own belongs in a console command of its application, which a `run` step starts. A step works on its own project and cannot name another directory with `-d` or `--working-dir`; options for the application or another program go after `--`, as on the command line.
+A step is an SKERNEL command written as its words would follow `skernel` on the command line, and it runs as SKERNEL in the project directory: `build`, `clean`, `composer`, `exec`, `package`, `php`, `run`, `start`, `test`, or a command that the project declares. It is a string of words separated by spaces, or a list of words when a word contains a space. No shell takes part, so a step has no pipes, variables, or quotes, and every program it runs is one that SKERNEL manages: the application with `run`, Composer with `composer`, a PHP program of the project's dependencies with `exec`, and the managed PHP itself with `php`. Logic of the project's own belongs in a console command of its application, which a `run` step starts. A step works on its own project and cannot name another directory with `-d` or `--working-dir`; options for the application or another program go after `--`, as on the command line.
 
 A name consists of lowercase letters and digits, joined by `-`, `_`, or `:`, such as `format:check`. The names of SKERNEL's other commands cannot be declared, nor can `deploy` and `install`, which SKERNEL keeps for later.
 
@@ -185,7 +185,7 @@ SKERNEL builds, runs, and packages a project with a static PHP build of its own 
 
 The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server, and SKERNEL patches it to keep reading the code inside the binary when Swoole's file hooks, which `SWOOLE_HOOK_ALL` includes, are enabled. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which it verifies and installs into its home on first use. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it.
 
-The managed PHP reads no `php.ini` file and scans no directory for one, whatever PHP the machine has installed, and SKERNEL starts it with `-n`, so a `php.ini` that `PHPRC` or `PHP_INI_SCAN_DIR` names stays out as well. It runs with PHP's defaults and the project's `ini` setting, which `build`, `run`, and `exec` pass as `-d name=value` and `package` writes into the standalone binary, so the project behaves alike on every machine and in its package:
+The managed PHP reads no `php.ini` file and scans no directory for one, whatever PHP the machine has installed, and SKERNEL starts it with `-n`, so a `php.ini` that `PHPRC` or `PHP_INI_SCAN_DIR` names stays out as well. It runs with PHP's defaults and the project's `ini` setting, which `build`, `run`, `exec`, and `php` pass as `-d name=value` and `package` writes into the standalone binary, so the project behaves alike on every machine and in its package:
 
 ```json
 {
@@ -291,6 +291,16 @@ skernel exec [-d|--working-dir=<dir>] [--] <program> [<arguments>...]
 `exec` runs a PHP program that the project's dependencies install in Composer's bin directory, such as `phpunit`, on the project's managed PHP in the project directory, so that the program has the extensions that the project's dependencies require. The bin directory is the project's `config.bin-dir`, by default `vendor/bin`. Options for the program go after `--`, as in `skernel exec phpunit -- --filter=Route`. `exec` does not build: a program that needs the build artifacts runs after a `build` step, as in `["build", "exec phpunit"]`.
 
 The program gets the terminal when there is one, and SKERNEL exits with its exit status. A program that is not in the bin directory, for which the message lists the programs that are there or says to install the dependencies first, a program that is not PHP, such as a shell script, an invalid configuration file, or a managed PHP that cannot be provided prints a short message on STDERR and exits with status 1.
+
+### php
+
+```text
+skernel php [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`php` runs the project's managed PHP with the arguments, in the project directory, so that a script or a line of code runs on the PHP that the project is built with: its version, the extensions that the project's dependencies require, and the project's `ini` setting, without a PHP on the machine. The first argument that is not an option is a script, as in `skernel php bin/import.php users.csv`. Options go after `--`, those of PHP as in `skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'` or `skernel php -- -m`, and those of a script as in `skernel php -- bin/import.php --dry-run`. `php` does not build: a script that needs the build artifacts runs after a `build` step, as in `["build", "php bin/import.php"]`.
+
+PHP gets the terminal when SKERNEL's input and output are a terminal. When SKERNEL's input is piped or redirected, PHP reads it instead, as in `skernel php < bin/import.php`. SKERNEL exits with PHP's exit status. An invalid configuration file or a managed PHP that cannot be provided prints a short message on STDERR and exits with status 1.
 
 ### run
 

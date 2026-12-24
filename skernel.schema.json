@@ -31,7 +31,7 @@
             "minLength": 1
         },
         "ini": {
-            "description": "The PHP settings of the managed PHP, which reads no php.ini, by name: build, run, and exec start it with each as -d name=value, and package writes them into the standalone binary, but not into a PHAR. A value is a string on one line, an integer, or true or false, given as 1 or 0. Extensions come from the ext-* requirements, not from extension or zend_extension.",
+            "description": "The PHP settings of the managed PHP, which reads no php.ini, by name: build, run, exec, and php start it with each as -d name=value, and package writes them into the standalone binary, but not into a PHAR. A value is a string on one line, an integer, or true or false, given as 1 or 0. Extensions come from the ext-* requirements, not from extension or zend_extension.",
             "type": "object",
             "propertyNames": {
                 "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
@@ -81,6 +81,7 @@
                         "list",
                         "new",
                         "package",
+                        "php",
                         "run",
                         "self-update"
                     ]

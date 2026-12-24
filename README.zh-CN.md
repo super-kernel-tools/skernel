@@ -7,7 +7,7 @@
 `super-kernel/skernel` 即 SKERNEL，是 SuperKernel 应用的命令行项目工具。它本身也是用 SuperKernel 构建的控制台应用，以独立的二进制文件发布。
 
 > [!NOTE]
-> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`exec`、`run`、`start`、`test`、`build`、`package`、`clean` 和 `self-update` 命令，并运行项目自己声明的命令。控制台另有 `help`、`list` 和 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
+> SKERNEL 仍在积极开发中。目前提供 `new`、`composer`、`exec`、`php`、`run`、`start`、`test`、`build`、`package`、`clean` 和 `self-update` 命令，并运行项目自己声明的命令。控制台另有 `help`、`list` 和 `completion` 命令，以及 `--version` 选项。二进制文件通过本仓库的 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布。
 
 ## 安装
 
@@ -55,7 +55,7 @@ fish 加入 `~/.config/fish/config.fish`：
 eval "$(skernel completion fish)"
 ```
 
-按 Tab 只补全 SKERNEL 自己知道的内容：它的命令、命令的选项，以及 SKERNEL 为某个选项或参数定义的取值，例如 `completion` 的 shell、`help` 的命令名和 `list --format` 的格式。命令转交给其他程序的参数不会得到任何补全，也就是 `composer`、`exec`、`run`、`start`、`test` 以及项目声明的命令的参数；`--` 之后的内容同样如此。项目声明的命令也不会出现在补全中，因为找到它们需要读取项目的配置文件：补全不读取文件、不启动程序，也不使用网络。
+按 Tab 只补全 SKERNEL 自己知道的内容：它的命令、命令的选项，以及 SKERNEL 为某个选项或参数定义的取值，例如 `completion` 的 shell、`help` 的命令名和 `list --format` 的格式。命令转交给其他程序的参数不会得到任何补全，也就是 `composer`、`exec`、`php`、`run`、`start`、`test` 以及项目声明的命令的参数；`--` 之后的内容同样如此。项目声明的命令也不会出现在补全中，因为找到它们需要读取项目的配置文件：补全不读取文件、不启动程序，也不使用网络。
 
 每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel completion --help` 还说明了如何把脚本安装成文件。
 
@@ -136,10 +136,10 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 
 | 键 | 使用者 | 默认值 |
 | --- | --- | --- |
-| `php` | `build`、`run`、`package`、`exec` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
-| `prebuilt` | `build`、`run`、`package`、`exec`、`composer` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
+| `php` | `build`、`run`、`package`、`exec`、`php` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
+| `prebuilt` | `build`、`run`、`package`、`exec`、`php`、`composer` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
 | `composer` | `build`、`run`、`package`、`composer` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同；[`composer`](#composer) 使用 SKERNEL 自己的 |
-| `ini` | `build`、`run`、`package`、`exec` | 无：受管 PHP 以 PHP 的默认设置启动，见[受管 PHP](#受管-php) |
+| `ini` | `build`、`run`、`package`、`exec`、`php` | 无：受管 PHP 以 PHP 的默认设置启动，见[受管 PHP](#受管-php) |
 | `commands` | `start`、`test` 以及项目声明的命令 | 无，见[项目命令](#项目命令) |
 | `build.before`、`build.after` | `build`、`run`、`package` 以及会构建的步骤 | 无 |
 | `package.runtime` | `package` | 受管 micro 运行时 |
@@ -167,7 +167,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 }
 ```
 
-步骤是一条 SKERNEL 命令，写法与在命令行上跟在 `skernel` 之后的词相同，并以 SKERNEL 的身份在项目目录中运行：`build`、`clean`、`composer`、`exec`、`package`、`run`、`start`、`test`，或项目声明的命令。步骤是以空格分隔的一串词；某个词含有空格时，写成词的列表。整个过程不经过 shell，所以步骤中没有管道、变量或引号，它运行的每个程序都由 SKERNEL 管理：`run` 运行应用，`composer` 运行 Composer，`exec` 运行项目依赖中的 PHP 程序。项目自己的逻辑应当写成应用的控制台命令，由 `run` 步骤启动。步骤只作用于自己的项目，不能用 `-d` 或 `--working-dir` 指定其他目录；给应用或其他程序的选项放在 `--` 之后，与命令行上一样。
+步骤是一条 SKERNEL 命令，写法与在命令行上跟在 `skernel` 之后的词相同，并以 SKERNEL 的身份在项目目录中运行：`build`、`clean`、`composer`、`exec`、`package`、`php`、`run`、`start`、`test`，或项目声明的命令。步骤是以空格分隔的一串词；某个词含有空格时，写成词的列表。整个过程不经过 shell，所以步骤中没有管道、变量或引号，它运行的每个程序都由 SKERNEL 管理：`run` 运行应用，`composer` 运行 Composer，`exec` 运行项目依赖中的 PHP 程序，`php` 运行受管 PHP 本身。项目自己的逻辑应当写成应用的控制台命令，由 `run` 步骤启动。步骤只作用于自己的项目，不能用 `-d` 或 `--working-dir` 指定其他目录；给应用或其他程序的选项放在 `--` 之后，与命令行上一样。
 
 命令名由小写字母和数字组成，用 `-`、`_` 或 `:` 连接，例如 `format:check`。SKERNEL 其他命令的名称不能声明，SKERNEL 留作后用的 `deploy` 和 `install` 也不能声明。
 
@@ -185,7 +185,7 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 
 构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们，首次使用时校验并安装到自己的主目录中。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
 
-无论机器上装了什么 PHP，受管 PHP 都不读取任何 `php.ini` 文件，也不扫描任何配置目录；SKERNEL 启动它时还会加上 `-n`，所以 `PHPRC` 或 `PHP_INI_SCAN_DIR` 指定的 `php.ini` 也不会生效。它只使用 PHP 的默认设置和项目的 `ini` 设置：`build`、`run` 和 `exec` 以 `-d name=value` 的形式传入这些设置，`package` 把它们写进独立二进制文件，因此项目在每台机器上和打包之后的行为都相同：
+无论机器上装了什么 PHP，受管 PHP 都不读取任何 `php.ini` 文件，也不扫描任何配置目录；SKERNEL 启动它时还会加上 `-n`，所以 `PHPRC` 或 `PHP_INI_SCAN_DIR` 指定的 `php.ini` 也不会生效。它只使用 PHP 的默认设置和项目的 `ini` 设置：`build`、`run`、`exec` 和 `php` 以 `-d name=value` 的形式传入这些设置，`package` 把它们写进独立二进制文件，因此项目在每台机器上和打包之后的行为都相同：
 
 ```json
 {
@@ -291,6 +291,16 @@ skernel exec [-d|--working-dir=<dir>] [--] <program> [<arguments>...]
 `exec` 在项目目录中，用项目的受管 PHP 运行项目依赖安装到 Composer bin 目录中的 PHP 程序，例如 `phpunit`，这样程序就具备项目依赖所需的扩展。bin 目录是项目的 `config.bin-dir`，默认为 `vendor/bin`。给程序的选项放在 `--` 之后，例如 `skernel exec phpunit -- --filter=Route`。`exec` 不会构建项目：需要构建产物的程序放在 `build` 步骤之后运行，例如 `["build", "exec phpunit"]`。
 
 有终端时程序直接使用终端，SKERNEL 以程序的退出码退出。程序不在 bin 目录中（提示会列出目录中已有的程序，或提示先安装依赖）、程序不是 PHP 程序（例如 shell 脚本）、配置文件无效或无法提供受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+
+### php
+
+```text
+skernel php [-d|--working-dir=<dir>] [--] [<arguments>...]
+```
+
+`php` 在项目目录中，用给定的参数运行项目的受管 PHP，这样脚本或一行代码就运行在构建项目所用的 PHP 上：它的版本、项目依赖所需的扩展以及项目的 `ini` 设置，机器上不需要安装 PHP。第一个不是选项的参数是脚本，例如 `skernel php bin/import.php users.csv`。选项放在 `--` 之后：给 PHP 的选项，例如 `skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'` 或 `skernel php -- -m`；给脚本的选项，例如 `skernel php -- bin/import.php --dry-run`。`php` 不会构建项目：需要构建产物的脚本放在 `build` 步骤之后运行，例如 `["build", "php bin/import.php"]`。
+
+SKERNEL 的输入和输出都是终端时，PHP 直接使用终端。SKERNEL 的输入来自管道或重定向时，PHP 读取这些输入，例如 `skernel php < bin/import.php`。SKERNEL 以 PHP 的退出码退出。配置文件无效或无法提供受管 PHP 时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
 ### run
 

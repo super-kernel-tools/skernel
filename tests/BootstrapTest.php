@@ -68,6 +68,7 @@ final class BootstrapTest extends TestCase
         'list',
         'new',
         'package',
+        'php',
         'run',
         'self-update',
         'start',
