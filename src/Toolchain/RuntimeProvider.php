@@ -32,7 +32,8 @@ use const JSON_UNESCAPED_SLASHES;
  *
  * A missing runtime is installed prebuilt when the project allows it and one is published. Otherwise it is built with
  * static-php-cli in its own job below `work/` and published to `runtimes/<platform>/php-<version>/<extension-hash>/`
- * by atomic rename; the job is removed after success and kept for inspection after a failure.
+ * by atomic rename; the job is removed after success and kept for inspection after a failure. The build completes the
+ * extensions that static-php-cli would otherwise build bare, see ExtensionFeatures.
  */
 final readonly class RuntimeProvider
 {
@@ -67,8 +68,8 @@ final readonly class RuntimeProvider
      *
      * @throws RuntimeException When no accepted extension version can be selected, a published prebuilt runtime
      *                          cannot be installed, static-php-cli cannot download or build the runtime, it has an
-     *                          extension version the project does not accept or reads a php.ini, or it cannot be
-     *                          published
+     *                          extension version the project does not accept, reads a php.ini, or lacks a feature
+     *                          of an extension, or it cannot be published
      */
     public function provide(
         string                $version,
@@ -92,6 +93,8 @@ final readonly class RuntimeProvider
             return $runtime;
         }
 
+        $features = new ExtensionFeatures($extensions);
+        $libraries = implode(',', $features->libraries);
         $sources = [];
 
         foreach ($this->extensionVersions->select($extensions, $output) as $name => $selected) {
@@ -103,7 +106,10 @@ final readonly class RuntimeProvider
         $status = $this->staticPhpCli->run([
             'download',
             '--with-php=' . implode('.', array_slice(explode('.', $version), 0, 2)),
-            '--for-extensions=' . $list,
+            '--for-extensions=' . $features->extensions(),
+            ...('' === $libraries ? [] : [
+                '--for-libs=' . $libraries,
+            ]),
             '--custom-url=php-src:https://www.php.net/distributions/php-' . $version . '.tar.xz',
             ...$sources,
             '--without-suggestions',
@@ -121,7 +127,10 @@ final readonly class RuntimeProvider
 
         $status = $this->staticPhpCli->run([
             'build',
-            $list,
+            $features->extensions(),
+            ...('' === $libraries ? [] : [
+                '--with-libs=' . $libraries,
+            ]),
             ...self::BUILD_OPTIONS,
             '--with-added-patch=' . MicroOffsetPatch::write($job),
         ], $job, $output);
@@ -139,6 +148,7 @@ final readonly class RuntimeProvider
 
         $extensionVersions = $this->extensionVersions->verify($job . '/buildroot/bin/' . $php, $extensions);
         IniPaths::assertNone($job . '/buildroot/bin/' . $php);
+        $features->assertBuilt($job . '/buildroot/bin/' . $php);
         $staged = $job . '/runtime';
         Directory::create($staged);
         $manifest = [
@@ -179,9 +189,9 @@ final readonly class RuntimeProvider
 
     /**
      * Names the directory of a runtime: its platform, PHP version, and a hash of what else its binaries depend on,
-     * namely its extensions and their selected versions, the toolchain that builds it, and the options and patch it is
-     * built with. The versions accepted of an extension with no selected version count too, so that a new requirement
-     * checks a new build.
+     * namely its extensions and their selected versions, the toolchain that builds it, and the options, features of
+     * extensions, and patch it is built with. The versions accepted of an extension with no selected version count
+     * too, so that a new requirement checks a new build.
      *
      * @throws RuntimeException When the home directory cannot be located, the platform is unsupported, or no accepted
      *                          extension version can be selected
@@ -193,6 +203,7 @@ final readonly class RuntimeProvider
             implode(',', $extensions->names),
             $this->staticPhpCli->toolchain(),
             ...self::BUILD_OPTIONS,
+            ...new ExtensionFeatures($extensions)->identity(),
             MicroOffsetPatch::identity(),
             (string) json_encode([
                 $selected,

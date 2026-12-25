@@ -179,6 +179,51 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
+    public function testAsksStaticPhpCliForTheFeaturesOfTheExtensions(): void
+    {
+        $this->build('6.2.4');
+        $runtime = $this->provider()->provide('8.4.27', new ExtensionRequirements([
+            'gd',
+            'mbstring',
+            'phar',
+        ]), false, new BufferedOutput());
+
+        self::assertSame([
+            'download --with-php=8.4 --for-extensions=gd,mbstring,phar,mbregex --for-libs=freetype,libjpeg,libwebp '
+            . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
+            . '--without-suggestions --retry=2 --no-ansi',
+            'build gd,mbstring,phar,mbregex --with-libs=freetype,libjpeg,libwebp --build-cli --build-micro '
+            . "--with-micro-fake-cli --with-config-file-path='' --with-config-file-scan-dir='' "
+            . '--with-added-patch=<job>/micro-offset-patch.php --no-ansi',
+        ], $this->staticPhpCliLog());
+        $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
+        self::assertSame([
+            'gd',
+            'mbstring',
+            'phar',
+        ], is_array($manifest) ? $manifest['extensions'] : null);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testKeepsTheJobWhenAnExtensionLacksAFeature(): void
+    {
+        $this->build('6.2.4', '["",""]', '["imagejpeg","imagewebp"]');
+
+        try {
+            $this->provider()->provide('8.4.27', new ExtensionRequirements([
+                'gd',
+                'phar',
+            ]), false, new BufferedOutput());
+            self::fail('A runtime whose extension lacks a feature must not be published.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('static-php-cli built gd without imagejpeg, imagewebp.', $exception->getMessage());
+        }
+
+        self::assertDirectoryDoesNotExist($this->home . '/runtimes');
+        self::assertNotSame([], glob($this->home . '/work/runtime-*'));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
     public function testKeepsTheJobWhenTheBuiltExtensionVersionIsNotAccepted(): void
     {
         $this->build('6.3.0');
@@ -289,10 +334,10 @@ final class RuntimeProviderTest extends ToolchainTestCase
 
     /** Installs a recording static-php-cli whose build produces a PHP that reports the given version of swoole */
     /**
-     * Installs a static-php-cli that builds a PHP reporting the given extension version and the given configuration
-     * paths.
+     * Installs a static-php-cli that builds a PHP reporting the given extension version, the given configuration
+     * paths, and the given functions as missing.
      */
-    private function build(string $version, string $paths = '["",""]'): void
+    private function build(string $version, string $paths = '["",""]', string $missing = '[]'): void
     {
         $this->staticPhpCli(
             'echo "$*" >> ' . $this->home . "/spc.log\n"
@@ -301,6 +346,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . 'cp "${argument#--with-added-patch=}" ' . $this->home . '/patch.php;; esac; done; '
             . ': > "$BUILD_ROOT_PATH/bin/micro.sfx"; '
             . 'printf \'#!/bin/sh\ncase "$3" in *PHP_CONFIG_FILE_PATH*) echo \047' . $paths . '\047;; '
+            . '*function_exists*) echo \047' . $missing . '\047;; '
             . '*) echo \047["' . $version . '"]\047;; esac\n\' > "$BUILD_ROOT_PATH/bin/php"; '
             . 'chmod +x "$BUILD_ROOT_PATH/bin/php"; fi',
         );
