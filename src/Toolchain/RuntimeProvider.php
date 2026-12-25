@@ -12,6 +12,7 @@ use Src\Toolchain\Parts\PartsRuntime;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 use function array_diff_key;
 use function array_slice;
@@ -103,12 +104,15 @@ final readonly class RuntimeProvider
         $recipe = $this->recipe();
         $selected = $this->extensionVersions->select($extensions, $output);
 
-        // The parts are a cache of this machine: when they cannot link the runtime, it comes as if there were none.
+        // The parts are a cache of this machine: when they cannot link the runtime, whatever the failure, it comes as
+        // if there were none. Only a stop ends the command.
         try {
             if ($this->parts->install($runtime, $recipe, $extensions, $selected, $output)) {
                 return $runtime;
             }
-        } catch (RuntimeException $exception) {
+        } catch (StoppedException $stopped) {
+            throw $stopped;
+        } catch (Throwable $exception) {
             $output->writeln(sprintf(
                 '<comment>The parts of this machine could not link PHP %s: %s</comment>',
                 OutputFormatter::escape($version),
@@ -206,7 +210,10 @@ final readonly class RuntimeProvider
                 . 'them links its PHP.',
                 OutputFormatter::escape($parts),
             ));
-        } catch (RuntimeException $exception) {
+        } catch (StoppedException $stopped) {
+            throw $stopped;
+        } catch (Throwable $exception) {
+            // Keeping the parts must never fail a build that succeeded.
             $output->writeln(sprintf(
                 '<comment>The objects of this build are not kept as parts: %s</comment>',
                 OutputFormatter::escape($exception->getMessage()),

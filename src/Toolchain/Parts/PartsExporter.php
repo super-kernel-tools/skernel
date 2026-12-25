@@ -257,11 +257,12 @@ final readonly class PartsExporter
         }
 
         foreach (array_chunk($stored, 256) as $batch) {
+            // No local tool of a build has a timeout: a slow machine takes minutes where another takes seconds.
             $process = new Process([
                 'strip',
                 $macos ? '-S' : '--strip-debug',
                 ...$batch,
-            ]);
+            ], null, null, null, null);
             $process->run();
 
             if (!$process->isSuccessful()) {
@@ -297,7 +298,7 @@ final readonly class PartsExporter
             '-n',
             '-r',
             self::LISTING,
-        ]);
+        ], null, null, null, null);
         $process->run();
         $versions = [];
         $declared = [];

@@ -62,7 +62,7 @@ final class Symbols
                 'nm',
                 ...$options,
                 ...$batch,
-            ]);
+            ], null, null, null, null);
             $process->run();
 
             if (!$process->isSuccessful()) {
