@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace Src\Toolchain;
 
 use Src\Filesystem\Directory;
+use Src\Process\Exception\StoppedException;
+use Src\Toolchain\Parts\MakeRecorder;
+use Src\Toolchain\Parts\PartsExporter;
+use Src\Toolchain\Parts\PartsRuntime;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 use function array_diff_key;
 use function array_slice;
-use function dirname;
 use function explode;
-use function file_put_contents;
+use function getenv;
 use function hash;
-use function hash_file;
 use function implode;
 use function is_file;
 use function json_encode;
@@ -24,16 +28,17 @@ use function str_starts_with;
 use function substr;
 use function uniqid;
 
-use const JSON_PRETTY_PRINT;
-use const JSON_UNESCAPED_SLASHES;
+use const PATH_SEPARATOR;
 
 /**
  * Provides the managed static PHP CLI and micro runtime of a PHP version and extension set.
  *
- * A missing runtime is installed prebuilt when the project allows it and one is published. Otherwise it is built with
- * static-php-cli in its own job below `work/` and published to `runtimes/<platform>/php-<version>/<extension-hash>/`
- * by atomic rename; the job is removed after success and kept for inspection after a failure. The build completes the
- * extensions that static-php-cli would otherwise build bare, see ExtensionFeatures.
+ * A missing runtime is linked from a set of parts that a build on this machine kept, when one serves it, see
+ * PartsRuntime; a link that fails is reported and passed over. Otherwise it is installed prebuilt when the project
+ * allows it and one is published, or else built with static-php-cli in its own job below `work/` and published to
+ * `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is removed after success and kept
+ * for inspection after a failure. The build completes the extensions that static-php-cli would otherwise build bare,
+ * see ExtensionFeatures, and its objects are kept as a set of parts, see PartsExporter.
  */
 final readonly class RuntimeProvider
 {
@@ -53,6 +58,10 @@ final readonly class RuntimeProvider
         "--with-config-file-scan-dir=''",
     ];
 
+    private PartsExporter $exporter;
+
+    private PartsRuntime $parts;
+
     public function __construct(
         private Home              $home,
         private StaticPhpCli      $staticPhpCli,
@@ -60,6 +69,8 @@ final readonly class RuntimeProvider
         private PrebuiltRuntime   $prebuiltRuntime,
     )
     {
+        $this->exporter = new PartsExporter($home, $staticPhpCli);
+        $this->parts = new PartsRuntime($home, $staticPhpCli, $extensionVersions, $this->exporter);
     }
 
     /**
@@ -70,6 +81,7 @@ final readonly class RuntimeProvider
      *                          cannot be installed, static-php-cli cannot download or build the runtime, it has an
      *                          extension version the project does not accept, reads a php.ini, or lacks a feature
      *                          of an extension, or it cannot be published
+     * @throws StoppedException When SIGINT or SIGTERM stopped a tool that provides the runtime
      */
     public function provide(
         string                $version,
@@ -89,6 +101,25 @@ final readonly class RuntimeProvider
             return $runtime;
         }
 
+        $recipe = $this->recipe();
+        $selected = $this->extensionVersions->select($extensions, $output);
+
+        // The parts are a cache of this machine: when they cannot link the runtime, whatever the failure, it comes as
+        // if there were none. Only a stop ends the command.
+        try {
+            if ($this->parts->install($runtime, $recipe, $extensions, $selected, $output)) {
+                return $runtime;
+            }
+        } catch (StoppedException $stopped) {
+            throw $stopped;
+        } catch (Throwable $exception) {
+            $output->writeln(sprintf(
+                '<comment>The parts of this machine could not link PHP %s: %s</comment>',
+                OutputFormatter::escape($version),
+                OutputFormatter::escape($exception->getMessage()),
+            ));
+        }
+
         if ($prebuilt && $this->prebuiltRuntime->install($runtime, $extensions, $output)) {
             return $runtime;
         }
@@ -97,8 +128,8 @@ final readonly class RuntimeProvider
         $libraries = implode(',', $features->libraries);
         $sources = [];
 
-        foreach ($this->extensionVersions->select($extensions, $output) as $name => $selected) {
-            $sources[] = '--custom-url=' . $name . ':' . $this->extensionVersions->archive($name, $selected);
+        foreach ($selected as $name => $release) {
+            $sources[] = '--custom-url=' . $name . ':' . $this->extensionVersions->archive($name, $release);
         }
 
         $job = $home . '/work/' . uniqid('runtime-', true);
@@ -125,6 +156,8 @@ final readonly class RuntimeProvider
             ));
         }
 
+        // A make of its own keeps the objects of the CLI build, from which the parts of this build are made.
+        $make = MakeRecorder::write($job);
         $status = $this->staticPhpCli->run([
             'build',
             $features->extensions(),
@@ -133,7 +166,10 @@ final readonly class RuntimeProvider
             ]),
             ...self::BUILD_OPTIONS,
             '--with-added-patch=' . MicroOffsetPatch::write($job),
-        ], $job, $output);
+            '--with-added-patch=' . OpcacheTablePatch::write($job),
+        ], $job, $output, null === $make ? [] : [
+            'PATH' => $make . PATH_SEPARATOR . getenv('PATH'),
+        ]);
 
         if (0 !== $status) {
             throw new RuntimeException(sprintf(
@@ -151,13 +187,6 @@ final readonly class RuntimeProvider
         $features->assertBuilt($job . '/buildroot/bin/' . $php);
         $staged = $job . '/runtime';
         Directory::create($staged);
-        $manifest = [
-            'php'                => $version,
-            'extensions'         => $extensions->names,
-            'extension-versions' => $extensionVersions,
-            'static-php-cli'     => $this->staticPhpCli->version(),
-            'platform'           => $platform,
-        ];
 
         if (
             !@rename($job . '/buildroot/bin/' . $php, $staged . '/' . $php)
@@ -166,20 +195,29 @@ final readonly class RuntimeProvider
             throw new RuntimeException(sprintf('static-php-cli left no PHP binaries in %s/buildroot/bin.', $job));
         }
 
-        $manifest['sha256'] = [
-            $php        => hash_file('sha256', $staged . '/' . $php),
-            'micro.sfx' => hash_file('sha256', $staged . '/micro.sfx'),
-        ];
-        $encoded = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        RuntimeDirectory::publish($runtime, $staged, [
+            'php'                => $version,
+            'extensions'         => $extensions->names,
+            'extension-versions' => $extensionVersions,
+            'static-php-cli'     => $this->staticPhpCli->version(),
+            'platform'           => $platform,
+        ]);
 
-        if (false === $encoded || false === file_put_contents($staged . '/manifest.json', $encoded . "\n")) {
-            throw new RuntimeException(sprintf('Unable to write %s/manifest.json.', $staged));
-        }
-
-        Directory::create(dirname($directory));
-
-        if (!@rename($staged, $directory) && !is_file($directory . '/manifest.json')) {
-            throw new RuntimeException(sprintf('Unable to publish the runtime to %s.', $directory));
+        try {
+            $parts = $this->exporter->export($job, $recipe, $runtime, $output);
+            $output->writeln(sprintf(
+                'The objects of this build are kept as parts in %s, from which a project whose extensions are among '
+                . 'them links its PHP.',
+                OutputFormatter::escape($parts),
+            ));
+        } catch (StoppedException $stopped) {
+            throw $stopped;
+        } catch (Throwable $exception) {
+            // Keeping the parts must never fail a build that succeeded.
+            $output->writeln(sprintf(
+                '<comment>The objects of this build are not kept as parts: %s</comment>',
+                OutputFormatter::escape($exception->getMessage()),
+            ));
         }
 
         Directory::remove($job);
@@ -190,7 +228,7 @@ final readonly class RuntimeProvider
     /**
      * Names the directory of a runtime: its platform, PHP version, and a hash of what else its binaries depend on,
      * namely its extensions and their selected versions, the toolchain that builds it, and the options, features of
-     * extensions, and patch it is built with. The versions accepted of an extension with no selected version count
+     * extensions, and patches it is built with. The versions accepted of an extension with no selected version count
      * too, so that a new requirement checks a new build.
      *
      * @throws RuntimeException When the home directory cannot be located, the platform is unsupported, or no accepted
@@ -205,6 +243,7 @@ final readonly class RuntimeProvider
             ...self::BUILD_OPTIONS,
             ...new ExtensionFeatures($extensions)->identity(),
             MicroOffsetPatch::identity(),
+            OpcacheTablePatch::identity(),
             (string) json_encode([
                 $selected,
                 array_diff_key($extensions->constraints, $selected),
@@ -213,5 +252,22 @@ final readonly class RuntimeProvider
         ])), 0, 16);
 
         return sprintf('%s/runtimes/%s/php-%s/%s', $this->home->directory(), Platform::current(), $version, $key);
+    }
+
+    /**
+     * Names what the objects of a build depend on besides its extensions and their versions: the toolchain, the
+     * options, the patches, the features of every extension, and the format of a set of parts. Sets of parts with
+     * another recipe are never linked.
+     */
+    public function recipe(): string
+    {
+        return substr(hash('sha256', implode("\0", [
+            'parts-' . PartsExporter::FORMAT,
+            $this->staticPhpCli->toolchain(),
+            ...self::BUILD_OPTIONS,
+            ExtensionFeatures::recipe(),
+            MicroOffsetPatch::identity(),
+            OpcacheTablePatch::identity(),
+        ])), 0, 16);
     }
 }

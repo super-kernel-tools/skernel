@@ -137,7 +137,7 @@ The files have no command-line options: the command line says only where to work
 | Key | Used by | Default |
 | --- | --- | --- |
 | `php` | `build`, `run`, `package`, `exec`, `php` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
-| `prebuilt` | `build`, `run`, `package`, `exec`, `php`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
+| `prebuilt` | `build`, `run`, `package`, `exec`, `php`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet and that no parts there serve is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
 | `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
 | `ini` | `build`, `run`, `package`, `exec`, `php` | none: the managed PHP starts with PHP's defaults, see [Managed PHP](#managed-php) |
 | `commands` | `start`, `test`, and the commands that the project declares | none, see [Project commands](#project-commands) |
@@ -183,7 +183,7 @@ Loading the configuration checks the steps: a step that names no command, a comm
 
 SKERNEL builds, runs, and packages a project with a static PHP build of its own rather than with the PHP on your system. The `php` setting gives the version as `major.minor`, such as `8.4`, which selects that branch's latest release on php.net, or as `major.minor.patch`, such as `8.4.27`. Without a version, SKERNEL selects the latest supported PHP release that satisfies the root package's `require.php`.
 
-The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server, and SKERNEL patches it to keep reading the code inside the binary when Swoole's file hooks, which `SWOOLE_HOOK_ALL` includes, are enabled. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which it verifies and installs into its home on first use. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it.
+The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server, and SKERNEL patches it to keep reading the code inside the binary when Swoole's file hooks, which `SWOOLE_HOOK_ALL` includes, are enabled. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which also links PHP from parts on every platform, as described below. SKERNEL verifies Zig and installs it into its home on first use, where Zig keeps its caches too. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it.
 
 The managed PHP reads no `php.ini` file and scans no directory for one, whatever PHP the machine has installed, and SKERNEL starts it with `-n`, so a `php.ini` that `PHPRC` or `PHP_INI_SCAN_DIR` names stays out as well. It runs with PHP's defaults and the project's `ini` setting, which `build`, `run`, `exec`, and `php` pass as `-d name=value` and `package` writes into the standalone binary, so the project behaves alike on every machine and in its package:
 
@@ -202,7 +202,31 @@ When the installation limits the version of `ext-swoole` or `ext-redis`, through
 
 static-php-cli builds an extension with only the libraries that it cannot do without, which leaves two extensions short of what a developer expects of them, so SKERNEL asks for the rest. `mbstring` has its regular expression functions, `mb_ereg` and the others. `gd` reads and writes JPEG and WebP beside PNG, GIF, and BMP, and draws text with FreeType; AVIF is not included. A build whose `mbstring` or `gd` lacks one of these fails instead of being used.
 
-Before SKERNEL builds a runtime, it looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the runtimes of a project that `new` creates, with and without its development requirements, alone and with `super-kernel/redis`, `super-kernel/mysql`, or both added, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patch of the build SKERNEL would do:
+A build on the machine keeps its objects as a set of parts: PHP's core, each extension, and the libraries that they use, without debug information, up to about 120 MB for a PHP version. A later runtime whose extensions are all in a set is linked from it with Zig in seconds instead of being built:
+
+```text
+Linking PHP 8.4.29 for linux-x86_64 with the extensions phar, tokenizer, and with zlib, which they need, from the parts that a build on this machine kept.
+```
+
+A set serves a runtime of its platform and PHP version that SKERNEL would build with the same toolchain, build options, and patches, when it has every required extension at the version that the runtime would be built with: the PECL release that SKERNEL selects for `ext-swoole` or `ext-redis`, and for any other extension a version that the installation accepts. Of the sets that serve, the one with the fewest extensions is used. The linked PHP has the required extensions and those that they need, as a build of them has: `swoole` brings `curl`, `openssl`, and `sockets`, for example. It is checked as a build is before it is used, and every part is checked against the digest that the set recorded. On macOS, Zig links against stubs of the system libraries that the set carries, so a link needs neither Xcode nor its command line tools. Zig prepares itself for a machine once, at its first link there:
+
+```text
+Zig prepares itself for this machine once, which takes up to a minute.
+```
+
+When a set cannot link the runtime, SKERNEL says why and goes on as if there were no parts:
+
+```text
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/759be2d2556a398c/e294ed588299c85e does not match its digest.
+```
+
+Keeping the parts needs `nm` and `strip`, which come with the C compiler that a build needs: binutils on Linux and the command line tools on a Mac. Without them, or when the objects cannot be read, the built runtime is used all the same, and SKERNEL says why no parts were kept:
+
+```text
+The objects of this build are not kept as parts: nm is not installed.
+```
+
+When no set of parts serves a runtime, SKERNEL looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) before it builds the runtime. That repository publishes the runtimes of a project that `new` creates, with and without its development requirements, alone and with `super-kernel/redis`, `super-kernel/mysql`, or both added, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patches of the build SKERNEL would do:
 
 ```text
 Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
@@ -220,15 +244,20 @@ When the releases cannot be reached, SKERNEL names the request that failed and b
 The prebuilt runtimes could not be reached: Unable to download https://github.com/super-kernel-tools/runtimes/releases/download/php-8.4.27/php-8.4.27-linux-x86_64-0123456789abcdef.tar.gz.sha256. Building PHP 8.4.27 for linux-x86_64 with the extensions imagick, phar, tokenizer with static-php-cli.
 ```
 
-With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine and never contacts that repository.
+With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and never contacts that repository.
 
 Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable:
 
 ```text
 ~/.skernel/
 ├── cache/                       php.net and PECL release answers and Zig mirrors, refreshed daily
+│   └── zig/                     Zig's caches
 ├── downloads/                   source archives, shared by every build
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
+├── parts/<platform>/php-<version>/<recipe>/<set>/
+│   ├── index.json               what each part is and what it needs
+│   ├── core/  ext/  lib/        the objects and libraries of a build
+│   └── license/                 the licenses of the libraries
 ├── pkgroot/<platform>/          Zig and the other packages static-php-cli installs
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
 │   ├── php                      the static PHP CLI

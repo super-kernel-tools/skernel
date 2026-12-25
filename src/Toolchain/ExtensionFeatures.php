@@ -14,6 +14,7 @@ use function array_intersect_key;
 use function array_keys;
 use function array_merge;
 use function array_values;
+use function hash;
 use function implode;
 use function is_array;
 use function json_decode;
@@ -74,6 +75,19 @@ final readonly class ExtensionFeatures
         $this->switches = array_merge(...array_values(array_intersect_key(self::SWITCHES, $required)));
         $this->libraries = array_merge(...array_values(array_intersect_key(self::LIBRARIES, $required)));
         $this->functions = array_intersect_key(self::FUNCTIONS, $required);
+    }
+
+    /**
+     * @return non-empty-string What distinguishes the parts of builds that complete every extension in this way, for
+     *                          the recipe of a set of parts
+     */
+    public static function recipe(): string
+    {
+        return hash('sha256', (string) json_encode([
+            self::SWITCHES,
+            self::LIBRARIES,
+            self::FUNCTIONS,
+        ]));
     }
 
     /** @return non-empty-string The extensions and the switches that complete them, as static-php-cli lists them */

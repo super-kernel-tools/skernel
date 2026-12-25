@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Src\Tests\Unit\Toolchain;
 
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use Src\Tests\Support\PartsSetStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Src\Toolchain\MicroOffsetPatch;
+use Src\Toolchain\OpcacheTablePatch;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
@@ -116,6 +118,68 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertFileExists($runtime->micro);
     }
 
+    public function testLinksARuntimeFromThePartsOfAnEarlierBuildBeforeLookingForAPrebuiltOne(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $this->partsOfPhar($provider);
+        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+            . 'version) echo 0.17.1;; '
+            . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), true, $output);
+
+        self::assertStringStartsWith(
+            'Linking PHP 8.4.27 for ' . Platform::current() . ' with the extensions phar from the parts that a build '
+            . "on this machine kept.\n",
+            $output->fetch(),
+        );
+        self::assertFileExists($runtime->php);
+        self::assertFileDoesNotExist($this->home . '/spc.log');
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsARuntimeThatThePartsOfThisMachineCannotLink(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $this->partsOfPhar($provider);
+        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+            . 'version) echo 0.17.1;; '
+            . 'cc) echo "error: unable to find a part" >&2; exit 1;; esac');
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), false, $output);
+
+        self::assertStringContainsString(
+            'The parts of this machine could not link PHP 8.4.27: Zig could not link the CLI of PHP 8.4.27 from its '
+            . "parts (exit status 1): error: unable to find a part\n",
+            $output->fetch(),
+        );
+        self::assertFileExists($this->home . '/spc.log');
+        self::assertFileExists($runtime->php);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testSaysWhyTheObjectsOfABuildAreNotKeptAsParts(): void
+    {
+        $this->build('6.2.4');
+        $output = new BufferedOutput();
+
+        $runtime = $this->provider()->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), false, $output);
+
+        self::assertStringStartsWith('The objects of this build are not kept as parts: ', $output->fetch());
+        self::assertFileExists($runtime->php);
+        self::assertSame([], glob($this->home . '/work/*') ?: []);
+    }
+
     #[RequiresOperatingSystemFamily('Linux')]
     public function testBuildsWithoutLookingForAPrebuiltRuntimeWhenTheProjectForbidsIt(): void
     {
@@ -153,7 +217,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
             . '--without-suggestions --retry=2 --no-ansi',
             "build phar --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
-            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php --no-ansi",
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
+            . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
         ], $this->staticPhpCliLog());
         self::assertFileExists($runtime->micro);
     }
@@ -170,7 +235,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--custom-url=swoole:https://pecl.php.net/get/swoole-6.2.4.tgz '
             . '--without-suggestions --retry=2 --no-ansi',
             "build swoole --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
-            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php --no-ansi",
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
+            . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
         ], $this->staticPhpCliLog());
         $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
         self::assertSame([
@@ -194,7 +260,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . '--without-suggestions --retry=2 --no-ansi',
             'build gd,mbstring,phar,mbregex --with-libs=freetype,libjpeg,libwebp --build-cli --build-micro '
             . "--with-micro-fake-cli --with-config-file-path='' --with-config-file-scan-dir='' "
-            . '--with-added-patch=<job>/micro-offset-patch.php --no-ansi',
+            . '--with-added-patch=<job>/micro-offset-patch.php '
+            . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
         ], $this->staticPhpCliLog());
         $manifest = json_decode((string) file_get_contents(dirname($runtime->micro) . '/manifest.json'), true);
         self::assertSame([
@@ -343,7 +410,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'echo "$*" >> ' . $this->home . "/spc.log\n"
             . 'if [ "$1" = build ]; then mkdir -p "$BUILD_ROOT_PATH/bin"; '
             . 'for argument in "$@"; do case "$argument" in --with-added-patch=*) '
-            . 'cp "${argument#--with-added-patch=}" ' . $this->home . '/patch.php;; esac; done; '
+            . 'cp "${argument#--with-added-patch=}" ' . $this->home . '/;; esac; done; '
             . ': > "$BUILD_ROOT_PATH/bin/micro.sfx"; '
             . 'printf \'#!/bin/sh\ncase "$3" in *PHP_CONFIG_FILE_PATH*) echo \047' . $paths . '\047;; '
             . '*function_exists*) echo \047' . $missing . '\047;; '
@@ -354,12 +421,13 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     /**
-     * @return list<string> The commands that static-php-cli received, with the job directory of the patch script that
-     *                      the build received as <job>, after checking that the script is SKERNEL's
+     * @return list<string> The commands that static-php-cli received, with the job directory of the patch scripts that
+     *                      the build received as <job>, after checking that the scripts are SKERNEL's
      */
     private function staticPhpCliLog(): array
     {
-        self::assertSame(MicroOffsetPatch::identity(), hash_file('sha256', $this->home . '/patch.php'));
+        self::assertSame(MicroOffsetPatch::identity(), hash_file('sha256', $this->home . '/micro-offset-patch.php'));
+        self::assertSame(OpcacheTablePatch::identity(), hash_file('sha256', $this->home . '/opcache-table-patch.php'));
         $lines = [];
 
         foreach (file($this->home . '/spc.log', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
@@ -371,6 +439,25 @@ final class RuntimeProviderTest extends ToolchainTestCase
         }
 
         return $lines;
+    }
+
+    /** Writes a set of parts of PHP 8.4.27 with phar and tokenizer, whose recipe is the provider's */
+    private function partsOfPhar(RuntimeProvider $provider): void
+    {
+        PartsSetStandIn::write(
+            $this->home . '/parts/' . Platform::current() . '/php-8.4.27/' . $provider->recipe() . '/set',
+            [
+                'php'        => '8.4.27',
+                'extensions' => [
+                    'phar'      => '8.4.27',
+                    'tokenizer' => '8.4.27',
+                ],
+                'needs' => [
+                    'phar'      => [],
+                    'tokenizer' => [],
+                ],
+            ],
+        );
     }
 
     private function provider(): RuntimeProvider
