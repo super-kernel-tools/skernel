@@ -453,12 +453,12 @@ final class ConfigurationLoaderTest extends TestCase
             'unknown step command' => [
                 '{"commands": {"lint": "phpunit"}}',
                 'skernel.json: "commands.lint" runs phpunit, which is neither a declared command nor one of build,'
-                . ' clean, composer, exec, package, run, start, test.',
+                . ' clean, composer, exec, package, php, run, start, test.',
             ],
             'self-update as a step' => [
                 '{"build": {"after": "self-update"}}',
                 'skernel.json: "build.after" runs self-update, which is neither a declared command nor one of build,'
-                . ' clean, composer, exec, package, run, start, test.',
+                . ' clean, composer, exec, package, php, run, start, test.',
             ],
             'undeclared test' => [
                 '{"commands": {"ci": ["build", "test"]}}',

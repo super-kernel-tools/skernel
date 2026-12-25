@@ -53,8 +53,8 @@ use const PHP_RELEASE_VERSION;
 use const SIGTERM;
 
 /**
- * Runs the clean, new, run, and self-update commands on temporary projects, whose managed PHP is the running PHP and
- * whose application is a stand-in, so that nothing is downloaded or compiled.
+ * Runs the clean, new, run, exec, php, and self-update commands on temporary projects, whose managed PHP is the
+ * running PHP and whose application is a stand-in, so that nothing is downloaded or compiled.
  */
 #[RequiresOperatingSystemFamily('Linux')]
 final class ProjectCommandsTest extends TestCase
@@ -558,6 +558,80 @@ final class ProjectCommandsTest extends TestCase
             'toolisnotaPHPprogram;execrunsthePHPprogramsoftheproject\'sdependenciesonitsmanagedPHP.',
             (string) preg_replace('/\s+/', '', implode('', $output)),
         );
+    }
+
+    public function testPhpRunsTheManagedPhpWithItsArgumentsAndTheSettingsOfTheProject(): void
+    {
+        $this->settings([
+            'ini' => [
+                'memory_limit' => '123M',
+            ],
+        ]);
+        $this->write(
+            $this->project . '/bin/show.php',
+            "<?php echo ini_get('memory_limit'), ' in ', basename(getcwd()), ' with ', "
+            . "implode(' ', array_slice(\$argv, 1)), \"\\n\";\nexit(3);\n",
+        );
+
+        self::assertSame([
+            '123M in project with --flag value',
+        ], $this->skernel('php -d ' . escapeshellarg($this->project) . ' -- bin/show.php --flag value', $status));
+        self::assertSame(3, $status);
+        self::assertSame([
+            $this->version,
+        ], $this->skernel('php -d ' . escapeshellarg($this->project) . " -- -r 'echo PHP_VERSION;'", $status));
+        self::assertSame(0, $status);
+    }
+
+    public function testPhpReadsWhatIsRedirectedIntoSkernel(): void
+    {
+        $this->write($this->directory . '/redirected.php', "<?php echo 'redirected ', 2 + 3, \"\\n\";\n");
+
+        self::assertSame([
+            'redirected 5',
+        ], $this->skernel(
+            'php -d ' . escapeshellarg($this->project),
+            $status,
+            '2>/dev/null < ' . escapeshellarg($this->directory . '/redirected.php'),
+        ));
+        self::assertSame(0, $status);
+    }
+
+    public function testAStepRunsAScriptOnTheManagedPhp(): void
+    {
+        $this->settings([
+            'commands' => [
+                'show' => 'php bin/show.php',
+            ],
+        ]);
+        $this->write(
+            $this->project . '/bin/show.php',
+            "<?php echo 'shown with ', implode(' ', array_slice(\$argv, 1)), \"\\n\";\n",
+        );
+
+        self::assertSame([
+            'shown with --now',
+        ], $this->skernel('show -d ' . escapeshellarg($this->project) . ' -- --now', $status));
+        self::assertSame(0, $status);
+    }
+
+    public function testPhpStopsItsScriptBeforeItExits(): void
+    {
+        $this->sleeper();
+        $process = $this->background('php', '-d', $this->project, 'vendor/bin/sleeper');
+        $process->start();
+
+        try {
+            $sleeper = $this->sleeping();
+            $process->signal(SIGTERM);
+            $process->wait();
+
+            self::assertSame(143, $process->getExitCode());
+            $this->assertStoppedGracefully($sleeper);
+            self::assertSame('', $process->getErrorOutput(), 'a stop is not an error');
+        } finally {
+            $process->stop(1);
+        }
     }
 
     public function testTheStepsAroundABuildRunBeforeAndAfterIt(): void

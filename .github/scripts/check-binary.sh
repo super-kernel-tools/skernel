@@ -56,6 +56,17 @@ printf '{"package": {"output": "%s"}}\n' "$work/app-binary" >"$work/app/skernel.
 mkdir "$work/bin"
 ln -s "$binary" "$work/bin/skernel"
 PATH="$work/bin:$PATH" "$binary" test -d "$work/app"
+
+# php runs the project's managed PHP, which has the extensions of the project, and without a terminal it hands on what
+# is redirected into SKERNEL, as a workflow uses it.
+loaded=$("$binary" php -d "$work/app" -- -r 'echo extension_loaded("swoole") ? "swoole" : "no swoole";')
+printf '<?php echo PHP_SAPI;' >"$work/sapi.php"
+sapi=$("$binary" php -d "$work/app" <"$work/sapi.php")
+if [ "$loaded" != swoole ] || [ "$sapi" != cli ]; then
+    echo "skernel php ran a PHP with $loaded that read a redirected script as '$sapi'." >&2
+    exit 1
+fi
+
 "$binary" package -d "$work/app"
 
 mkdir "$work/elsewhere"
