@@ -140,7 +140,7 @@ final class ComposerCommandTest extends TestCase
     {
         $this->write($this->project . '/skernel.json', '{}');
         $home = $this->directory . '/home';
-        $composer = $home . '/tools/composer/2.11.1/composer.phar';
+        $composer = $home . '/tools/composer/2.11.4/composer.phar';
         $this->write($composer, '');
         $this->write($home . '/cache/php-releases.json', (string) json_encode([
             '8.4' => [
