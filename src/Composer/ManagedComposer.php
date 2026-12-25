@@ -24,11 +24,11 @@ use function sprintf;
  */
 final readonly class ManagedComposer
 {
-    private const string VERSION = '2.11.1';
+    private const string VERSION = '2.11.4';
 
     private const string RELEASES = 'https://getcomposer.org/download/%s/composer.phar';
 
-    private const string SHA256 = '6f1b891e1d4927d62740276c540fb490e47689e19e102c49e8da849794882f8c';
+    private const string SHA256 = '564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de';
 
     /** The PHP branch that runs Composer, which is the one SuperKernel requires */
     private const string PHP = '8.4';

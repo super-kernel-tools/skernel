@@ -141,8 +141,8 @@ final class ComposerLocatorTest extends ToolchainTestCase
     public function testUsesItsOwnComposerWhenNoneIsFound(): void
     {
         $this->executable($this->home . '/path/composer', 'exit 1');
-        $composer = $this->home . '/tools/composer/2.11.1/composer.phar';
-        self::assertTrue(mkdir($this->home . '/tools/composer/2.11.1', 0o700, true));
+        $composer = $this->home . '/tools/composer/2.11.4/composer.phar';
+        self::assertTrue(mkdir($this->home . '/tools/composer/2.11.4', 0o700, true));
         self::assertTrue(touch($composer));
         self::assertTrue(mkdir($this->home . '/cache', 0o700));
         self::assertNotFalse(file_put_contents($this->home . '/cache/php-releases.json', (string) json_encode([
@@ -173,7 +173,7 @@ final class ComposerLocatorTest extends ToolchainTestCase
             $composer,
         ], $this->locator()->command(null, false, $output));
         self::assertSame(
-            "No working Composer 2 on PHP 8.4 or later was found; using Composer 2.11.1 in the SKERNEL home.\n",
+            "No working Composer 2 on PHP 8.4 or later was found; using Composer 2.11.4 in the SKERNEL home.\n",
             $output->fetch(),
         );
     }
