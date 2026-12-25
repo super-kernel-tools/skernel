@@ -208,10 +208,16 @@ static-php-cli 只用扩展必不可少的库来构建它，这让两个扩展�
 Linking PHP 8.4.29 for linux-x86_64 with the extensions phar, tokenizer, and with zlib, which they need, from the parts that a build on this machine kept.
 ```
 
-一套零件可以用于同一平台、同一 PHP 版本，并且 SKERNEL 会用相同工具链、构建选项和补丁去构建的运行时，前提是它包含每个所需的扩展，且扩展版本与构建这个运行时时会用的版本相同：`ext-swoole` 和 `ext-redis` 是 SKERNEL 选定的 PECL 版本，其他扩展则是项目安装接受的版本。有多套零件可用时，选用扩展最少的那一套。链接出的 PHP 包含所需的扩展以及它们依赖的扩展，与构建它们时一样：例如 `swoole` 会带上 `curl`、`openssl` 和 `sockets`。使用之前，它要通过与构建结果相同的检查。在 macOS 上，Zig 链接时使用零件中附带的系统库存根，所以链接既不需要 Xcode，也不需要它的命令行工具。Zig 在一台机器上第一次链接时会做一次准备：
+一套零件可以用于同一平台、同一 PHP 版本，并且 SKERNEL 会用相同工具链、构建选项和补丁去构建的运行时，前提是它包含每个所需的扩展，且扩展版本与构建这个运行时时会用的版本相同：`ext-swoole` 和 `ext-redis` 是 SKERNEL 选定的 PECL 版本，其他扩展则是项目安装接受的版本。有多套零件可用时，选用扩展最少的那一套。链接出的 PHP 包含所需的扩展以及它们依赖的扩展，与构建它们时一样：例如 `swoole` 会带上 `curl`、`openssl` 和 `sockets`。使用之前，它要通过与构建结果相同的检查，每个零件也要与零件集记录的摘要一致。在 macOS 上，Zig 链接时使用零件中附带的系统库存根，所以链接既不需要 Xcode，也不需要它的命令行工具。Zig 在一台机器上第一次链接时会做一次准备：
 
 ```text
 Zig prepares itself for this machine once, which takes up to a minute.
+```
+
+一套零件链接不出这个运行时，SKERNEL 会说明原因，然后当作没有零件继续：
+
+```text
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/759be2d2556a398c/e294ed588299c85e does not match its digest.
 ```
 
 保留零件需要 `nm` 和 `strip`，它们随构建所需的 C 编译器一起提供：Linux 上来自 binutils，Mac 上来自命令行工具。缺少它们，或者目标文件无法读取时，构建出的运行时照常使用，SKERNEL 会说明为什么没有保留零件：

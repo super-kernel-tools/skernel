@@ -33,8 +33,8 @@ use const PATH_SEPARATOR;
  * Provides the managed static PHP CLI and micro runtime of a PHP version and extension set.
  *
  * A missing runtime is linked from a set of parts that a build on this machine kept, when one serves it, see
- * PartsRuntime. Otherwise it is installed prebuilt when the project allows it and one is published, or else built
- * with static-php-cli in its own job below `work/` and published to
+ * PartsRuntime; a link that fails is reported and passed over. Otherwise it is installed prebuilt when the project
+ * allows it and one is published, or else built with static-php-cli in its own job below `work/` and published to
  * `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is removed after success and kept
  * for inspection after a failure. The build completes the extensions that static-php-cli would otherwise build bare,
  * see ExtensionFeatures, and its objects are kept as a set of parts, see PartsExporter.
@@ -76,11 +76,10 @@ final readonly class RuntimeProvider
      * @param string $version  An exact PHP version
      * @param bool   $prebuilt Whether a missing runtime may be installed prebuilt instead of being built here
      *
-     * @throws RuntimeException When no accepted extension version can be selected, a set of parts of this machine
-     *                          cannot be linked, a published prebuilt runtime cannot be installed, static-php-cli
-     *                          cannot download or build the runtime, it has an extension version the project does
-     *                          not accept, reads a php.ini, or lacks a feature of an extension, or it cannot be
-     *                          published
+     * @throws RuntimeException When no accepted extension version can be selected, a published prebuilt runtime
+     *                          cannot be installed, static-php-cli cannot download or build the runtime, it has an
+     *                          extension version the project does not accept, reads a php.ini, or lacks a feature
+     *                          of an extension, or it cannot be published
      * @throws StoppedException When SIGINT or SIGTERM stopped a tool that provides the runtime
      */
     public function provide(
@@ -104,8 +103,17 @@ final readonly class RuntimeProvider
         $recipe = $this->recipe();
         $selected = $this->extensionVersions->select($extensions, $output);
 
-        if ($this->parts->install($runtime, $recipe, $extensions, $selected, $output)) {
-            return $runtime;
+        // The parts are a cache of this machine: when they cannot link the runtime, it comes as if there were none.
+        try {
+            if ($this->parts->install($runtime, $recipe, $extensions, $selected, $output)) {
+                return $runtime;
+            }
+        } catch (RuntimeException $exception) {
+            $output->writeln(sprintf(
+                '<comment>The parts of this machine could not link PHP %s: %s</comment>',
+                OutputFormatter::escape($version),
+                OutputFormatter::escape($exception->getMessage()),
+            ));
         }
 
         if ($prebuilt && $this->prebuiltRuntime->install($runtime, $extensions, $output)) {

@@ -69,14 +69,15 @@ final readonly class BuildCommands
                 throw new RuntimeException(sprintf('The build did not record its make call for %s.', $program));
             }
 
-            // The variables of the build's own call, without its parallel jobs and its target.
+            // Only the variables of the build's own call, without its options, such as its parallel jobs, and its
+            // target.
             return $run([
                 'make',
                 '-n',
                 ...$options,
                 ...array_values(array_filter(
-                    array_slice(explode("\0", rtrim($recorded, "\0")), 0, -1),
-                    static fn(string $argument): bool => 1 !== preg_match('/\A-j[0-9]*\z/', $argument),
+                    explode("\0", rtrim($recorded, "\0")),
+                    static fn(string $argument): bool => 1 === preg_match('/\A[A-Za-z_][A-Za-z0-9_]*=/', $argument),
                 )),
                 $target,
             ]);

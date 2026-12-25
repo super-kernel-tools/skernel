@@ -57,6 +57,10 @@ mkdir "$work/bin"
 ln -s "$binary" "$work/bin/skernel"
 PATH="$work/bin:$PATH" "$binary" test -d "$work/app"
 
+# A runtime that test built here keeps its objects as parts, a set with swoole.
+home=${SKERNEL_HOME:-$HOME/.skernel}
+kept=$(grep -l '"swoole"' "$home"/parts/*/*/*/*/index.json 2>/dev/null || true)
+
 # php runs the project's managed PHP, which has the extensions of the project, and without a terminal it hands on what
 # is redirected into SKERNEL, as a workflow uses it.
 loaded=$("$binary" php -d "$work/app" -- -r 'echo extension_loaded("swoole") ? "swoole" : "no swoole";')
@@ -69,13 +73,12 @@ fi
 
 "$binary" package -d "$work/app"
 
-# A runtime that test built here keeps its objects as parts, and package then links the runtime without the
-# development requirements from them instead of building it.
-home=${SKERNEL_HOME:-$HOME/.skernel}
-if grep -l '"swoole"' "$home"/parts/*/*/*/*/index.json >/dev/null 2>&1; then
+# When test kept parts, package links the runtime without the development requirements from them instead of building
+# it or downloading it.
+if [ -n "$kept" ]; then
     linked=$(grep -l '"parts":' "$home"/runtimes/*/*/*/manifest.json 2>/dev/null || true)
     if [ -z "$linked" ]; then
-        echo "A build kept its parts, but package linked no runtime from them." >&2
+        echo "test kept the parts $kept, but package linked no runtime from them." >&2
         exit 1
     fi
     echo "Linked from parts: $linked"

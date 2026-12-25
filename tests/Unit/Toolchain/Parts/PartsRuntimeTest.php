@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Tests\Unit\Toolchain\Parts;
 
+use Src\Tests\Support\PartsSetStandIn;
 use Src\Tests\Unit\Toolchain\ToolchainTestCase;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
@@ -18,11 +19,8 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 use function dirname;
 use function file_get_contents;
-use function file_put_contents;
 use function is_array;
 use function json_decode;
-use function json_encode;
-use function mkdir;
 
 /**
  * Links runtimes from sets of parts that the test writes, with a Zig that writes a PHP which reports the version of
@@ -192,18 +190,8 @@ final class PartsRuntimeTest extends ToolchainTestCase
      */
     private function set(string $name, array $extensions, int $format = PartsExporter::FORMAT): void
     {
-        $directory = new PartsExporter(
-            new Home(),
-            $this->staticPhpCli,
-        )->directory('8.4.29', self::RECIPE) . '/' . $name;
-        self::assertTrue(mkdir($directory, 0o700, true));
-        $needs = [
-            'core' => [
-                'extensions' => [],
-                'libraries'  => [],
-                'system'     => [],
-            ],
-        ];
+        $parts = new PartsExporter(new Home(), $this->staticPhpCli)->directory('8.4.29', self::RECIPE);
+        $needs = [];
         $objects = [];
 
         foreach ($extensions as $extension => $version) {
@@ -224,29 +212,12 @@ final class PartsRuntimeTest extends ToolchainTestCase
             ];
         }
 
-        file_put_contents($directory . '/index.json', (string) json_encode([
-            'format'   => $format,
-            'php'      => '8.4.29',
-            'platform' => Platform::current(),
-            'target'   => 'x86_64-linux-musl',
-            'programs' => [
-                'cli' => [
-                    'flags'     => [],
-                    'libraries' => [],
-                ],
-                'micro' => [
-                    'flags'     => [],
-                    'libraries' => [],
-                ],
-            ],
-            'objects'       => $objects,
-            'table'         => [],
-            'loader'        => false,
-            'stubs'         => [],
-            'extensions'    => $extensions,
-            'needs'         => $needs,
-            'library-needs' => [],
-        ]));
+        PartsSetStandIn::write($parts . '/' . $name, [
+            'format'     => $format,
+            'objects'    => $objects,
+            'extensions' => $extensions,
+            'needs'      => $needs,
+        ]);
     }
 
     /** A Zig whose link writes a PHP that reports swoole 6.2.4, no configuration, and every function */

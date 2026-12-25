@@ -17,8 +17,10 @@ use function array_slice;
 use function array_values;
 use function count;
 use function file_put_contents;
+use function hash_file;
 use function implode;
 use function in_array;
+use function is_file;
 use function preg_split;
 use function sprintf;
 use function str_contains;
@@ -118,14 +120,50 @@ final class PartsLinker
                 in_array($program, $entry['programs'], true)
                 && ('core' === $entry['group'] || isset($selected[$entry['group']]))
             ) {
-                $objects[] = $set->directory . '/' . (isset($entry['variants'])
+                $objects[] = isset($entry['variants'])
                     ? substr($entry['file'], 0, -2) . '.' . $program . '.o'
-                    : $entry['file']);
+                    : $entry['file'];
             }
         }
 
         $flags = $index['programs'][$program]['flags'];
-        $libraries = array_flip($closure['libraries']);
+        $needed = array_flip($closure['libraries']);
+        $libraries = [];
+
+        foreach ($index['programs'][$program]['libraries'] as $name) {
+            if (isset($needed[$name])) {
+                $libraries[] = 'lib/' . $name;
+            }
+        }
+
+        $stubs = [];
+
+        foreach ($closure['system'] as $library) {
+            if (isset($index['stubs'][$library])) {
+                $stubs[] = $index['stubs'][$library];
+            }
+        }
+
+        // A part that no longer matches its digest is never linked.
+        foreach ([
+            ...$objects,
+            ...$libraries,
+            ...$stubs,
+        ] as $part) {
+            $digest = is_file(
+                $set->directory . '/' . $part,
+            ) ? hash_file('sha256', $set->directory . '/' . $part) : null;
+
+            if (null === $digest || $digest !== ($index['sha256'][$part] ?? null)) {
+                throw new RuntimeException(sprintf(
+                    'The part %s in %s does not match its digest.',
+                    $part,
+                    $set->directory,
+                ));
+            }
+        }
+
+        $absolute = static fn(string $part): string => $set->directory . '/' . $part;
         $macos = str_contains($index['target'], '-macos');
         $commands = [
             [
@@ -151,23 +189,11 @@ final class PartsLinker
                 ...$macos ? [] : [
                     '-s',
                 ],
-                ...$objects,
+                ...array_map($absolute, $objects),
                 $work . '/table.o',
-                ...array_map(
-                    static fn(string $name): string => $set->directory . '/lib/' . $name,
-                    array_values(array_filter(
-                        $index['programs'][$program]['libraries'],
-                        static fn(string $name): bool => isset($libraries[$name]),
-                    )),
-                ),
+                ...array_map($absolute, $libraries),
                 ...array_filter($flags, static fn(string $flag): bool => str_starts_with($flag, '-l')),
-                ...array_map(
-                    static fn(string $library): string => $set->directory . '/' . $index['stubs'][$library],
-                    array_values(array_filter(
-                        $closure['system'],
-                        static fn(string $library): bool => isset($index['stubs'][$library]),
-                    )),
-                ),
+                ...array_map($absolute, $stubs),
                 '-o',
                 $file,
             ],

@@ -38,7 +38,7 @@ final class BuildCommandsTest extends ToolchainTestCase
         self::assertTrue(mkdir($sources . '/sapi/cli', 0o700, true));
         self::assertTrue(mkdir(dirname(MakeRecorder::call($this->job, 'cli')), 0o700, true));
         file_put_contents($sources . '/sapi/cli/php', 'installed already');
-        file_put_contents(MakeRecorder::call($this->job, 'cli'), "-j8\0EXTRA_CFLAGS=-Os -g\0cli\0");
+        file_put_contents(MakeRecorder::call($this->job, 'cli'), "-j\08\0EXTRA_CFLAGS=-Os -g\0cli\0");
         file_put_contents(MakeRecorder::call($this->job, 'micro'), "-j8\0EXTRA_CFLAGS=-Os -g\0micro\0");
         $this->executable($sources . '/libtool', 'case "$*" in '
             . '"-n --tag=CC --mode=link zig-cc -Os main/main.lo -o sapi/cli/php") '

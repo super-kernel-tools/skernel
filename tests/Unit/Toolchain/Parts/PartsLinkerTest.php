@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Tests\Unit\Toolchain\Parts;
 
+use Src\Tests\Support\PartsSetStandIn;
 use Src\Tests\Unit\Toolchain\ToolchainTestCase;
 use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Parts\PartsLinker;
@@ -137,11 +138,46 @@ final class PartsLinkerTest extends ToolchainTestCase
         ], 'cli', $this->home . '/php', $this->zig(), $this->work());
     }
 
+    public function testLinksNoPartThatDoesNotMatchItsDigest(): void
+    {
+        $set = $this->set('x86_64-linux-musl');
+        file_put_contents($set->directory . '/ext/swoole/0004-swoole.o', 'changed');
+
+        try {
+            PartsLinker::link($set, [
+                'swoole',
+            ], 'cli', $this->home . '/php', $this->zig(), $this->work());
+            self::fail('A part that does not match its digest was linked.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'The part ext/swoole/0004-swoole.o in ' . $set->directory . ' does not match its digest.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->home . '/zig.log');
+    }
+
+    public function testReadsNoSetWhoseIndexLacksWhatALinkReads(): void
+    {
+        $set = $this->set('x86_64-linux-musl');
+        $index = $set->index;
+        unset($index['target']);
+        file_put_contents($set->directory . '/index.json', (string) json_encode($index));
+
+        self::assertNull(PartsSet::read($set->directory));
+
+        $index = $set->index;
+        $index['objects'][0]['programs'] = 'cli';
+        file_put_contents($set->directory . '/index.json', (string) json_encode($index));
+
+        self::assertNull(PartsSet::read($set->directory));
+    }
+
     /** Writes a set whose index names a core, five extensions, and the libraries that they need */
     private function set(string $target): PartsSet
     {
         $directory = $this->home . '/parts/set';
-        self::assertTrue(mkdir($directory, 0o700, true));
         $objects = [
             [
                 'core/0000-main.o',
@@ -367,7 +403,7 @@ final class PartsLinkerTest extends ToolchainTestCase
             ];
         }
 
-        file_put_contents($directory . '/index.json', (string) json_encode($index));
+        PartsSetStandIn::write($directory, $index);
         $set = PartsSet::read($directory);
         self::assertNotNull($set);
 

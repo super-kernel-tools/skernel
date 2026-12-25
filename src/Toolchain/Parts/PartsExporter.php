@@ -139,14 +139,13 @@ final readonly class PartsExporter
         }
 
         $sources = $job . '/source/php-src';
-        $zig = $this->staticPhpCli->zig($job, $output);
+        // A Linux build compiled with Zig, whose tools its commands run again; on macOS they are the system's.
         $linuxTarget = $this->staticPhpCli->target();
-        $environment = [
+        $zig = null === $linuxTarget ? null : $this->staticPhpCli->zig($job, $output);
+        $environment = null === $zig ? [] : [
             ...$zig->environment,
-            'PATH' => dirname($zig->executable) . PATH_SEPARATOR . getenv('PATH'),
-            ...(null === $linuxTarget ? [] : [
-                'SPC_TARGET' => $linuxTarget,
-            ]),
+            'PATH'       => dirname($zig->executable) . PATH_SEPARATOR . getenv('PATH'),
+            'SPC_TARGET' => $linuxTarget,
         ];
         $commands = BuildCommands::read($job, $environment);
         $staged = $job . '/parts';
@@ -275,7 +274,7 @@ final readonly class PartsExporter
         // Zig's own compiler takes the place of static-php-cli's wrapper, which needs the build's environment.
         $compiler = $commands->compiler;
 
-        if (null !== $linuxTarget && 'zig-cc' === basename($compiler[0])) {
+        if (null !== $zig && 'zig-cc' === basename($compiler[0])) {
             $compiler = [
                 $zig->executable,
                 'cc',

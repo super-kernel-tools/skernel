@@ -89,7 +89,11 @@ final readonly class MachO
 
             return $record;
         };
-        $string = static function (int $offset) use ($data): string {
+        $string = static function (int $offset) use ($data, $path): string {
+            if (0 > $offset || $offset >= strlen($data)) {
+                throw new RuntimeException(sprintf('%s names a symbol after its end.', $path));
+            }
+
             $end = strpos($data, "\0", $offset);
 
             return false === $end ? substr($data, $offset) : substr($data, $offset, $end - $offset);
@@ -197,12 +201,19 @@ final readonly class MachO
                 $end = $position + $length;
                 $ordinal = 0;
                 $symbol = '';
-                $uleb = static function () use ($data, &$position): int {
+                $byteAt = static function (int $at) use ($data, $path): int {
+                    if (0 > $at || $at >= strlen($data)) {
+                        throw new RuntimeException(sprintf('%s ends inside its binding information.', $path));
+                    }
+
+                    return ord($data[$at]);
+                };
+                $uleb = static function () use ($byteAt, &$position): int {
                     $result = 0;
                     $shift = 0;
 
                     do {
-                        $byte = ord($data[$position++]);
+                        $byte = $byteAt($position++);
                         $result |= ($byte & 0x7F) << $shift;
                         $shift += 7;
                     } while (0 !== ($byte & 0x80));
@@ -211,7 +222,7 @@ final readonly class MachO
                 };
 
                 while ($position < $end) {
-                    $byte = ord($data[$position++]);
+                    $byte = $byteAt($position++);
                     $opcode = $byte & 0xF0;
                     $immediate = $byte & 0x0F;
 

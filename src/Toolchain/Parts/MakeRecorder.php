@@ -20,7 +20,8 @@ use function strtr;
  * static-php-cli builds the CLI and then micro in one source tree and changes some sources in between, so the micro
  * build compiles their objects again. Before PHP's make for micro starts, this make copies every object of the tree;
  * it also records the arguments of PHP's make for each program, from which the commands of the links are read. Every
- * call runs the system's make unchanged.
+ * call runs the system's make unchanged, also when the copy or the record fails, which only leaves the build without
+ * parts.
  *
  * @internal
  */
@@ -29,18 +30,23 @@ final class MakeRecorder
     private const string SCRIPT = <<<'SH'
         #!/bin/sh
         # Written by SKERNEL for one build: keeps the objects of PHP's CLI build before static-php-cli builds micro in
-        # the same tree, and records the arguments of PHP's make for each program.
+        # the same tree, and records the arguments of PHP's make for each program. Neither may fail the build: what
+        # cannot be kept is left out, and SKERNEL keeps no parts then.
         for last in "$@"; do :; done
         if [ -f main/php.h ] && [ -f Makefile ]; then
             case "$last" in
                 cli | micro)
-                    printf '%s\0' "$@" > @CALLS@/"$last" || exit 1
+                    printf '%s\0' "$@" > @CALLS@/"$last" || rm -f @CALLS@/"$last"
                     ;;
             esac
             if [ "$last" = micro ] && [ -f sapi/cli/php ] && [ ! -d @OBJECTS@ ]; then
-                rm -rf @OBJECTS@.part && mkdir -p @OBJECTS@.part \
-                    && find . -name '*.o' | tar -cf - -T - | tar -xf - -C @OBJECTS@.part \
-                    && mv @OBJECTS@.part @OBJECTS@ || exit 1
+                rm -rf @OBJECTS@.part
+                if mkdir -p @OBJECTS@.part \
+                    && find . -name '*.o' | tar -cf - -T - | tar -xf - -C @OBJECTS@.part; then
+                    mv @OBJECTS@.part @OBJECTS@ || rm -rf @OBJECTS@.part
+                else
+                    rm -rf @OBJECTS@.part
+                fi
             fi
         fi
         exec @MAKE@ "$@"

@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Src\Tests\Unit\Toolchain;
 
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use Src\Tests\Support\PartsSetStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Src\Toolchain\MicroOffsetPatch;
 use Src\Toolchain\OpcacheTablePatch;
-use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
@@ -122,36 +122,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
     {
         $this->build('6.2.4');
         $provider = $this->provider();
-        $directory = $this->home . '/parts/' . Platform::current() . '/php-8.4.27/' . $provider->recipe() . '/set';
-        self::assertTrue(mkdir($directory, 0o700, true));
-        self::assertNotFalse(file_put_contents($directory . '/index.json', (string) json_encode([
-            'format'   => PartsExporter::FORMAT,
-            'php'      => '8.4.27',
-            'platform' => Platform::current(),
-            'target'   => 'x86_64-linux-musl',
-            'programs' => [
-                'cli' => [
-                    'flags'     => [],
-                    'libraries' => [],
-                ],
-                'micro' => [
-                    'flags'     => [],
-                    'libraries' => [],
-                ],
-            ],
-            'objects'    => [],
-            'table'      => [],
-            'extensions' => [
-                'phar'      => '8.4.27',
-                'tokenizer' => '8.4.27',
-            ],
-            'needs' => [
-                'core'      => [],
-                'phar'      => [],
-                'tokenizer' => [],
-            ],
-            'library-needs' => [],
-        ])));
+        $this->partsOfPhar($provider);
         $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
             . 'version) echo 0.17.1;; '
             . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
@@ -168,6 +139,30 @@ final class RuntimeProviderTest extends ToolchainTestCase
         );
         self::assertFileExists($runtime->php);
         self::assertFileDoesNotExist($this->home . '/spc.log');
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsARuntimeThatThePartsOfThisMachineCannotLink(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $this->partsOfPhar($provider);
+        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+            . 'version) echo 0.17.1;; '
+            . 'cc) echo "error: unable to find a part" >&2; exit 1;; esac');
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), false, $output);
+
+        self::assertStringContainsString(
+            'The parts of this machine could not link PHP 8.4.27: Zig could not link the CLI of PHP 8.4.27 from its '
+            . "parts (exit status 1): error: unable to find a part\n",
+            $output->fetch(),
+        );
+        self::assertFileExists($this->home . '/spc.log');
+        self::assertFileExists($runtime->php);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -444,6 +439,25 @@ final class RuntimeProviderTest extends ToolchainTestCase
         }
 
         return $lines;
+    }
+
+    /** Writes a set of parts of PHP 8.4.27 with phar and tokenizer, whose recipe is the provider's */
+    private function partsOfPhar(RuntimeProvider $provider): void
+    {
+        PartsSetStandIn::write(
+            $this->home . '/parts/' . Platform::current() . '/php-8.4.27/' . $provider->recipe() . '/set',
+            [
+                'php'        => '8.4.27',
+                'extensions' => [
+                    'phar'      => '8.4.27',
+                    'tokenizer' => '8.4.27',
+                ],
+                'needs' => [
+                    'phar'      => [],
+                    'tokenizer' => [],
+                ],
+            ],
+        );
     }
 
     private function provider(): RuntimeProvider

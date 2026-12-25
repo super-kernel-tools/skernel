@@ -63,6 +63,27 @@ final class MakeRecorderTest extends ToolchainTestCase
         );
     }
 
+    public function testBuildsOnWhenTheObjectsCannotBeKept(): void
+    {
+        $job = $this->home . '/work/job';
+        $sources = $job . '/source/php-src';
+        self::assertTrue(mkdir($sources . '/sapi/cli', 0o700, true));
+        self::assertTrue(mkdir($sources . '/main', 0o700, true));
+        file_put_contents($sources . '/main/php.h', '');
+        file_put_contents($sources . '/Makefile', '');
+        file_put_contents($sources . '/sapi/cli/php', 'cli');
+        $directory = MakeRecorder::write($job);
+        self::assertIsString($directory);
+        // A file where the directory of the objects belongs makes their copy fail.
+        file_put_contents($job . '/objects', '');
+
+        $this->make($directory, $sources, 'micro');
+
+        self::assertDirectoryDoesNotExist(MakeRecorder::objects($job));
+        self::assertDirectoryDoesNotExist(MakeRecorder::objects($job) . '.part');
+        self::assertSame("-j4 EXTRA_CFLAGS=-Os -g micro\n", file_get_contents($this->home . '/make.log'));
+    }
+
     public function testRecordsNothingOfAnotherTree(): void
     {
         $job = $this->home . '/work/job';

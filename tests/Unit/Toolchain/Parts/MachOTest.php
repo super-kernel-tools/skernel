@@ -15,6 +15,7 @@ use function implode;
 use function pack;
 use function str_pad;
 use function strlen;
+use function substr;
 use function unpack;
 
 /**
@@ -94,6 +95,21 @@ final class MachOTest extends ToolchainTestCase
                 '__ZdlPv',
             ],
         ], $program->imports);
+    }
+
+    public function testRefusesBindingInformationThatRunsPastTheEnd(): void
+    {
+        // A bind range that the file does not hold.
+        $binds = "\x11" . "\x40_free\0" . "\x90" . "\x00";
+        $file = $this->program(self::X86_64, [
+            $this->dylib('/usr/lib/libSystem.B.dylib', 0x05470000),
+            pack('V12', 0x80000022, 48, 0, 0, 0, strlen($binds) + 64, 0, 0, strlen($binds), 0, 0, 0),
+        ], substr($binds, 0, -1) . "\x20", true);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs($file . ' ends inside its binding information.');
+
+        MachO::read($file);
     }
 
     public function testReadsTheSystemVersionOfAnObject(): void

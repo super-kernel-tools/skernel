@@ -208,10 +208,16 @@ A build on the machine keeps its objects as a set of parts: PHP's core, each ext
 Linking PHP 8.4.29 for linux-x86_64 with the extensions phar, tokenizer, and with zlib, which they need, from the parts that a build on this machine kept.
 ```
 
-A set serves a runtime of its platform and PHP version that SKERNEL would build with the same toolchain, build options, and patches, when it has every required extension at the version that the runtime would be built with: the PECL release that SKERNEL selects for `ext-swoole` or `ext-redis`, and for any other extension a version that the installation accepts. Of the sets that serve, the one with the fewest extensions is used. The linked PHP has the required extensions and those that they need, as a build of them has: `swoole` brings `curl`, `openssl`, and `sockets`, for example. It is checked as a build is before it is used. On macOS, Zig links against stubs of the system libraries that the set carries, so a link needs neither Xcode nor its command line tools. Zig prepares itself for a machine once, at its first link there:
+A set serves a runtime of its platform and PHP version that SKERNEL would build with the same toolchain, build options, and patches, when it has every required extension at the version that the runtime would be built with: the PECL release that SKERNEL selects for `ext-swoole` or `ext-redis`, and for any other extension a version that the installation accepts. Of the sets that serve, the one with the fewest extensions is used. The linked PHP has the required extensions and those that they need, as a build of them has: `swoole` brings `curl`, `openssl`, and `sockets`, for example. It is checked as a build is before it is used, and every part is checked against the digest that the set recorded. On macOS, Zig links against stubs of the system libraries that the set carries, so a link needs neither Xcode nor its command line tools. Zig prepares itself for a machine once, at its first link there:
 
 ```text
 Zig prepares itself for this machine once, which takes up to a minute.
+```
+
+When a set cannot link the runtime, SKERNEL says why and goes on as if there were no parts:
+
+```text
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/759be2d2556a398c/e294ed588299c85e does not match its digest.
 ```
 
 Keeping the parts needs `nm` and `strip`, which come with the C compiler that a build needs: binutils on Linux and the command line tools on a Mac. Without them, or when the objects cannot be read, the built runtime is used all the same, and SKERNEL says why no parts were kept:

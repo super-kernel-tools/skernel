@@ -4,89 +4,56 @@ declare(strict_types=1);
 
 namespace Src\Toolchain;
 
-use PharData;
-use Src\Filesystem\Directory;
 use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
-use Throwable;
 
 use function array_map;
-use function chmod;
 use function count;
 use function explode;
 use function is_executable;
-use function is_file;
 use function preg_replace;
 use function preg_split;
-use function rename;
 use function sprintf;
-use function str_ends_with;
 use function str_starts_with;
 use function strlen;
 use function substr;
 use function trim;
-use function uniqid;
-use function unlink;
 
 /**
- * Runs the pinned static-php-cli release, downloading and verifying its self-contained binary on first use.
+ * Runs the pinned static-php-cli release, whose self-contained binary StaticPhpCliBinary installs on first use.
  *
- * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. Before the
- * first run it installs the pinned Zig release into its package root, see ZigRelease. On Linux it builds statically
- * linked musl binaries for the architecture's baseline CPU with that Zig, so no system toolchain has to be installed
- * with sudo; on every platform the Zig links PHP from parts. static-php-cli also installs its own pkg-config there, as
- * its doctor command would; SKERNEL never runs that command, which may try to install system packages with sudo.
+ * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. On Linux it
+ * builds statically linked musl binaries for the architecture's baseline CPU with the pinned Zig release, see
+ * ZigRelease, which it installs before the first run, so no system toolchain has to be installed with sudo. The same
+ * Zig links PHP from parts on every platform, and is installed there when a link needs it. static-php-cli also
+ * installs its own pkg-config, as its doctor command would; SKERNEL never runs that command, which may try to install
+ * system packages with sudo.
  */
 final readonly class StaticPhpCli
 {
-    private const string VERSION = '2.8.5';
-
-    private const string RELEASES = 'https://github.com/crazywhalecc/static-php-cli/releases/download/';
-
-    /** @var array<string, array{string, string}> Release asset and SHA-256 digest by platform */
-    private const array ASSETS = [
-        'linux-aarch64' => [
-            'spc-linux-aarch64.tar.gz',
-            '675a3840dcdc4ed041fe20eaa54310ce019a9984c1c03951df9ec66df5795213',
-        ],
-        'linux-x86_64' => [
-            'spc-linux-x86_64.tar.gz',
-            '523ba4279c54c7a377156c0dd3a36adf92ee64b01e9a7f5e9e2ec084b8e458e5',
-        ],
-        'macos-aarch64' => [
-            'spc-macos-aarch64.tar.gz',
-            'acf2f25d56d0cbf8e65aa82e5054fef555f7be7c5c38046c6e0819f266d83225',
-        ],
-        'macos-x86_64' => [
-            'spc-macos-x86_64.tar.gz',
-            'e8b798048f62ca4960764196543b60ae703f7174aa418824cf542aeec1d2cd6a',
-        ],
-        'windows-x86_64' => [
-            'spc-windows-x64.exe',
-            '425b54ab857e21409c1fd9b818899ffebabd1e2817ef0a0ed5ae8a3d9f5b463b',
-        ],
-    ];
+    private StaticPhpCliBinary $binary;
 
     private ZigRelease $zig;
 
     public function __construct(private Home $home, ZigMirrors $zigMirrors)
     {
+        $this->binary = new StaticPhpCliBinary($home);
         $this->zig = new ZigRelease($home, $zigMirrors);
     }
 
     public function version(): string
     {
-        return self::VERSION;
+        return $this->binary->version();
     }
 
     /** Identifies the releases that build a runtime, which a change of either must rebuild */
     public function toolchain(): string
     {
-        return self::VERSION . ' zig-' . $this->zig->version();
+        return $this->binary->version() . ' zig-' . $this->zig->version();
     }
 
     /**
@@ -135,7 +102,7 @@ final readonly class StaticPhpCli
 
             throw new RuntimeException(sprintf(
                 'static-php-cli %s does not list the dependencies of its extensions (exit status %d).',
-                self::VERSION,
+                $this->binary->version(),
                 $status,
             ));
         }
@@ -146,6 +113,8 @@ final readonly class StaticPhpCli
     /**
      * Installs static-php-cli and, through it, the pinned Zig, unless both are installed already.
      *
+     * Only a build on Linux and a link from parts use Zig, so on another platform it is installed for a link only.
+     *
      * @throws RuntimeException When the platform is unsupported, or static-php-cli or Zig cannot be installed
      * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
      */
@@ -153,53 +122,12 @@ final readonly class StaticPhpCli
     {
         $home = $this->home->directory();
         $platform = Platform::current();
-        [$asset, $digest] = self::ASSETS[$platform] ?? throw new RuntimeException(sprintf(
-            'static-php-cli %s has no release for %s.',
-            self::VERSION,
-            $platform,
-        ));
-        $directory = $home . '/tools/spc/' . self::VERSION;
-        $executable = $directory . (str_starts_with($platform, 'windows-') ? '/spc.exe' : '/spc');
+        $executable = $this->binary->install($output);
 
-        if (!is_file($executable)) {
-            $staging = $directory . '.' . uniqid('', true);
-
-            try {
-                Directory::create($staging);
-                Download::file(
-                    self::RELEASES . self::VERSION . '/' . $asset,
-                    $staging . '/' . $asset,
-                    $digest,
-                    'static-php-cli ' . self::VERSION,
-                    $output,
-                );
-
-                if (str_ends_with($asset, '.tar.gz')) {
-                    new PharData($staging . '/' . $asset)->extractTo($staging, null, true);
-                    unlink($staging . '/' . $asset);
-                } else {
-                    rename($staging . '/' . $asset, $staging . '/spc.exe');
-                }
-
-                chmod($staging . (str_starts_with($platform, 'windows-') ? '/spc.exe' : '/spc'), 0o755);
-
-                if (!@rename($staging, $directory) && !is_file($executable)) {
-                    throw new RuntimeException(sprintf('Unable to install static-php-cli into %s.', $directory));
-                }
-            } catch (RuntimeException $exception) {
-                throw $exception;
-            } catch (Throwable $throwable) {
-                throw new RuntimeException(
-                    sprintf('Unable to unpack static-php-cli %s.', self::VERSION),
-                    0,
-                    $throwable,
-                );
-            } finally {
-                Directory::remove($staging);
-            }
-        }
-
-        return $this->zig->install($executable, sprintf('static-php-cli %s', self::VERSION), $platform, $job, [
+        return $this->zig->install($executable, sprintf(
+            'static-php-cli %s',
+            $this->binary->version(),
+        ), $platform, $job, [
             'DOWNLOAD_PATH' => $home . '/downloads',
             'PKG_ROOT_PATH' => $home . '/pkgroot/' . $platform,
         ], $output);
@@ -219,25 +147,28 @@ final readonly class StaticPhpCli
      */
     public function run(array $arguments, string $job, OutputInterface $output, array $environment = []): int
     {
-        $zig = $this->zig($job, $output);
         $home = $this->home->directory();
         $platform = Platform::current();
-        $executable = $home . '/tools/spc/' . self::VERSION
-            . (str_starts_with($platform, 'windows-') ? '/spc.exe' : '/spc');
+        $target = $this->target();
+        $description = sprintf('static-php-cli %s', $this->binary->version());
         $environment = [
             'BUILD_ROOT_PATH' => $job . '/buildroot',
             'DOWNLOAD_PATH'   => $home . '/downloads',
             'PKG_ROOT_PATH'   => $home . '/pkgroot/' . $platform,
             'SOURCE_PATH'     => $job . '/source',
-            ...$zig->environment,
             ...$environment,
         ];
 
-        $target = $this->target();
-
         if (null !== $target) {
-            $environment['SPC_TARGET'] = $target;
+            // A Linux build compiles with Zig, which keeps its caches in the home.
+            $environment = [
+                ...$environment,
+                ...$this->zig($job, $output)->environment,
+                'SPC_TARGET' => $target,
+            ];
         }
+
+        $executable = $this->binary->install($output);
 
         $pkgConfig = $environment['PKG_ROOT_PATH'] . '/bin/pkg-config';
 
@@ -247,7 +178,7 @@ final readonly class StaticPhpCli
                 'install-pkg',
                 'pkg-config',
                 AnsiOption::matching($output),
-            ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
+            ], $job, $output, $description, $environment);
 
             if (0 !== $status) {
                 throw new RuntimeException(sprintf(
@@ -261,6 +192,6 @@ final readonly class StaticPhpCli
             $executable,
             ...$arguments,
             AnsiOption::matching($output),
-        ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
+        ], $job, $output, $description, $environment);
     }
 }
