@@ -10,66 +10,42 @@ use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
+use function array_map;
 use function chmod;
-use function escapeshellarg;
-use function exec;
+use function count;
+use function explode;
 use function is_executable;
 use function is_file;
+use function preg_replace;
+use function preg_split;
 use function rename;
 use function sprintf;
 use function str_ends_with;
 use function str_starts_with;
 use function strlen;
 use function substr;
+use function trim;
 use function uniqid;
 use function unlink;
 
 /**
  * Runs the pinned static-php-cli release, downloading and verifying its self-contained binary on first use.
  *
- * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. On Linux it
- * builds statically linked musl binaries for the architecture's baseline CPU with a pinned Zig release, which is
- * downloaded from a Zig community mirror or ziglang.org, verified, and installed into its package root before the first
- * run, so no system toolchain has to be installed with sudo. static-php-cli also installs its own pkg-config there,
- * as its doctor command would; SKERNEL never runs that command, which may try to install system packages with sudo.
+ * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. Before the
+ * first run it installs the pinned Zig release into its package root, see ZigRelease. On Linux it builds statically
+ * linked musl binaries for the architecture's baseline CPU with that Zig, so no system toolchain has to be installed
+ * with sudo; on every platform the Zig links PHP from parts. static-php-cli also installs its own pkg-config there, as
+ * its doctor command would; SKERNEL never runs that command, which may try to install system packages with sudo.
  */
 final readonly class StaticPhpCli
 {
     private const string VERSION = '2.8.5';
 
     private const string RELEASES = 'https://github.com/crazywhalecc/static-php-cli/releases/download/';
-
-    /**
-     * The Zig release that static-php-cli VERSION builds with. Zig 0.16 cannot build micro: its memchr reads past the
-     * end of a string, which crashes the realpath call that micro makes at startup on the path at the top of its stack.
-     */
-    private const string ZIG = '0.17.1';
-
-    /** @var array<string, array{string, string}> Zig archive and SHA-256 digest by Linux platform */
-    private const array ZIG_ASSETS = [
-        'linux-aarch64' => [
-            'zig-aarch64-linux-0.17.1.tar.xz',
-            'a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795',
-        ],
-        'linux-x86_64' => [
-            'zig-x86_64-linux-0.17.1.tar.xz',
-            '3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a',
-        ],
-    ];
-
-    /** @var list<string> The files static-php-cli requires of an installed Zig */
-    private const array ZIG_FILES = [
-        'zig',
-        'zig-cc',
-        'zig-c++',
-        'zig-ar',
-        'zig-ld.lld',
-        'zig-ranlib',
-        'zig-objcopy',
-    ];
 
     /** @var array<string, array{string, string}> Release asset and SHA-256 digest by platform */
     private const array ASSETS = [
@@ -95,8 +71,11 @@ final readonly class StaticPhpCli
         ],
     ];
 
-    public function __construct(private Home $home, private ZigMirrors $zigMirrors)
+    private ZigRelease $zig;
+
+    public function __construct(private Home $home, ZigMirrors $zigMirrors)
     {
+        $this->zig = new ZigRelease($home, $zigMirrors);
     }
 
     public function version(): string
@@ -107,21 +86,70 @@ final readonly class StaticPhpCli
     /** Identifies the releases that build a runtime, which a change of either must rebuild */
     public function toolchain(): string
     {
-        return self::VERSION . ' zig-' . self::ZIG;
+        return self::VERSION . ' zig-' . $this->zig->version();
     }
 
     /**
-     * Runs a static-php-cli command in a job directory, which also holds its sources and build output.
+     * The target that static-php-cli builds for when SKERNEL names one: on Linux a static musl program for the baseline
+     * CPU of the architecture, since a native target needs the features of the building CPU.
      *
-     * @param non-empty-list<string> $arguments
+     * @throws RuntimeException When the platform is unsupported
+     */
+    public function target(): ?string
+    {
+        $platform = Platform::current();
+
+        return str_starts_with($platform, 'linux-') ? substr($platform, strlen('linux-')) . '-linux-musl' : null;
+    }
+
+    /**
+     * Lists the extensions that static-php-cli builds beside each extension, as its own list names them.
      *
-     * @return int The exit status of static-php-cli
+     * @return array<string, list<string>> The extensions that each extension depends on, by extension
      *
-     * @throws RuntimeException When the platform is unsupported, or the binary, Zig, or pkg-config cannot be installed
-     *                          or started
+     * @throws RuntimeException When static-php-cli cannot be installed or does not list the extensions
      * @throws StoppedException When SIGINT or SIGTERM stopped static-php-cli
      */
-    public function run(array $arguments, string $job, OutputInterface $output): int
+    public function dependencies(string $job, OutputInterface $output): array
+    {
+        $listing = new BufferedOutput();
+        $status = $this->run([
+            'dev:extensions',
+            '--columns=ext-depends',
+            '--no-motd',
+        ], $job, $listing);
+        $table = $listing->fetch();
+        $dependencies = [];
+
+        // Each row of the table is a name and its dependencies, separated by commas, between box-drawing bars.
+        foreach (preg_split('/\R/', (string) preg_replace('/\e\[[0-9;]*m/', '', $table)) ?: [] as $line) {
+            $cells = array_map(trim(...), explode('│', $line));
+
+            if (4 === count($cells) && '' !== $cells[1] && 'name' !== $cells[1]) {
+                $dependencies[$cells[1]] = '' === $cells[2] ? [] : array_map(trim(...), explode(',', $cells[2]));
+            }
+        }
+
+        if (0 !== $status || [] === $dependencies) {
+            $output->write($table);
+
+            throw new RuntimeException(sprintf(
+                'static-php-cli %s does not list the dependencies of its extensions (exit status %d).',
+                self::VERSION,
+                $status,
+            ));
+        }
+
+        return $dependencies;
+    }
+
+    /**
+     * Installs static-php-cli and, through it, the pinned Zig, unless both are installed already.
+     *
+     * @throws RuntimeException When the platform is unsupported, or static-php-cli or Zig cannot be installed
+     * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
+     */
+    public function zig(string $job, OutputInterface $output): Zig
     {
         $home = $this->home->directory();
         $platform = Platform::current();
@@ -171,17 +199,44 @@ final readonly class StaticPhpCli
             }
         }
 
+        return $this->zig->install($executable, sprintf('static-php-cli %s', self::VERSION), $platform, $job, [
+            'DOWNLOAD_PATH' => $home . '/downloads',
+            'PKG_ROOT_PATH' => $home . '/pkgroot/' . $platform,
+        ], $output);
+    }
+
+    /**
+     * Runs a static-php-cli command in a job directory, which also holds its sources and build output.
+     *
+     * @param non-empty-list<string> $arguments
+     * @param array<string, string>  $environment Variables that static-php-cli gets besides its own, such as a PATH
+     *
+     * @return int The exit status of static-php-cli
+     *
+     * @throws RuntimeException When the platform is unsupported, or the binary, Zig, or pkg-config cannot be installed
+     *                          or started
+     * @throws StoppedException When SIGINT or SIGTERM stopped static-php-cli
+     */
+    public function run(array $arguments, string $job, OutputInterface $output, array $environment = []): int
+    {
+        $zig = $this->zig($job, $output);
+        $home = $this->home->directory();
+        $platform = Platform::current();
+        $executable = $home . '/tools/spc/' . self::VERSION
+            . (str_starts_with($platform, 'windows-') ? '/spc.exe' : '/spc');
         $environment = [
             'BUILD_ROOT_PATH' => $job . '/buildroot',
             'DOWNLOAD_PATH'   => $home . '/downloads',
             'PKG_ROOT_PATH'   => $home . '/pkgroot/' . $platform,
             'SOURCE_PATH'     => $job . '/source',
+            ...$zig->environment,
+            ...$environment,
         ];
 
-        if (isset(self::ZIG_ASSETS[$platform])) {
-            // An explicit architecture builds for its baseline CPU; a native target needs the features of this one.
-            $environment['SPC_TARGET'] = substr($platform, strlen('linux-')) . '-linux-musl';
-            $this->installZig($executable, $platform, $job, $environment, $output);
+        $target = $this->target();
+
+        if (null !== $target) {
+            $environment['SPC_TARGET'] = $target;
         }
 
         $pkgConfig = $environment['PKG_ROOT_PATH'] . '/bin/pkg-config';
@@ -207,64 +262,5 @@ final readonly class StaticPhpCli
             ...$arguments,
             AnsiOption::matching($output),
         ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
-    }
-
-    /**
-     * Installs the pinned Zig release into the package root through static-php-cli, which adds its compiler wrappers,
-     * unless that release is installed already.
-     *
-     * @param array<string, string> $environment
-     *
-     * @throws RuntimeException When Zig cannot be downloaded, verified, or installed
-     * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
-     */
-    private function installZig(
-        string          $executable,
-        string          $platform,
-        string          $job,
-        array           $environment,
-        OutputInterface $output,
-    ): void
-    {
-        $directory = $environment['PKG_ROOT_PATH'] . '/zig';
-        $installed = true;
-
-        foreach (self::ZIG_FILES as $file) {
-            $installed = $installed && is_file($directory . '/' . $file);
-        }
-
-        if ($installed) {
-            exec(escapeshellarg($directory . '/zig') . ' version 2>/dev/null', $version, $status);
-
-            if (0 === $status && self::ZIG === ($version[0] ?? null)) {
-                return;
-            }
-        }
-
-        [$asset, $digest] = self::ZIG_ASSETS[$platform];
-        $archive = $job . '/' . $asset;
-        $package = 'zig-' . substr($platform, strlen('linux-')) . '-linux';
-        Directory::remove($directory);
-        $this->zigMirrors->download(self::ZIG, $asset, $archive, $digest, $output);
-
-        try {
-            $status = ProcessRunner::run([
-                $executable,
-                'install-pkg',
-                $package,
-                '--custom-url=' . $package . ':file://' . $archive,
-                AnsiOption::matching($output),
-            ], $job, $output, sprintf('static-php-cli %s', self::VERSION), $environment);
-        } finally {
-            @unlink($archive);
-        }
-
-        if (0 !== $status) {
-            throw new RuntimeException(sprintf(
-                'static-php-cli could not install Zig %s (exit status %d).',
-                self::ZIG,
-                $status,
-            ));
-        }
     }
 }

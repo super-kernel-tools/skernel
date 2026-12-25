@@ -137,7 +137,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 | 键 | 使用者 | 默认值 |
 | --- | --- | --- |
 | `php` | `build`、`run`、`package`、`exec`、`php` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
-| `prebuilt` | `build`、`run`、`package`、`exec`、`php`、`composer` | `true`：SKERNEL 主目录中还没有的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
+| `prebuilt` | `build`、`run`、`package`、`exec`、`php`、`composer` | `true`：SKERNEL 主目录中还没有、也无法用其中的零件链接出的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
 | `composer` | `build`、`run`、`package`、`composer` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同；[`composer`](#composer) 使用 SKERNEL 自己的 |
 | `ini` | `build`、`run`、`package`、`exec`、`php` | 无：受管 PHP 以 PHP 的默认设置启动，见[受管 PHP](#受管-php) |
 | `commands` | `start`、`test` 以及项目声明的命令 | 无，见[项目命令](#项目命令) |
@@ -183,7 +183,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 
 SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不是系统上的 PHP。`php` 设置把版本写成 `major.minor`（例如 `8.4`）时，选用 php.net 上该分支的最新发布；写成 `major.minor.patch`（例如 `8.4.27`）时精确使用该版本。不指定版本时，SKERNEL 选用满足根包 `require.php` 的最新受支持 PHP 版本。
 
-构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们，首次使用时校验并安装到自己的主目录中。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
+构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时校验并把它安装到自己的主目录中，Zig 的缓存也放在那里。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
 
 无论机器上装了什么 PHP，受管 PHP 都不读取任何 `php.ini` 文件，也不扫描任何配置目录；SKERNEL 启动它时还会加上 `-n`，所以 `PHPRC` 或 `PHP_INI_SCAN_DIR` 指定的 `php.ini` 也不会生效。它只使用 PHP 的默认设置和项目的 `ini` 设置：`build`、`run`、`exec` 和 `php` 以 `-d name=value` 的形式传入这些设置，`package` 把它们写进独立二进制文件，因此项目在每台机器上和打包之后的行为都相同：
 
@@ -202,7 +202,25 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 
 static-php-cli 只用扩展必不可少的库来构建它，这让两个扩展少了开发者预期的功能，所以 SKERNEL 会要求把其余部分一并构建。`mbstring` 带有 `mb_ereg` 等正则表达式函数。`gd` 除 PNG、GIF 和 BMP 外，还能读写 JPEG 和 WebP，并能用 FreeType 绘制文字；不包含 AVIF。构建出的 `mbstring` 或 `gd` 缺少其中任何一项时，构建会失败，而不是继续使用。
 
-构建运行时之前，SKERNEL 先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖，以及原样、加上 `super-kernel/redis`、加上 `super-kernel/mysql` 或两者都加上的组合，还有 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链、构建选项和补丁都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
+在本机构建时，SKERNEL 会把这次构建的目标文件保留为一套零件：PHP 核心、每个扩展以及它们用到的库，均不含调试信息，一个 PHP 版本最多约 120 MB。之后某个运行时的扩展如果都在某套零件中，SKERNEL 就用 Zig 在几秒内从零件链接出它，而不必再构建：
+
+```text
+Linking PHP 8.4.29 for linux-x86_64 with the extensions phar, tokenizer, and with zlib, which they need, from the parts that a build on this machine kept.
+```
+
+一套零件可以用于同一平台、同一 PHP 版本，并且 SKERNEL 会用相同工具链、构建选项和补丁去构建的运行时，前提是它包含每个所需的扩展，且扩展版本与构建这个运行时时会用的版本相同：`ext-swoole` 和 `ext-redis` 是 SKERNEL 选定的 PECL 版本，其他扩展则是项目安装接受的版本。有多套零件可用时，选用扩展最少的那一套。链接出的 PHP 包含所需的扩展以及它们依赖的扩展，与构建它们时一样：例如 `swoole` 会带上 `curl`、`openssl` 和 `sockets`。使用之前，它要通过与构建结果相同的检查。在 macOS 上，Zig 链接时使用零件中附带的系统库存根，所以链接既不需要 Xcode，也不需要它的命令行工具。Zig 在一台机器上第一次链接时会做一次准备：
+
+```text
+Zig prepares itself for this machine once, which takes up to a minute.
+```
+
+保留零件需要 `nm` 和 `strip`，它们随构建所需的 C 编译器一起提供：Linux 上来自 binutils，Mac 上来自命令行工具。缺少它们，或者目标文件无法读取时，构建出的运行时照常使用，SKERNEL 会说明为什么没有保留零件：
+
+```text
+The objects of this build are not kept as parts: nm is not installed.
+```
+
+没有可用的零件时，SKERNEL 在构建运行时之前，先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖，以及原样、加上 `super-kernel/redis`、加上 `super-kernel/mysql` 或两者都加上的组合，还有 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链、构建选项和补丁都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
 
 ```text
 Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
@@ -220,15 +238,20 @@ No prebuilt PHP 8.4.27 runtime for linux-x86_64 with the extensions imagick, pha
 The prebuilt runtimes could not be reached: Unable to download https://github.com/super-kernel-tools/runtimes/releases/download/php-8.4.27/php-8.4.27-linux-x86_64-0123456789abcdef.tar.gz.sha256. Building PHP 8.4.27 for linux-x86_64 with the extensions imagick, phar, tokenizer with static-php-cli.
 ```
 
-把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，并且不再访问该仓库。
+把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，并且不再访问该仓库。
 
 SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中：
 
 ```text
 ~/.skernel/
 ├── cache/                       php.net and PECL release answers and Zig mirrors, refreshed daily
+│   └── zig/                     Zig's caches
 ├── downloads/                   source archives, shared by every build
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
+├── parts/<platform>/php-<version>/<recipe>/<set>/
+│   ├── index.json               what each part is and what it needs
+│   ├── core/  ext/  lib/        the objects and libraries of a build
+│   └── license/                 the licenses of the libraries
 ├── pkgroot/<platform>/          Zig and the other packages static-php-cli installs
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
 │   ├── php                      the static PHP CLI

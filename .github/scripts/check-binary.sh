@@ -2,7 +2,7 @@
 # Checks a packaged SKERNEL with an empty environment and no PHP on the PATH, then uses it to create, test, package, and
 # serve a project. test builds the project and runs its tests on the managed PHP with the project's development
 # requirements, and package uses the one without them, so both are downloaded prebuilt, or built when they are not
-# published.
+# published, in which case package links its runtime from the parts of the build.
 set -eu
 
 binary=$1
@@ -68,6 +68,18 @@ if [ "$loaded" != swoole ] || [ "$sapi" != cli ]; then
 fi
 
 "$binary" package -d "$work/app"
+
+# A runtime that test built here keeps its objects as parts, and package then links the runtime without the
+# development requirements from them instead of building it.
+home=${SKERNEL_HOME:-$HOME/.skernel}
+if grep -l '"swoole"' "$home"/parts/*/*/*/*/index.json >/dev/null 2>&1; then
+    linked=$(grep -l '"parts":' "$home"/runtimes/*/*/*/manifest.json 2>/dev/null || true)
+    if [ -z "$linked" ]; then
+        echo "A build kept its parts, but package linked no runtime from them." >&2
+        exit 1
+    fi
+    echo "Linked from parts: $linked"
+fi
 
 mkdir "$work/elsewhere"
 mv "$work/app-binary" "$work/elsewhere/app"
