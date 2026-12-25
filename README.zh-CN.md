@@ -200,6 +200,8 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 
 当项目安装通过要求或冲突限制了 `ext-swoole` 或 `ext-redis` 的版本时，SKERNEL 会构建它接受的最新 PECL 稳定版。其他扩展使用 static-php-cli 选择的版本；如果构建出的扩展版本不被项目安装接受，构建会失败，而不是继续使用。
 
+static-php-cli 只用扩展必不可少的库来构建它，这让两个扩展少了开发者预期的功能，所以 SKERNEL 会要求把其余部分一并构建。`mbstring` 带有 `mb_ereg` 等正则表达式函数。`gd` 除 PNG、GIF 和 BMP 外，还能读写 JPEG 和 WebP，并能用 FreeType 绘制文字；不包含 AVIF。构建出的 `mbstring` 或 `gd` 缺少其中任何一项时，构建会失败，而不是继续使用。
+
 构建运行时之前，SKERNEL 先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖，以及原样、加上 `super-kernel/redis`、加上 `super-kernel/mysql` 或两者都加上的组合，还有 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链、构建选项和补丁都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
 
 ```text

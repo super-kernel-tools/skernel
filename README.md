@@ -200,6 +200,8 @@ A value is a string on one line, an integer, or `true` or `false`, which become 
 
 When the installation limits the version of `ext-swoole` or `ext-redis`, through a requirement or a conflict, SKERNEL builds the latest stable PECL release that it accepts. Any other extension is built at the version static-php-cli selects, and a build that ends up with an extension version the installation does not accept fails instead of being used.
 
+static-php-cli builds an extension with only the libraries that it cannot do without, which leaves two extensions short of what a developer expects of them, so SKERNEL asks for the rest. `mbstring` has its regular expression functions, `mb_ereg` and the others. `gd` reads and writes JPEG and WebP beside PNG, GIF, and BMP, and draws text with FreeType; AVIF is not included. A build whose `mbstring` or `gd` lacks one of these fails instead of being used.
+
 Before SKERNEL builds a runtime, it looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the runtimes of a project that `new` creates, with and without its development requirements, alone and with `super-kernel/redis`, `super-kernel/mysql`, or both added, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patch of the build SKERNEL would do:
 
 ```text
