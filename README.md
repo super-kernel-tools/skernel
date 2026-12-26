@@ -219,7 +219,7 @@ Zig prepares itself for this machine once, which takes up to a minute.
 When a set cannot link the runtime, SKERNEL says why and goes on as if there were no parts:
 
 ```text
-The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/759be2d2556a398c/e294ed588299c85e does not match its digest.
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/bcc2e7643de92f12/e294ed588299c85e does not match its digest.
 ```
 
 Keeping the parts needs `nm` and `strip`, which come with the C compiler that a build needs: binutils on Linux and the command line tools on a Mac. Without them, or when the objects cannot be read, the built runtime is used all the same, and SKERNEL says why no parts were kept:
@@ -238,7 +238,7 @@ Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libx
 The first link on a machine also downloads Zig, 50 to 57 MB, or 86 to 93 MB as `.tar.gz` on Linux without `xz`, and static-php-cli, which installs it, and Zig prepares itself for the machine once; later links take seconds. The store offers the official extensions, `swoole`, and `redis`, at the versions that SKERNEL selects for a SuperKernel project, and its own README lists what it leaves out, such as `snmp`. Its parts serve a runtime as a set that a build kept serves one, and `curl` from them speaks LDAP, because the store builds it beside OpenLDAP. Each archive has to match the size and the SHA-256 digest that the index names, and each file in it the digest of the index, before it joins the set. The digests are published beside the parts, so they prove an intact download, not its origin. Once the store offers the parts, a failure to download or link them stops the command:
 
 ```text
-The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
+The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
 ```
 
 When the store offers no parts of a required extension, or not the version that the runtime takes, SKERNEL builds the runtime and keeps its parts:
@@ -251,8 +251,8 @@ The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the p
 It builds as well when the store has no parts of the PHP version and recipe, such as a PHP release that the store has not built yet, and when the store cannot be reached, naming the request that failed:
 
 ```text
-The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe 759be2d2556a398c; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
-The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe bcc2e7643de92f12; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
 With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and never contacts the parts store.

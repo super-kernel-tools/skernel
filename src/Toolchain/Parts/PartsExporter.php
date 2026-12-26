@@ -77,7 +77,7 @@ use const SORT_STRING;
 final readonly class PartsExporter
 {
     /** The format of a set's index, which a change of its layout or of the meaning of an entry raises */
-    public const int FORMAT = 1;
+    public const int FORMAT = 2;
 
     /** @var list<string> The extensions that every PHP has, whose objects belong to the core */
     private const array ALWAYS = [

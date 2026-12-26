@@ -219,7 +219,7 @@ Zig prepares itself for this machine once, which takes up to a minute.
 一套零件链接不出这个运行时，SKERNEL 会说明原因，然后当作没有零件继续：
 
 ```text
-The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/759be2d2556a398c/e294ed588299c85e does not match its digest.
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/bcc2e7643de92f12/e294ed588299c85e does not match its digest.
 ```
 
 保留零件需要 `nm` 和 `strip`，它们随构建所需的 C 编译器一起提供：Linux 上来自 binutils，Mac 上来自命令行工具。缺少它们，或者目标文件无法读取时，构建出的运行时照常使用，SKERNEL 会说明为什么没有保留零件：
@@ -238,7 +238,7 @@ Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libx
 在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig（在没有 `xz` 的 Linux 上是 86 到 93 MB 的 `.tar.gz`），以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
 
 ```text
-The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
+The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
 ```
 
 零件仓库没有某个所需扩展的零件，或者没有运行时所需的版本时，SKERNEL 就构建这个运行时，并保留它的零件：
@@ -251,8 +251,8 @@ The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the p
 零件仓库没有这个 PHP 版本和配方的零件时（例如零件仓库还没有构建的 PHP 新版本），或者零件仓库无法访问时，SKERNEL 同样会构建运行时，后一种情况还会指出失败的请求：
 
 ```text
-The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe 759be2d2556a398c; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
-The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe bcc2e7643de92f12; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
 把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，并且不再访问零件仓库。
