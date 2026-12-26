@@ -4,32 +4,27 @@ declare(strict_types=1);
 
 namespace Src\Tests\Unit\Toolchain;
 
-use Phar;
-use PharData;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
+use Src\Tests\Support\PartsSetStandIn;
+use Src\Tests\Support\PartsStoreStandIn;
 use Src\Toolchain\DailyCache;
-use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
+use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\Platform;
-use Src\Toolchain\PrebuiltRuntime;
-use Src\Toolchain\Runtime;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
 
-use function basename;
 use function chmod;
 use function dirname;
 use function file_put_contents;
 use function getenv;
-use function hash_file;
 use function is_string;
-use function json_encode;
 use function mkdir;
 use function putenv;
-use function sprintf;
 use function sys_get_temp_dir;
 use function tempnam;
+use function uniqid;
 use function unlink;
 
 /**
@@ -80,75 +75,38 @@ abstract class ToolchainTestCase extends TestCase
     }
 
     /**
-     * Publishes a prebuilt runtime below `releases/` in the home, where a PrebuiltRuntime built by prebuiltRuntime()
-     * looks for it. Its PHP reports the given PHP version and, for the versioned extension, the given version.
+     * Publishes a set of parts below `store/` in the home, where a PartsStore built by partsStore() reads the release
+     * of its PHP version and recipe, as the parts store publishes it. The set also has a license.
      *
-     * @param list<string>         $extensions The extensions that the manifest names
-     * @param array<string, mixed> $manifest   Entries that replace the true ones of the manifest
+     * @param array<string, mixed> $index The entries of the set's index, as PartsSetStandIn takes them
      *
-     * @return string The published archive
+     * @return array<string, mixed> The published index
      */
-    protected function publishPrebuilt(
-        Runtime $runtime,
-        array   $extensions,
-        array   $manifest = [],
-        ?string $reportedPhp = null,
-        string  $reportedExtension = '6.2.4',
-    ): string
+    protected function publishParts(string $recipe, array $index): array
     {
-        $source = $this->home . '/prebuilt-source';
-        $this->executable(
-            $source . '/php',
-            'case "$3" in *PHP_VERSION*) printf %s ' . ($reportedPhp ?? $runtime->version) . ';; '
-            . '*) echo \'["' . $reportedExtension . '"]\';; esac',
-        );
-        self::assertNotFalse(file_put_contents($source . '/micro.sfx', 'micro'));
-        self::assertNotFalse(file_put_contents($source . '/manifest.json', (string) json_encode($manifest + [
-            'php'        => $runtime->version,
-            'extensions' => $extensions,
-            'platform'   => Platform::current(),
-            'sha256'     => [
-                'php'       => hash_file('sha256', $source . '/php'),
-                'micro.sfx' => hash_file('sha256', $source . '/micro.sfx'),
-            ],
-        ])));
-        $release = $this->home . '/releases/php-' . $runtime->version;
-        $archive = $release . '/' . sprintf(
-            'php-%s-%s-%s.tar',
-            $runtime->version,
-            Platform::current(),
-            basename(dirname($runtime->php)),
-        );
-        self::assertTrue(mkdir($release, 0o700, true));
-        $tar = new PharData($archive);
+        $set = $this->home . '/store-source/' . uniqid('set-', true);
+        PartsSetStandIn::write($set, [
+            'recipe' => $recipe,
+            ...$index,
+        ]);
+        @mkdir($set . '/license', 0o700);
+        self::assertNotFalse(file_put_contents($set . '/license/php_0.txt', 'The PHP License'));
+        $published = PartsStoreStandIn::publish($set, $this->store($recipe, $index['php'] ?? '8.4.29'));
+        Directory::remove($set);
 
-        foreach ([
-            'php',
-            'micro.sfx',
-            'manifest.json',
-        ] as $file) {
-            $tar->addFile($source . '/' . $file, $file);
-        }
-
-        $tar->compress(Phar::GZ);
-        unset($tar);
-        self::assertTrue(unlink($archive));
-        self::assertNotFalse(file_put_contents(
-            $archive . '.gz.sha256',
-            hash_file('sha256', $archive . '.gz') . '  ' . basename($archive) . ".gz\n",
-        ));
-
-        return $archive . '.gz';
+        return $published;
     }
 
-    /** Looks for prebuilt runtimes below `releases/` in the home instead of on the network */
-    protected function prebuiltRuntime(): PrebuiltRuntime
+    /** The directory of the release of the parts of a PHP version and recipe, which publishParts() writes */
+    protected function store(string $recipe, string $version = '8.4.29'): string
     {
-        return new PrebuiltRuntime(
-            new Home(),
-            new ExtensionVersions(new DailyCache(new Home())),
-            'file://' . $this->home . '/releases/',
-        );
+        return $this->home . '/store/php-' . $version . '-' . $recipe;
+    }
+
+    /** Reads the parts store below `store/` in the home instead of on the network */
+    protected function partsStore(): PartsStore
+    {
+        return new PartsStore(new Home(), 'file://' . $this->home . '/store/');
     }
 
     protected function executable(string $path, string $script): void

@@ -7,6 +7,7 @@ namespace Src\Tests\Unit\Toolchain;
 use Src\Toolchain\Download;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
 use function file_put_contents;
@@ -30,6 +31,39 @@ final class DownloadTest extends ToolchainTestCase
         );
 
         self::assertStringEqualsFile($this->home . '/target', 'runtime');
+    }
+
+    public function testRefusesAFileOfAnotherSizeThanExpected(): void
+    {
+        self::assertNotFalse(file_put_contents($this->home . '/source', 'runtime'));
+
+        try {
+            Download::files([
+                [
+                    'url'    => 'file://' . $this->home . '/source',
+                    'target' => $this->home . '/target',
+                    'sha256' => hash('sha256', 'runtime'),
+                    'size'   => 8,
+                ],
+            ], 'a part', new NullOutput());
+            self::fail('A download of another size than expected must be rejected.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'The download of file://' . $this->home . '/source has 7 bytes instead of the expected 8.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->home . '/target');
+    }
+
+    public function testDownloadsNothingForAnEmptyList(): void
+    {
+        $output = new BufferedOutput();
+
+        Download::files([], 'no parts', $output);
+
+        self::assertSame('', $output->fetch());
     }
 
     public function testAcceptsADownloadThatReachesTheMinimumSpeed(): void

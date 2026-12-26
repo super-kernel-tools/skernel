@@ -18,7 +18,6 @@ use Src\Toolchain\StaticPhpCli;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
-use UnexpectedValueException;
 
 use function array_diff;
 use function basename;
@@ -33,11 +32,12 @@ use function sprintf;
 use function uniqid;
 
 /**
- * Installs a managed runtime by linking it from a set of parts that a build on this machine kept, so that it need not
- * be built.
+ * Installs a managed runtime by linking it from a set of parts on this machine, which a build kept or which the
+ * parts store downloaded, see PartsStore, so that it need not be built.
  *
  * A set serves when it is of the same PHP version and recipe, has every required extension, and has the version of
- * each that the runtime's directory names: the one selected for it, or one that the installation accepts. Of the
+ * each that the runtime's directory names: the one selected for it, or one that the installation accepts, see
+ * PartsSet::serves(), and when it holds every part that the link reads, which a set of the parts store may not. Of the
  * sets that serve, the one with the fewest extensions is linked. The runtime has the required extensions and those
  * they need, and it is checked as a build is before it is published.
  *
@@ -77,34 +77,16 @@ final readonly class PartsRuntime
         foreach (glob($this->exporter->directory($runtime->version, $recipe) . '/*/index.json') ?: [] as $index) {
             $set = PartsSet::read(dirname($index));
 
+            // A set of the parts store holds only the parts that the links of this machine downloaded.
             if (
                 null === $set
-                || Platform::current() !== ($set->index['platform'] ?? null)
-                || $runtime->version !== ($set->index['php'] ?? null)
-                || !$set->covers($extensions->names)
+                || !$set->serves($runtime->version, $extensions, $selected)
+                || !$set->holds($extensions->names)
             ) {
                 continue;
             }
 
-            $versions = $set->extensions();
-
-            foreach ($extensions->versioned() as $name) {
-                $version = $versions[$name] ?? null;
-
-                try {
-                    $accepted = null !== $version && (isset($selected[$name])
-                        ? $selected[$name] === $version
-                        : $extensions->allows($name, $version));
-                } catch (UnexpectedValueException) {
-                    $accepted = false;
-                }
-
-                if (!$accepted) {
-                    continue 2;
-                }
-            }
-
-            if (null === $serving || count($versions) < count($serving->extensions())) {
+            if (null === $serving || count($set->extensions()) < count($serving->extensions())) {
                 $serving = $set;
             }
         }
@@ -113,17 +95,39 @@ final readonly class PartsRuntime
             return false;
         }
 
-        $linked = $serving->closure($extensions->names)['extensions'];
+        $this->link($serving, $runtime, $extensions, $output);
+
+        return true;
+    }
+
+    /**
+     * Links the runtime from a set that serves it and holds its parts, checks it as a build is checked, and publishes
+     * it.
+     *
+     * @throws RuntimeException When Zig cannot be installed or link the runtime, a part does not match its digest, or
+     *                          the runtime it links fails a check of a build or cannot be published
+     * @throws StoppedException When SIGINT or SIGTERM stopped Zig
+     */
+    public function link(
+        PartsSet              $set,
+        Runtime               $runtime,
+        ExtensionRequirements $extensions,
+        OutputInterface       $output,
+    ): void
+    {
+        $linked = $set->closure($extensions->names)['extensions'];
         $added = array_diff($linked, $extensions->names);
         sort($added);
         $output->writeln(sprintf(
-            'Linking PHP %s for %s with the extensions %s%s from the parts that a build on this machine kept.',
+            'Linking PHP %s for %s with the extensions %s%s from %s.',
             OutputFormatter::escape($runtime->version),
             OutputFormatter::escape(Platform::current()),
             OutputFormatter::escape(implode(', ', $extensions->names)),
             [] === $added ? '' : OutputFormatter::escape(
                 sprintf(', and with %s, which they need,', implode(', ', $added)),
             ),
+            // The parts store adds the archive of each group to the index of a set.
+            isset($set->index['archives']) ? 'prebuilt parts' : 'the parts that a build on this machine kept',
         ));
         $job = $this->home->directory() . '/work/' . uniqid('parts-', true);
         $staged = $job . '/runtime';
@@ -138,15 +142,8 @@ final readonly class PartsRuntime
                 );
             }
 
-            PartsLinker::link($serving, $extensions->names, 'cli', $staged . '/' . basename($runtime->php), $zig, $job);
-            PartsLinker::link(
-                $serving,
-                $extensions->names,
-                'micro',
-                $staged . '/' . basename($runtime->micro),
-                $zig,
-                $job,
-            );
+            PartsLinker::link($set, $extensions->names, 'cli', $staged . '/' . basename($runtime->php), $zig, $job);
+            PartsLinker::link($set, $extensions->names, 'micro', $staged . '/' . basename($runtime->micro), $zig, $job);
             chmod($staged . '/' . basename($runtime->php), 0o755);
             chmod($staged . '/' . basename($runtime->micro), 0o755);
             $extensionVersions = $this->extensionVersions->verify($staged . '/' . basename($runtime->php), $extensions);
@@ -158,13 +155,11 @@ final readonly class PartsRuntime
                 'extension-versions' => $extensionVersions,
                 'static-php-cli'     => $this->staticPhpCli->version(),
                 'platform'           => Platform::current(),
-                'parts'              => basename(dirname($serving->directory)) . '/' . basename($serving->directory),
+                'parts'              => basename(dirname($set->directory)) . '/' . basename($set->directory),
                 'linked-extensions'  => $linked,
             ]);
         } finally {
             Directory::remove($job);
         }
-
-        return true;
     }
 }

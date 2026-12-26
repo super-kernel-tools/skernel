@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Src\Toolchain\Parts;
 
 use Src\Project\JsonFile;
+use Src\Toolchain\ExtensionRequirements;
+use Src\Toolchain\Platform;
 use Symfony\Component\Console\Exception\RuntimeException;
+use UnexpectedValueException;
 
 use function array_all;
 use function array_is_list;
@@ -13,10 +16,15 @@ use function array_key_exists;
 use function array_keys;
 use function array_map;
 use function array_pop;
+use function array_values;
 use function is_array;
 use function is_bool;
+use function is_file;
 use function is_string;
 use function sort;
+use function str_starts_with;
+use function strval;
+use function substr;
 
 /**
  * A set of parts on this machine, with its index as PartsExporter wrote it, and what a link of some of its extensions
@@ -43,6 +51,17 @@ final readonly class PartsSet
             return null;
         }
 
+        return self::of($directory, $index);
+    }
+
+    /**
+     * @param mixed $index A decoded index, such as the one that the parts store publishes for a platform
+     *
+     * @return self|null The set in the directory with this index, or null when the index is of another format or lacks
+     *                   or mistypes an entry that a link reads
+     */
+    public static function of(string $directory, mixed $index): ?self
+    {
         $strings = static fn(mixed $list): bool => is_array($list) && array_is_list($list)
             && array_all($list, static fn(mixed $item): bool => is_string($item));
         $records = static fn(mixed $list, array $keys): bool => is_array($list) && array_is_list($list)
@@ -203,5 +222,136 @@ final readonly class PartsSet
     public function covers(array $chosen): bool
     {
         return array_all($chosen, fn(string $name): bool => array_key_exists($name, $this->index['extensions']));
+    }
+
+    /**
+     * Whether a runtime of this platform, PHP version, and extensions links from the set: it has every required
+     * extension, each versioned one at the version selected for it or, without one, at a version that the installation
+     * accepts.
+     *
+     * @param array<string, string> $selected The version selected for an extension, by extension
+     */
+    public function serves(string $version, ExtensionRequirements $extensions, array $selected): bool
+    {
+        return Platform::current() === $this->index['platform']
+            && $version === $this->index['php']
+            && $this->covers($extensions->names)
+            && [] === $this->rejected($extensions, $selected);
+    }
+
+    /**
+     * Names the versioned extensions of the set whose version the runtime does not take, with that version.
+     *
+     * @param array<string, string> $selected The version selected for an extension, by extension
+     *
+     * @return array<string, string|null> The version of the set by extension, null when it names none
+     */
+    public function rejected(ExtensionRequirements $extensions, array $selected): array
+    {
+        $versions = $this->extensions();
+        $rejected = [];
+
+        foreach ($extensions->versioned() as $name) {
+            if (!array_key_exists($name, $versions)) {
+                continue;
+            }
+
+            $version = $versions[$name];
+
+            try {
+                $accepted = null !== $version && (isset($selected[$name])
+                    ? $selected[$name] === $version
+                    : $extensions->allows($name, $version));
+            } catch (UnexpectedValueException) {
+                $accepted = false;
+            }
+
+            if (!$accepted) {
+                $rejected[$name] = $version;
+            }
+        }
+
+        return $rejected;
+    }
+
+    /**
+     * Names the groups of parts that a link of the chosen extensions reads: the core, those extensions with every one
+     * they need, their libraries, and on macOS the stubs of the system's libraries. The parts store publishes one
+     * archive for each group, under the same name.
+     *
+     * @param list<string> $chosen Extensions of the set
+     *
+     * @return list<string>
+     */
+    public function groups(array $chosen): array
+    {
+        $closure = $this->closure($chosen);
+
+        return [
+            'core',
+            ...array_map(static fn(string $name): string => 'ext/' . $name, $closure['extensions']),
+            ...array_map(static fn(string $name): string => 'lib/' . $name, $closure['libraries']),
+            ...[] === $this->index['stubs'] ? [] : [
+                'stubs',
+            ],
+        ];
+    }
+
+    /**
+     * Names the files of a group, by their paths in the set.
+     *
+     * @return list<string>
+     */
+    public function files(string $group): array
+    {
+        if ('stubs' === $group) {
+            return array_values(array_map(strval(...), $this->index['stubs']));
+        }
+
+        if (str_starts_with($group, 'lib/')) {
+            return [
+                $group,
+            ];
+        }
+
+        $files = [];
+
+        foreach ($this->index['objects'] as $object) {
+            if (('core' === $object['group'] ? 'core' : 'ext/' . $object['group']) !== $group) {
+                continue;
+            }
+
+            // An object that the CLI and the micro runtime compile differently is kept once for each of them.
+            if (!isset($object['variants'])) {
+                $files[] = $object['file'];
+
+                continue;
+            }
+
+            foreach (is_array($object['variants']) ? $object['variants'] : [] as $variant) {
+                $files[] = substr($object['file'], 0, -2) . '.' . $variant . '.o';
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * Whether the set holds a file of every part that a link of the chosen extensions reads. Their digests are checked
+     * when they are linked.
+     *
+     * @param list<string> $chosen Extensions of the set
+     */
+    public function holds(array $chosen): bool
+    {
+        foreach ($this->groups($chosen) as $group) {
+            foreach ($this->files($group) as $file) {
+                if (!is_file($this->directory . '/' . $file)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

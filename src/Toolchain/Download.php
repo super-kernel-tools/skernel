@@ -14,6 +14,7 @@ use function fclose;
 use function feof;
 use function file_exists;
 use function file_get_contents;
+use function filesize;
 use function fopen;
 use function fread;
 use function fwrite;
@@ -134,11 +135,127 @@ final class Download
         int             $stallSeconds = 60,
     ): void
     {
-        $host = (string) parse_url($url, PHP_URL_HOST);
+        $output->writeln(sprintf('Downloading %s%s.', $description, self::from($url)), OutputInterface::OUTPUT_RAW);
+        self::fetch($url, $target, $sha256, null, $output, null, 0, $minimumSpeed, $graceSeconds, $stallSeconds);
+    }
+
+    /**
+     * Downloads a file of which only the content is pinned, not the bytes, such as an archive that another host
+     * compressed again. It is published as file() publishes one, but unchecked: the caller verifies it before anything
+     * uses it.
+     *
+     * @param string $description  What is downloaded, such as "Zig 0.17.1"
+     * @param int    $stallSeconds The seconds without data after which the download is given up
+     *
+     * @throws RuntimeException When the URL cannot be read, the proxy variable is invalid, the download stalls or ends
+     *                          before the length the server announced, or the file cannot be published
+     */
+    public static function unverified(
+        string          $url,
+        string          $target,
+        string          $description,
+        OutputInterface $output,
+        int             $stallSeconds = 60,
+    ): void
+    {
+        $output->writeln(sprintf('Downloading %s%s.', $description, self::from($url)), OutputInterface::OUTPUT_RAW);
+        self::fetch($url, $target, null, null, $output, null, 0, 0, 0, $stallSeconds);
+    }
+
+    /**
+     * Downloads several files one after another as one download: a line names them, one progress shows how much of
+     * their total length has arrived, and each file is published as file() publishes one, once it has the expected
+     * length and SHA-256 digest.
+     *
+     * @param list<array{url: string, target: string, sha256: string, size: int}> $files
+     * @param string                                                              $description  What is downloaded,
+     *                                                                                          such as "12 parts of
+     *                                                                                          PHP 8.4.29"
+     * @param int                                                                 $stallSeconds The seconds without
+     *                                                                                          data after which a
+     *                                                                                          download is given up
+     *
+     * @throws RuntimeException When a URL cannot be read, the proxy variable is invalid, a download stalls, ends
+     *                          early, or has another length or digest than expected, or a file cannot be published
+     */
+    public static function files(
+        array           $files,
+        string          $description,
+        OutputInterface $output,
+        int             $stallSeconds = 60,
+    ): void
+    {
+        if ([] === $files) {
+            return;
+        }
+
         $output->writeln(
-            sprintf('Downloading %s%s.', $description, '' === $host ? '' : ' from ' . $host),
+            sprintf('Downloading %s%s.', $description, self::from($files[0]['url'])),
             OutputInterface::OUTPUT_RAW,
         );
+        $length = 0;
+
+        foreach ($files as $file) {
+            $length += $file['size'];
+        }
+
+        $progress = new DownloadProgress($output, $length);
+        $offset = 0;
+
+        try {
+            foreach ($files as $file) {
+                self::fetch(
+                    $file['url'],
+                    $file['target'],
+                    $file['sha256'],
+                    $file['size'],
+                    $output,
+                    $progress,
+                    $offset,
+                    0,
+                    0,
+                    $stallSeconds,
+                );
+                $offset += $file['size'];
+            }
+        } finally {
+            $progress->finish();
+        }
+    }
+
+    /** Names the host of a download for its line, or nothing for a local file */
+    private static function from(string $url): string
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        return '' === $host ? '' : ' from ' . $host;
+    }
+
+    /**
+     * Writes one download to a temporary file beside the target and renames it once its length and digest match.
+     *
+     * @param string|null           $sha256   The expected SHA-256 digest, or null for a file that the caller verifies
+     * @param int|null              $size     The expected length, or null to take the one that the server announces
+     * @param DownloadProgress|null $progress The progress of a download of several files, or null for one of its own
+     * @param int                   $offset   The bytes of the files of that download that arrived before this one
+     *
+     * @throws RuntimeException When the URL cannot be read, the proxy variable is invalid, the download is too slow,
+     *                          stalls, or ends early, the length or the digest differs, or the file cannot be
+     *                          published
+     */
+    private static function fetch(
+        string            $url,
+        string            $target,
+        ?string           $sha256,
+        ?int              $size,
+        OutputInterface   $output,
+        ?DownloadProgress $progress,
+        int               $offset,
+        int               $minimumSpeed,
+        int               $graceSeconds,
+        int               $stallSeconds,
+    ): void
+    {
         $started = hrtime(true);
         // The connection comes before the temporary file, which a signal could not remove while the server is silent.
         $source = @fopen($url, 'rb', false, stream_context_create([
@@ -149,6 +266,19 @@ final class Download
             throw new RuntimeException(sprintf('Unable to download %s%s.', $url, HttpProxy::through($url)));
         }
 
+        $length = self::length(stream_get_meta_data($source)['wrapper_data'] ?? null);
+
+        if (null !== $size && null !== $length && $size !== $length) {
+            fclose($source);
+
+            throw new RuntimeException(sprintf(
+                'The download of %s has %d bytes instead of the expected %d.',
+                $url,
+                $length,
+                $size,
+            ));
+        }
+
         $temporary = @tempnam(dirname($target), '.download-');
 
         if (false === $temporary) {
@@ -157,8 +287,8 @@ final class Download
             throw new RuntimeException(sprintf('Unable to create a temporary file beside %s.', $target));
         }
 
-        $length = self::length(stream_get_meta_data($source)['wrapper_data'] ?? null);
-        $progress = new DownloadProgress($output, $length);
+        $own = null === $progress;
+        $progress ??= new DownloadProgress($output, $length);
         $handlers = [];
         pcntl_async_signals(true);
 
@@ -183,17 +313,30 @@ final class Download
                     $url,
                     $length,
                     $progress,
+                    $offset,
                     $started,
                     $minimumSpeed,
                     $graceSeconds,
                     $stallSeconds,
                 );
             } finally {
-                $progress->finish();
+                if ($own) {
+                    $progress->finish();
+                }
+
                 fclose($source);
             }
 
-            if (!hash_equals($sha256, (string) hash_file('sha256', $temporary))) {
+            if (null !== $size && $size !== filesize($temporary)) {
+                throw new RuntimeException(sprintf(
+                    'The download of %s has %d bytes instead of the expected %d.',
+                    $url,
+                    (int) filesize($temporary),
+                    $size,
+                ));
+            }
+
+            if (null !== $sha256 && !hash_equals($sha256, (string) hash_file('sha256', $temporary))) {
                 throw new RuntimeException(sprintf('The download of %s does not match its expected checksum.', $url));
             }
 
@@ -215,7 +358,8 @@ final class Download
      * Copies an open download into a file, and shows its progress also while nothing arrives.
      *
      * @param resource $source
-     * @param int|null $length  The length that the server announced, if any
+     * @param int|null $length  The length that the server announced or that is expected, if any
+     * @param int      $offset  The bytes that the progress counts before this download
      * @param int      $started When the download began, in nanoseconds of hrtime()
      *
      * @throws RuntimeException When the download is too slow, stalls, or ends early, or the file cannot be written
@@ -226,6 +370,7 @@ final class Download
         string           $url,
         ?int             $length,
         DownloadProgress $progress,
+        int              $offset,
         int              $started,
         int              $minimumSpeed,
         int              $graceSeconds,
@@ -262,7 +407,7 @@ final class Download
                     break;
                 }
 
-                $progress->advance($received, $silence);
+                $progress->advance($offset + $received, $silence);
                 $elapsed = ($now - $started) / 1e9;
 
                 if (0 < $minimumSpeed && $graceSeconds <= $elapsed && $received < $minimumSpeed * $elapsed) {

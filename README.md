@@ -137,7 +137,7 @@ The files have no command-line options: the command line says only where to work
 | Key | Used by | Default |
 | --- | --- | --- |
 | `php` | `build`, `run`, `package`, `exec`, `php` | the latest PHP release that the root package's `require.php` allows, see [Managed PHP](#managed-php) |
-| `prebuilt` | `build`, `run`, `package`, `exec`, `php`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet and that no parts there serve is downloaded prebuilt when one is published, see [Managed PHP](#managed-php) |
+| `prebuilt` | `build`, `run`, `package`, `exec`, `php`, `composer` | `true`: a managed PHP that is not in the SKERNEL home yet and that no parts there serve is linked from prebuilt parts when the parts store offers them, see [Managed PHP](#managed-php) |
 | `composer` | `build`, `run`, `package`, `composer` | the first working Composer 2 SKERNEL finds, or else its own, as for [`new`](#new); for [`composer`](#composer), SKERNEL's own |
 | `ini` | `build`, `run`, `package`, `exec`, `php` | none: the managed PHP starts with PHP's defaults, see [Managed PHP](#managed-php) |
 | `commands` | `start`, `test`, and the commands that the project declares | none, see [Project commands](#project-commands) |
@@ -183,7 +183,7 @@ Loading the configuration checks the steps: a step that names no command, a comm
 
 SKERNEL builds, runs, and packages a project with a static PHP build of its own rather than with the PHP on your system. The `php` setting gives the version as `major.minor`, such as `8.4`, which selects that branch's latest release on php.net, or as `major.minor.patch`, such as `8.4.27`. Without a version, SKERNEL selects the latest supported PHP release that satisfies the root package's `require.php`.
 
-The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server, and SKERNEL patches it to keep reading the code inside the binary when Swoole's file hooks, which `SWOOLE_HOOK_ALL` includes, are enabled. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which also links PHP from parts on every platform, as described below. SKERNEL verifies Zig and installs it into its home on first use, where Zig keeps its caches too. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it.
+The build contains the PHP extensions that the project's installation requires through `ext-*` requirements in the root manifest, in its development requirements when they are installed, and in every installed package, together with `phar`, which packaging needs, and `tokenizer`, which `build` needs. SKERNEL builds it once per platform, version, and extension set with a pinned release of [static-php-cli](https://github.com/crazywhalecc/static-php-cli), producing a static PHP CLI and a micro runtime for standalone binaries, and reuses it afterwards. The micro runtime reports `cli` as `PHP_SAPI`, so a standalone binary starts what requires the CLI, such as a Swoole server, and SKERNEL patches it to keep reading the code inside the binary when Swoole's file hooks, which `SWOOLE_HOOK_ALL` includes, are enabled. On Linux, both are linked statically against musl and compiled for the architecture's baseline CPU, so they do not depend on the Linux distribution; SKERNEL builds them with a pinned release of [Zig](https://ziglang.org), which also links PHP from parts on every platform, as described below. SKERNEL verifies Zig and installs it into its home on first use, where Zig keeps its caches too. As the Zig Software Foundation asks of tools, Zig is downloaded from the [community mirrors](https://ziglang.org/download/community-mirrors/) in random order, moving on from a mirror that is too slow, and from ziglang.org only when no mirror serves it. Zig publishes `.tar.xz` archives, which `tar` on Linux unpacks only with `xz` installed; on Linux without `xz`, SKERNEL downloads the same release as `.tar.gz` from its parts store instead, which is larger, and unpacks it only once the content matches the official archive's.
 
 Building the same runtime again in the same SKERNEL home yields the same files. A build runs in a directory named after the runtime, records the day of the PHP release on php.net as the time it was built, and records the operating system and the architecture as the system that built it, instead of the machine's name: for PHP 8.4.29, `php -v` reports `built: Dec 17 2026 00:00:00`, and `phpinfo()` reports `Build System => Linux x86_64`. When php.net lists no date for the release, the build records the time it runs.
 
@@ -228,25 +228,34 @@ Keeping the parts needs `nm` and `strip`, which come with the C compiler that a 
 The objects of this build are not kept as parts: nm is not installed.
 ```
 
-When no set of parts serves a runtime, SKERNEL looks for the same build in the releases of [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) before it builds the runtime. That repository publishes the runtimes of a project that `new` creates, with and without its development requirements, alone and with `super-kernel/redis`, `super-kernel/mysql`, or both added, and the PHP of SKERNEL's own Composer. A prebuilt runtime is used only when it has exactly the platform, PHP version, extensions, extension versions, toolchain, build options, and patches of the build SKERNEL would do:
+When no set of parts on the machine serves a runtime, SKERNEL links it from prebuilt parts. The releases of [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts), the parts store, publish the parts of every extension that they offer, so that any combination of those extensions links without a build. SKERNEL reads the store's index of its PHP version, recipe, and platform each time a runtime is missing, and downloads only the parts of the link that the machine lacks into a set of its home, so a later runtime whose extensions are among them links without the network. For a project that `new` creates, that is about 13 MB, of which the PHP of SKERNEL's own Composer, when `new` needs it, brings about 8 MB first; adding `super-kernel/redis` downloads another 0.3 MB:
 
 ```text
-Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
+Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from github.com.
+Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libxml, mbstring, pcntl, phar, posix, sockets, swoole, tokenizer, xmlwriter, and with curl, openssl, xml, zlib, which they need, from prebuilt parts.
 ```
 
-SKERNEL installs the download only when the archive matches its published SHA-256 digest, its manifest names what the project needs, both binaries match the digests in the manifest, and its PHP runs on the machine and reports extension versions that the installation accepts; otherwise the command stops. When no such runtime is published, SKERNEL builds the runtime:
+The first link on a machine also downloads Zig, 50 to 57 MB, or 86 to 93 MB as `.tar.gz` on Linux without `xz`, and static-php-cli, which installs it, and Zig prepares itself for the machine once; later links take seconds. The store offers the official extensions, `swoole`, and `redis`, at the versions that SKERNEL selects for a SuperKernel project, and its own README lists what it leaves out, such as `snmp`. Its parts serve a runtime as a set that a build kept serves one, and `curl` from them speaks LDAP, because the store builds it beside OpenLDAP. Each archive has to match the size and the SHA-256 digest that the index names, and each file in it the digest of the index, before it joins the set. The digests are published beside the parts, so they prove an intact download, not its origin. Once the store offers the parts, a failure to download or link them stops the command:
 
 ```text
-No prebuilt PHP 8.4.27 runtime for linux-x86_64 with the extensions imagick, phar, tokenizer was found; building it with static-php-cli.
+The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
 ```
 
-When the releases cannot be reached, SKERNEL names the request that failed and builds the runtime as well:
+When the store offers no parts of a required extension, or not the version that the runtime takes, SKERNEL builds the runtime and keeps its parts:
 
 ```text
-The prebuilt runtimes could not be reached: Unable to download https://github.com/super-kernel-tools/runtimes/releases/download/php-8.4.27/php-8.4.27-linux-x86_64-0123456789abcdef.tar.gz.sha256. Building PHP 8.4.27 for linux-x86_64 with the extensions imagick, phar, tokenizer with static-php-cli.
+The parts store offers no prebuilt parts of snmp for PHP 8.4.29 on linux-x86_64; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the project takes 6.2.8; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and never contacts that repository.
+It builds as well when the store has no parts of the PHP version and recipe, such as a PHP release that the store has not built yet, and when the store cannot be reached, naming the request that failed:
+
+```text
+The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe 759be2d2556a398c; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+```
+
+With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and never contacts the parts store.
 
 Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable:
 
@@ -258,7 +267,8 @@ Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
 ├── parts/<platform>/php-<version>/<recipe>/<set>/
 │   ├── index.json               what each part is and what it needs
-│   ├── core/  ext/  lib/        the objects and libraries of a build
+│   ├── core/  ext/  lib/        the objects and libraries of a build, or those that links downloaded
+│   ├── stubs/                   on macOS, stubs of the system's libraries
 │   └── license/                 the licenses of the libraries
 ├── pkgroot/<platform>/          Zig and the other packages static-php-cli installs
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
@@ -269,7 +279,7 @@ Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel
 └── work/<job>/                  sources and build output of one build
 ```
 
-Downloading a prebuilt runtime needs only network access. Building a runtime needs network access and the build tools that static-php-cli requires, such as a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, static-php-cli's output on STDERR names what is missing, and the job's directory is kept for inspection. The static-php-cli binary and Zig are verified against their pinned SHA-256 digests before they run, so a mirror can neither alter nor replace Zig. php.net and PECL answers and the Zig mirror list are cached for a day and reused when those sites cannot be reached.
+Linking a runtime from prebuilt parts needs only network access. Building a runtime needs network access and the build tools that static-php-cli requires, such as a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, static-php-cli's output on STDERR names what is missing, and the job's directory is kept for inspection. The static-php-cli binary and Zig are verified against their pinned SHA-256 digests before they run, and Zig's `.tar.gz` from the parts store against the pinned digest of the official archive's content before it is unpacked, so neither a mirror nor the store can alter or replace Zig. php.net and PECL answers and the Zig mirror list are cached for a day and reused when those sites cannot be reached.
 
 Downloads go through the proxy that the environment names, as with curl: `https_proxy` or `HTTPS_PROXY` for HTTPS, `http_proxy` or `HTTP_PROXY` for HTTP, and `no_proxy` or `NO_PROXY` for the comma-separated hosts, with their subdomains, that bypass it. static-php-cli and Composer, which SKERNEL runs, read the same variables. When a server cannot be reached through a proxy, the message names the proxy, without its credentials.
 
@@ -287,7 +297,7 @@ skernel new <directory> [--composer=<binary>]
 
 A released SKERNEL creates the skeleton at exactly its own version, so SKERNEL 1.0.0-alpha.3 creates `super-kernel/skeleton` 1.0.0-alpha.3; SKERNEL run from source, which has no version, creates it from the development line. The version only selects the template: the template has no `composer.lock`, so Composer resolves its requirements when it creates the project.
 
-With `--composer`, that binary is used. Otherwise SKERNEL uses the first working Composer 2 it finds: `composer` or `composer.phar` in `PATH`, then `~/.local/bin/composer`, `~/bin/composer`, `~/.config/composer/vendor/bin/composer`, and `~/.composer/vendor/bin/composer`. A working Composer 2 is one that reports PHP 8.4 or later in `--version`, because Composer runs the project's scripts, such as the skeleton's installer, with its own PHP, and SuperKernel supports no older PHP; an explicitly chosen Composer is not checked. When there is none, it downloads a pinned Composer release, verified against its SHA-256 digest, into its home directory and runs it with a managed PHP, which it downloads prebuilt or builds the first time, as described under [Managed PHP](#managed-php). That PHP has the `zip` extension, so Composer unpacks packages on a machine without `unzip` or `7z` too, and says so with a warning; with `unzip` installed, it uses that command instead. No project and so no configuration file exists yet, so a `prebuilt` setting cannot apply here.
+With `--composer`, that binary is used. Otherwise SKERNEL uses the first working Composer 2 it finds: `composer` or `composer.phar` in `PATH`, then `~/.local/bin/composer`, `~/bin/composer`, `~/.config/composer/vendor/bin/composer`, and `~/.composer/vendor/bin/composer`. A working Composer 2 is one that reports PHP 8.4 or later in `--version`, because Composer runs the project's scripts, such as the skeleton's installer, with its own PHP, and SuperKernel supports no older PHP; an explicitly chosen Composer is not checked. When there is none, it downloads a pinned Composer release, verified against its SHA-256 digest, into its home directory and runs it with a managed PHP, which it links from prebuilt parts or builds the first time, as described under [Managed PHP](#managed-php). That PHP has the `zip` extension, so Composer unpacks packages on a machine without `unzip` or `7z` too, and says so with a warning; with `unzip` installed, it uses that command instead. No project and so no configuration file exists yet, so a `prebuilt` setting cannot apply here.
 
 Composer gets the terminal when there is one, so the skeleton can ask whether to add a bootstrap entry script, `bin/bootstrap.php`. The answer defaults to no, because SKERNEL writes the project's entry itself when it builds, runs, or packages the project. With `--no-interaction`, or without a terminal, the skeleton takes that default.
 
@@ -443,14 +453,14 @@ A missing `composer.lock`, a runtime file that is not found, a step that fails, 
 
 Pushing a tag that is a [SemVer 2.0](https://semver.org) version, such as `1.2.3` or `1.3.0-rc.1`, without a `v` prefix, publishes a [GitHub Release](https://github.com/super-kernel-tools/skernel/releases) with a binary for each of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`. Each binary is checked by creating, testing, packaging, and serving a project before anything is published. Any other tag fails.
 
-`macos-x86_64` is for Intel Macs, which Apple and Homebrew no longer support. SKERNEL supports them for as long as GitHub provides Intel macOS runners to build and check their binary and their prebuilt runtimes.
+`macos-x86_64` is for Intel Macs, which Apple and Homebrew no longer support. SKERNEL supports them for as long as GitHub provides Intel macOS runners to build and check their binary and their prebuilt parts.
 
 The newest tag is always the [latest release](https://github.com/super-kernel-tools/skernel/releases/latest), which `self-update` installs, whatever its version says. SKERNEL keeps no older version line and does not support moving back to an older version.
 
 ## Requirements
 
 - PHP `>=8.4.27 <8.5` with the `filter`, `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
-- Network access the first time a managed PHP is needed, and static-php-cli's build tools when it is built on the machine instead of downloaded prebuilt, as described under [Managed PHP](#managed-php).
+- Network access the first time a managed PHP is needed, and static-php-cli's build tools when it is built on the machine instead of linked from prebuilt parts, as described under [Managed PHP](#managed-php).
 
 ## Running from source
 

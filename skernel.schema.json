@@ -21,7 +21,7 @@
             ]
         },
         "prebuilt": {
-            "description": "Whether a managed PHP that is missing from the SKERNEL home may be downloaded prebuilt from the SKERNEL runtimes repository instead of being built on this machine; false always builds it here.",
+            "description": "Whether a managed PHP that is missing from the SKERNEL home may be linked from prebuilt parts that SKERNEL downloads from its parts store instead of being built on this machine; false always builds it here.",
             "type": "boolean",
             "default": true
         },
