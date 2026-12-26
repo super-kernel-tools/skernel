@@ -9,11 +9,11 @@ use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\ExecutableFinder;
 
-use function escapeshellarg;
-use function exec;
+use function basename;
 use function explode;
 use function fclose;
 use function feof;
@@ -41,7 +41,9 @@ use const PHP_OS_FAMILY;
  * Zig publishes `.tar.xz` archives, which static-php-cli unpacks with the system's tar, and tar on Linux needs xz for
  * them. A Linux machine without xz downloads the same release as `.tar.gz` from the SKERNEL parts store instead, which
  * holds the official tar stream compressed again. SKERNEL decompresses it, checks the tar stream against the digest and
- * the size pinned for the official archive, and gives static-php-cli the plain tar, which needs no compressor.
+ * the size pinned for the official archive, and gives static-php-cli the plain tar, which needs no compressor. Once the
+ * installed Zig works, static-php-cli deletes its copy of that tar from its downloads, where it would take about seven
+ * times the space of the `.tar.xz` that a machine with xz keeps there.
  *
  * @internal
  */
@@ -91,17 +93,6 @@ final readonly class ZigRelease
     /** Bytes read from the decompressed tar stream at a time */
     private const int CHUNK = 1048576;
 
-    /** @var list<string> The files static-php-cli requires of an installed Zig */
-    private const array FILES = [
-        'zig',
-        'zig-cc',
-        'zig-c++',
-        'zig-ar',
-        'zig-ld.lld',
-        'zig-ranlib',
-        'zig-objcopy',
-    ];
-
     /**
      * @param string                                                 $store     The address that the parts store's
      *                                                                          release tags follow, which ends with a
@@ -131,9 +122,11 @@ final readonly class ZigRelease
      *
      * @param string                $staticPhpCli The static-php-cli executable that installs it
      * @param string                $description  static-php-cli in messages, with its version
-     * @param array<string, string> $environment  The environment of static-php-cli, which names its package root
+     * @param array<string, string> $environment  The environment of static-php-cli, which names its package root and
+     *                                            its downloads
      *
-     * @throws RuntimeException When the platform has no release, or Zig cannot be downloaded, verified, or installed
+     * @throws RuntimeException When the platform has no release, or Zig cannot be downloaded, verified, or installed,
+     *                          or does not work once installed
      * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
      */
     public function install(
@@ -157,18 +150,9 @@ final readonly class ZigRelease
             'ZIG_GLOBAL_CACHE_DIR' => $cache . '/global',
             'ZIG_LOCAL_CACHE_DIR'  => $cache . '/local',
         ]);
-        $installed = true;
 
-        foreach (self::FILES as $file) {
-            $installed = $installed && is_file($directory . '/' . $file);
-        }
-
-        if ($installed) {
-            exec(escapeshellarg($zig->executable) . ' version 2>/dev/null', $version, $status);
-
-            if (0 === $status && self::VERSION === ($version[0] ?? null)) {
-                return $zig;
-            }
+        if (ZigCheck::passes($zig, self::VERSION)) {
+            return $zig;
         }
 
         [$system, $architecture] = explode('-', $platform, 2);
@@ -177,7 +161,9 @@ final readonly class ZigRelease
 
         // The official archive is the smaller download, and the community mirrors are where the Zig Software
         // Foundation asks tools to take it from.
-        if ($this->unpacksXz ?? ('Darwin' === PHP_OS_FAMILY || null !== new ExecutableFinder()->find('xz'))) {
+        $unpacksXz = $this->unpacksXz ?? ('Darwin' === PHP_OS_FAMILY || null !== new ExecutableFinder()->find('xz'));
+
+        if ($unpacksXz) {
             $archive = $job . '/' . $asset;
             $this->mirrors->download(self::VERSION, $asset, $archive, $digest, $output);
         } else {
@@ -207,6 +193,40 @@ final readonly class ZigRelease
                 self::VERSION,
                 $status,
             ));
+        }
+
+        if (!ZigCheck::passes($zig, self::VERSION)) {
+            throw new RuntimeException(sprintf(
+                'Zig %s does not work after static-php-cli installed it in %s.',
+                self::VERSION,
+                $directory,
+            ));
+        }
+
+        if (!$unpacksXz) {
+            // static-php-cli keeps a copy of what it installs in its downloads and records it in its lock file, and its
+            // own command deletes both. SKERNEL hands it a checked archive for every install, so the copy only takes
+            // space.
+            $copy = $environment['DOWNLOAD_PATH'] . '/' . basename($archive);
+            $log = new BufferedOutput($output->getVerbosity(), $output->isDecorated());
+            $status = ProcessRunner::run([
+                $staticPhpCli,
+                'del-download',
+                $package,
+                '--no-motd',
+                AnsiOption::matching($output),
+            ], $job, $log, $description, $environment);
+
+            if (0 !== $status || is_file($copy)) {
+                $output->write($log->fetch(), false, OutputInterface::OUTPUT_RAW);
+                $output->writeln(sprintf(
+                    '<comment>static-php-cli could not delete %s (exit status %d), a copy of Zig %s that Zig no '
+                    . 'longer needs; it may be deleted by hand.</comment>',
+                    $copy,
+                    $status,
+                    self::VERSION,
+                ));
+            }
         }
 
         return $zig;

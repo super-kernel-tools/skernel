@@ -16,6 +16,7 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Process\Process;
 
+use function explode;
 use function fclose;
 use function file_get_contents;
 use function file_put_contents;
@@ -37,6 +38,7 @@ use function stream_socket_server;
 use function time;
 use function usleep;
 
+use const GLOB_BRACE;
 use const PHP_BINARY;
 use const PHP_URL_PORT;
 
@@ -112,16 +114,32 @@ final class ZigReleaseTest extends ToolchainTestCase
         ])));
         $this->job = $this->home . '/work/job';
         self::assertTrue(mkdir($this->job, 0o700, true));
-        // A static-php-cli that logs its arguments and unpacks the archive of its custom URL as static-php-cli 2.8.5
-        // does, or else installs a Zig that reports its version.
+        // A static-php-cli that logs its arguments and, as static-php-cli 2.8.5 does, keeps a copy of the archive of
+        // its custom URL in its downloads, records it in its lock file, and unpacks it, or else installs a Zig that
+        // reports its version, and adds its compiler wrappers; its del-download deletes the copy and the record. A
+        // file below the home makes the installation or the deletion fail.
         $this->executable($this->home . '/spc', 'echo "$*" >> ' . $this->home . "/spc.log\n"
+            . 'if [ del-download = "$1" ]; then' . "\n"
+            . '    [ -f ' . $this->home . '/del-download-fails ] && { echo "Unable to delete."; exit 1; }' . "\n"
+            . '    rm -f "$DOWNLOAD_PATH/$(sed -n \'s/.*"filename": "\([^"]*\)".*/\1/p\' "$DOWNLOAD_PATH/.lock.json")"'
+            . "\n"
+            . '    printf \'[]\' > "$DOWNLOAD_PATH/.lock.json"' . "\n"
+            . '    exit 0' . "\n"
+            . 'fi' . "\n"
             . 'for argument in "$@"; do case "$argument" in --custom-url=*) archive="${argument#*:file://}";; esac; done'
             . "\n"
-            . 'mkdir -p "$PKG_ROOT_PATH/zig"' . "\n"
-            . 'case "$archive" in *.tar) exec tar -xf "$archive" -C "$PKG_ROOT_PATH/zig" --strip-components 1;; esac'
+            . 'mkdir -p "$DOWNLOAD_PATH" "$PKG_ROOT_PATH/zig"' . "\n"
+            . 'cp "$archive" "$DOWNLOAD_PATH/"' . "\n"
+            . 'printf \'{"%s": {"source_type": "archive", "filename": "%s"}}\' "$2" "${archive##*/}" '
+            . '> "$DOWNLOAD_PATH/.lock.json"' . "\n"
+            . '[ -f ' . $this->home . '/install-fails ] && exit 1' . "\n"
+            . 'case "$archive" in' . "\n"
+            . '    *.tar) tar -xf "$archive" -C "$PKG_ROOT_PATH/zig" --strip-components 1;;' . "\n"
+            . '    *) printf \'#!/bin/sh\necho 0.17.1\n\' > "$PKG_ROOT_PATH/zig/zig"; chmod +x "$PKG_ROOT_PATH/zig/zig";;'
             . "\n"
-            . 'for file in zig zig-cc zig-c++ zig-ar zig-ld.lld zig-ranlib zig-objcopy; do '
-            . 'printf \'#!/bin/sh\necho 0.17.1\n\' > "$PKG_ROOT_PATH/zig/$file"; chmod +x "$PKG_ROOT_PATH/zig/$file"; '
+            . 'esac' . "\n"
+            . 'for file in zig-cc zig-c++ zig-ar zig-ld.lld zig-ranlib zig-objcopy; do '
+            . 'printf \'#!/bin/sh\nexit 0\n\' > "$PKG_ROOT_PATH/zig/$file"; chmod +x "$PKG_ROOT_PATH/zig/$file"; '
             . 'done');
     }
 
@@ -151,6 +169,12 @@ final class ZigReleaseTest extends ToolchainTestCase
             ':file://' . $this->job . '/' . self::BASE . '.tar.xz',
             (string) file_get_contents($this->home . '/spc.log'),
         );
+        self::assertStringNotContainsString('del-download', (string) file_get_contents($this->home . '/spc.log'));
+        self::assertStringEqualsFile($this->home . '/downloads/' . self::BASE . '.tar.xz', self::OFFICIAL);
+        self::assertStringContainsString(
+            '"filename": "' . self::BASE . '.tar.xz"',
+            (string) file_get_contents($this->home . '/downloads/.lock.json'),
+        );
         self::assertSame([], glob($this->job . '/*') ?: []);
     }
 
@@ -174,6 +198,80 @@ final class ZigReleaseTest extends ToolchainTestCase
         self::assertStringEqualsFile($this->packages() . '/zig/lib/std.zig', 'pub const std = {};');
         self::assertFileDoesNotExist($this->home . '/requests.log');
         self::assertSame([], glob($this->job . '/*') ?: []);
+    }
+
+    public function testDeletesTheCopyOfThePlainTarOnceTheInstalledZigWorks(): void
+    {
+        $tar = $this->publishTar();
+        $output = new BufferedOutput();
+        $release = $this->release($tar, false);
+
+        $release->install(...$this->arguments($output));
+        $release->install(...$this->arguments($output));
+
+        self::assertSame(
+            'install-pkg zig-' . $this->package() . ' --custom-url=zig-' . $this->package() . ':file://' . $this->job
+            . '/' . self::BASE . ".tar --no-ansi\n"
+            . 'del-download zig-' . $this->package() . " --no-motd --no-ansi\n",
+            file_get_contents($this->home . '/spc.log'),
+        );
+        self::assertSame([
+            $this->home . '/downloads/.lock.json',
+        ], glob($this->home . '/downloads/{,.}[!.]*', GLOB_BRACE) ?: []);
+        self::assertStringEqualsFile($this->home . '/downloads/.lock.json', '[]');
+        self::assertStringEndsWith("Downloading Zig 0.17.1.\n", $output->fetch());
+    }
+
+    public function testKeepsThePlainTarWhenStaticPhpCliCannotInstallZig(): void
+    {
+        $tar = $this->publishTar();
+        self::assertNotFalse(file_put_contents($this->home . '/install-fails', ''));
+
+        try {
+            $this->release($tar, false)->install(...$this->arguments(new BufferedOutput()));
+            self::fail('A failed installation of Zig was accepted.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('static-php-cli could not install Zig 0.17.1 (exit status 1).', $exception->getMessage());
+        }
+
+        self::assertStringNotContainsString('del-download', (string) file_get_contents($this->home . '/spc.log'));
+        self::assertFileExists($this->home . '/downloads/' . self::BASE . '.tar');
+    }
+
+    public function testKeepsThePlainTarWhenTheInstalledZigDoesNotWork(): void
+    {
+        $tar = $this->publishTar('0.16.0');
+
+        try {
+            $this->release($tar, false)->install(...$this->arguments(new BufferedOutput()));
+            self::fail('A Zig of another version was accepted.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'Zig 0.17.1 does not work after static-php-cli installed it in ' . $this->packages() . '/zig.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertStringNotContainsString('del-download', (string) file_get_contents($this->home . '/spc.log'));
+        self::assertFileExists($this->home . '/downloads/' . self::BASE . '.tar');
+    }
+
+    public function testSaysSoWhenStaticPhpCliCannotDeleteTheCopyOfThePlainTar(): void
+    {
+        $tar = $this->publishTar();
+        $output = new BufferedOutput();
+        self::assertNotFalse(file_put_contents($this->home . '/del-download-fails', ''));
+
+        $zig = $this->release($tar, false)->install(...$this->arguments($output));
+
+        self::assertFileExists($zig->executable);
+        self::assertStringEndsWith(
+            "Downloading Zig 0.17.1.\nUnable to delete.\nstatic-php-cli could not delete " . $this->home
+            . '/downloads/' . self::BASE . '.tar (exit status 1), a copy of Zig 0.17.1 that Zig no longer needs; it '
+            . "may be deleted by hand.\n",
+            $output->fetch(),
+        );
+        self::assertFileExists($this->home . '/downloads/' . self::BASE . '.tar');
     }
 
     public function testRefusesAStoreArchiveWhoseTarStreamIsNotTheOfficialOne(): void
@@ -225,14 +323,17 @@ final class ZigReleaseTest extends ToolchainTestCase
         }
 
         self::assertStringStartsWith('Without xz this machine cannot unpack', $output->fetch());
+        self::assertFileDoesNotExist($this->home . '/downloads/' . self::BASE . '.tar');
     }
 
     /**
      * Writes a Zig release as a tar, and the parts store's `.tar.gz` of it below the home.
      *
+     * @param string $version The version that the Zig of the tar reports
+     *
      * @return array{stream: string, size: int} The digest and the bytes of the tar stream
      */
-    private function publishTar(): array
+    private function publishTar(string $version = '0.17.1'): array
     {
         // The static-php-cli stand-in of the test that empties PATH runs this copy of the one of setUp().
         self::assertNotFalse(file_put_contents(
@@ -241,7 +342,8 @@ final class ZigReleaseTest extends ToolchainTestCase
         ));
         $tar = $this->home . '/' . self::BASE . '.tar';
         $archive = new PharData($tar);
-        $archive->addFromString(self::BASE . '/zig', "#!/bin/sh\necho 0.17.1\n");
+        $archive->addFromString(self::BASE . '/zig', "#!/bin/sh\necho " . $version . "\n");
+        $archive[self::BASE . '/zig']->chmod(0o755);
         $archive->addFromString(self::BASE . '/lib/std.zig', 'pub const std = {};');
         unset($archive);
         self::assertTrue(mkdir($this->home . '/store/zig-0.17.1', 0o700, true));
@@ -280,6 +382,7 @@ final class ZigReleaseTest extends ToolchainTestCase
             Platform::current(),
             $this->job,
             [
+                'DOWNLOAD_PATH' => $this->home . '/downloads',
                 'PKG_ROOT_PATH' => $this->packages(),
             ],
             $output,
@@ -289,5 +392,13 @@ final class ZigReleaseTest extends ToolchainTestCase
     private function packages(): string
     {
         return $this->home . '/pkgroot/' . Platform::current();
+    }
+
+    /** The architecture and the system of this platform, as static-php-cli names its Zig package after them */
+    private function package(): string
+    {
+        [$system, $architecture] = explode('-', Platform::current(), 2);
+
+        return $architecture . '-' . $system;
     }
 }
