@@ -11,7 +11,7 @@ use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
-use Src\Toolchain\PrebuiltRuntime;
+use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigMirrors;
@@ -157,7 +157,7 @@ final class ComposerCommandTest extends TestCase
                 new Home(),
                 new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
                 new ExtensionVersions(new DailyCache(new Home())),
-                new PrebuiltRuntime(new Home(), new ExtensionVersions(new DailyCache(new Home()))),
+                new PartsStore(new Home()),
             )->directory('8.4.27', new ExtensionRequirements([
                 'curl',
                 'filter',

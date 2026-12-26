@@ -137,7 +137,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 | 键 | 使用者 | 默认值 |
 | --- | --- | --- |
 | `php` | `build`、`run`、`package`、`exec`、`php` | 根包 `require.php` 允许的最新 PHP 版本，见[受管 PHP](#受管-php) |
-| `prebuilt` | `build`、`run`、`package`、`exec`、`php`、`composer` | `true`：SKERNEL 主目录中还没有、也无法用其中的零件链接出的受管 PHP，在已有发布时直接下载预构建版本，见[受管 PHP](#受管-php) |
+| `prebuilt` | `build`、`run`、`package`、`exec`、`php`、`composer` | `true`：SKERNEL 主目录中还没有、也无法用其中的零件链接出的受管 PHP，在零件仓库提供零件时用预构建的零件链接出来，见[受管 PHP](#受管-php) |
 | `composer` | `build`、`run`、`package`、`composer` | SKERNEL 找到的第一个可用的 Composer 2，否则是它自己的，与 [`new`](#new) 相同；[`composer`](#composer) 使用 SKERNEL 自己的 |
 | `ini` | `build`、`run`、`package`、`exec`、`php` | 无：受管 PHP 以 PHP 的默认设置启动，见[受管 PHP](#受管-php) |
 | `commands` | `start`、`test` 以及项目声明的命令 | 无，见[项目命令](#项目命令) |
@@ -228,25 +228,34 @@ The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-sw
 The objects of this build are not kept as parts: nm is not installed.
 ```
 
-没有可用的零件时，SKERNEL 在构建运行时之前，先到 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 的 Releases 中查找同一个构建。那里发布 `new` 所创建项目的运行时，包括含与不含开发依赖，以及原样、加上 `super-kernel/redis`、加上 `super-kernel/mysql` 或两者都加上的组合，还有 SKERNEL 自带 Composer 所用的 PHP。只有平台、PHP 版本、扩展、扩展版本、工具链、构建选项和补丁都与 SKERNEL 本来要做的构建完全一致时，才会使用预构建的运行时：
+本机没有可用的零件时，SKERNEL 用预构建的零件链接出运行时。零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 的 Releases 发布它所提供的每个扩展的零件，所以这些扩展的任意组合都无需构建即可链接。每当缺少某个运行时，SKERNEL 都会读取零件仓库中对应其 PHP 版本、配方和平台的索引，只把这次链接所需而本机缺少的零件下载到主目录中的一套零件里，因此之后扩展都在其中的运行时无需联网即可链接。对 `new` 创建的项目来说，大约是 8 MB：
 
 ```text
-Downloading the prebuilt PHP 8.4.27 runtime for linux-x86_64 from github.com.
+Downloading 36 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.1 MB) from github.com.
+Linking PHP 8.4.29 for linux-x86_64 with the extensions ctype, curl, ... from prebuilt parts.
 ```
 
-下载的归档必须与发布的 SHA-256 摘要一致，清单必须写明项目需要的内容，两个二进制文件必须与清单中的摘要一致，其中的 PHP 还必须能在本机运行，并报告项目安装接受的扩展版本，SKERNEL 才会安装它；否则命令停止。没有这样的运行时发布时，SKERNEL 就自己构建运行时：
+在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig，以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
 
 ```text
-No prebuilt PHP 8.4.27 runtime for linux-x86_64 with the extensions imagick, phar, tokenizer was found; building it with static-php-cli.
+The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
 ```
 
-无法访问这些 Releases 时，SKERNEL 会指出失败的请求，同样自己构建运行时：
+零件仓库没有某个所需扩展的零件，或者没有运行时所需的版本时，SKERNEL 就构建这个运行时，并保留它的零件：
 
 ```text
-The prebuilt runtimes could not be reached: Unable to download https://github.com/super-kernel-tools/runtimes/releases/download/php-8.4.27/php-8.4.27-linux-x86_64-0123456789abcdef.tar.gz.sha256. Building PHP 8.4.27 for linux-x86_64 with the extensions imagick, phar, tokenizer with static-php-cli.
+The parts store offers no prebuilt parts of snmp for PHP 8.4.29 on linux-x86_64; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the project takes 6.2.8; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，并且不再访问该仓库。
+零件仓库没有这个 PHP 版本和配方的零件时（例如零件仓库还没有构建的 PHP 新版本），或者零件仓库无法访问时，SKERNEL 同样会构建运行时，后一种情况还会指出失败的请求：
+
+```text
+The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe 759be2d2556a398c; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+```
+
+把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，并且不再访问零件仓库。
 
 SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中：
 
@@ -258,7 +267,8 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
 ├── parts/<platform>/php-<version>/<recipe>/<set>/
 │   ├── index.json               what each part is and what it needs
-│   ├── core/  ext/  lib/        the objects and libraries of a build
+│   ├── core/  ext/  lib/        the objects and libraries of a build, or those that links downloaded
+│   ├── stubs/                   on macOS, stubs of the system's libraries
 │   └── license/                 the licenses of the libraries
 ├── pkgroot/<platform>/          Zig and the other packages static-php-cli installs
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
@@ -269,7 +279,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 └── work/<job>/                  sources and build output of one build
 ```
 
-下载预构建的运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，所以镜像无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
+用预构建的零件链接运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，所以镜像无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 
@@ -287,7 +297,7 @@ skernel new <directory> [--composer=<binary>]
 
 已发布的 SKERNEL 会创建与自身版本完全相同的骨架，例如 SKERNEL 1.0.0-alpha.3 创建 `super-kernel/skeleton` 1.0.0-alpha.3；从源码运行的 SKERNEL 没有版本，会从开发线创建。这个版本只用于选择模板：模板不带 `composer.lock`，所以 Composer 在创建项目时解析它的依赖要求。
 
-指定 `--composer` 时使用该程序。否则 SKERNEL 使用找到的第一个可用的 Composer 2：先找 `PATH` 中的 `composer` 或 `composer.phar`，再找 `~/.local/bin/composer`、`~/bin/composer`、`~/.config/composer/vendor/bin/composer` 和 `~/.composer/vendor/bin/composer`。可用的 Composer 2 是指在 `--version` 中报告 PHP 8.4 或更高版本的 Composer：Composer 用它自己的 PHP 运行项目的脚本（例如骨架的安装器），而 SuperKernel 不支持更早的 PHP；明确指定的 Composer 不做检查。都没有时，它把固定版本的 Composer 下载到自己的主目录，按 SHA-256 摘要校验，再用受管 PHP 运行；这个 PHP 在首次使用时下载预构建版本或在本机构建，详见[受管 PHP](#受管-php)。这个 PHP 带有 `zip` 扩展，因此在没有 `unzip` 或 `7z` 的机器上 Composer 也能解压包，并会给出一条警告说明这一点；安装 `unzip` 后，Composer 改用该命令。此时还没有项目，也就没有配置文件，所以 `prebuilt` 设置在这里不起作用。
+指定 `--composer` 时使用该程序。否则 SKERNEL 使用找到的第一个可用的 Composer 2：先找 `PATH` 中的 `composer` 或 `composer.phar`，再找 `~/.local/bin/composer`、`~/bin/composer`、`~/.config/composer/vendor/bin/composer` 和 `~/.composer/vendor/bin/composer`。可用的 Composer 2 是指在 `--version` 中报告 PHP 8.4 或更高版本的 Composer：Composer 用它自己的 PHP 运行项目的脚本（例如骨架的安装器），而 SuperKernel 不支持更早的 PHP；明确指定的 Composer 不做检查。都没有时，它把固定版本的 Composer 下载到自己的主目录，按 SHA-256 摘要校验，再用受管 PHP 运行；这个 PHP 在首次使用时用预构建的零件链接出来或在本机构建，详见[受管 PHP](#受管-php)。这个 PHP 带有 `zip` 扩展，因此在没有 `unzip` 或 `7z` 的机器上 Composer 也能解压包，并会给出一条警告说明这一点；安装 `unzip` 后，Composer 改用该命令。此时还没有项目，也就没有配置文件，所以 `prebuilt` 设置在这里不起作用。
 
 有终端时，Composer 会使用该终端，因此骨架可以询问是否添加引导入口脚本 `bin/bootstrap.php`。默认回答为否，因为 SKERNEL 在构建、运行或打包项目时会自行写入项目的入口。使用 `--no-interaction` 或没有终端时，骨架采用该默认回答。
 
@@ -443,14 +453,14 @@ Package written to /path/to/my-app/target/my-app.
 
 推送一个符合 [SemVer 2.0](https://semver.org) 的标签（例如 `1.2.3` 或 `1.3.0-rc.1`，不带 `v` 前缀）就会发布一个 [GitHub Release](https://github.com/super-kernel-tools/skernel/releases)，其中包含 `linux-x86_64`、`linux-aarch64`、`macos-aarch64` 和 `macos-x86_64` 各一个二进制。发布之前，每个二进制都要通过创建、测试、打包并运行一个项目的检查。其他标签会失败。
 
-`macos-x86_64` 面向 Intel 版 Mac，Apple 和 Homebrew 都已不再支持这类机器。只要 GitHub 仍提供 Intel 版 macOS 构建机器，用来构建并检查它的二进制和预构建运行时，SKERNEL 就继续支持 Intel 版 Mac。
+`macos-x86_64` 面向 Intel 版 Mac，Apple 和 Homebrew 都已不再支持这类机器。只要 GitHub 仍提供 Intel 版 macOS 构建机器，用来构建并检查它的二进制和预构建零件，SKERNEL 就继续支持 Intel 版 Mac。
 
 最新的标签始终是[最新发布](https://github.com/super-kernel-tools/skernel/releases/latest)，`self-update` 安装的就是它，无论版本号如何。SKERNEL 不维护旧版本线，也不支持退回旧版本。
 
 ## 环境要求
 
 - PHP `>=8.4.27 <8.5`，并带有 `filter`、`openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
-- 首次需要某个受管 PHP 时需要联网；不下载预构建版本而在本机构建时，还需要 static-php-cli 的构建工具，详见[受管 PHP](#受管-php)。
+- 首次需要某个受管 PHP 时需要联网；不用预构建的零件链接而在本机构建时，还需要 static-php-cli 的构建工具，详见[受管 PHP](#受管-php)。
 
 ## 从源码运行
 

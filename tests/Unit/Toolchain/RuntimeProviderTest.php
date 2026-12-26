@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Src\Tests\Unit\Toolchain;
 
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use Src\Filesystem\Directory;
 use Src\Tests\Support\PartsSetStandIn;
+use Src\Tests\Support\PartsStoreStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -38,6 +40,7 @@ use function mkdir;
 use function php_uname;
 use function preg_quote;
 use function preg_replace;
+use function str_repeat;
 use function time;
 use function touch;
 
@@ -82,46 +85,113 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertDirectoryDoesNotExist($this->home . '/work');
     }
 
-    public function testInstallsAPublishedPrebuiltRuntimeInsteadOfBuildingIt(): void
+    public function testLinksARuntimeFromPrebuiltPartsInsteadOfBuildingIt(): void
     {
+        $this->build('6.2.4');
         $provider = $this->provider();
-        $extensions = new ExtensionRequirements([
-            'phar',
-        ]);
-        $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
-        $this->publishPrebuilt(new Runtime('8.4.27', $directory . '/php', $directory . '/micro.sfx'), [
-            'phar',
-        ]);
+        $this->publishPartsOfPhar($provider);
+        $this->zigWritingPhp();
         $output = new BufferedOutput();
 
-        $runtime = $provider->provide('8.4.27', $extensions, true, $output);
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), true, $output);
 
         self::assertSame(
-            'Downloading the prebuilt PHP 8.4.27 runtime for ' . Platform::current() . ".\n",
+            'Downloading 3 prebuilt parts of PHP 8.4.27 for ' . Platform::current() . " (0.0 MB).\n"
+            . 'Linking PHP 8.4.27 for ' . Platform::current() . " with the extensions phar from prebuilt parts.\n"
+            . "Zig prepares itself for this machine once, which takes up to a minute.\n",
             $output->fetch(),
         );
         self::assertFileExists($runtime->php);
-        self::assertFileExists($directory . '/manifest.json');
-        self::assertDirectoryDoesNotExist($this->home . '/tools');
-    }
+        self::assertFileExists($runtime->micro);
+        self::assertFileDoesNotExist($this->home . '/spc.log');
+        $manifest = json_decode((string) file_get_contents(dirname($runtime->php) . '/manifest.json'), true);
+        self::assertSame([
+            'phar',
+        ], is_array($manifest) ? $manifest['linked-extensions'] : null);
 
-    #[RequiresOperatingSystemFamily('Linux')]
-    public function testBuildsARuntimeThatIsNotPublishedPrebuilt(): void
-    {
-        $this->build('6.2.4');
+        // The parts stay on this machine, so the next runtime of these extensions links without the store.
+        Directory::remove(dirname($runtime->php));
+        Directory::remove($this->home . '/store');
         $output = new BufferedOutput();
 
-        $runtime = $this->provider()->provide('8.4.27', new ExtensionRequirements([
+        $provider->provide('8.4.27', new ExtensionRequirements([
             'phar',
         ]), true, $output);
 
         self::assertStringStartsWith(
-            'No prebuilt PHP 8.4.27 runtime for ' . Platform::current() . ' with the extensions phar was found; '
-            . "building it with static-php-cli.\n",
+            'Linking PHP 8.4.27 for ' . Platform::current() . " with the extensions phar from prebuilt parts.\n",
+            $output->fetch(),
+        );
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsARuntimeWhoseRecipeTheStoreHasNoPartsOf(): void
+    {
+        $this->build('6.2.4');
+        $output = new BufferedOutput();
+        $provider = $this->provider();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), true, $output);
+
+        self::assertStringStartsWith(
+            'The parts store has no prebuilt parts of PHP 8.4.27 for ' . Platform::current() . ' with the recipe '
+            . $provider->recipe() . '; building PHP 8.4.27 for ' . Platform::current() . " with static-php-cli.\n",
             $output->fetch(),
         );
         self::assertFileExists($this->home . '/spc.log');
         self::assertFileExists($runtime->micro);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsARuntimeWithAnExtensionThatTheStoreDoesNotOffer(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $this->publishPartsOfPhar($provider);
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+            'snmp',
+        ]), true, $output);
+
+        self::assertStringStartsWith(
+            'The parts store offers no prebuilt parts of snmp for PHP 8.4.27 on ' . Platform::current()
+            . '; building PHP 8.4.27 for ' . Platform::current() . " with static-php-cli.\n",
+            $output->fetch(),
+        );
+        self::assertStringContainsString('build phar,snmp ', (string) file_get_contents($this->home . '/spc.log'));
+        self::assertFileExists($runtime->php);
+    }
+
+    public function testStopsWhenAPrebuiltPartDoesNotMatchTheIndex(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $index = $this->publishPartsOfPhar($provider);
+        $index['archives']['ext/phar']['sha256'] = str_repeat('0', 64);
+        PartsStoreStandIn::write($this->store($provider->recipe(), '8.4.27'), $index);
+
+        try {
+            $provider->provide('8.4.27', new ExtensionRequirements([
+                'phar',
+            ]), true, new BufferedOutput());
+            self::fail('A part that does not match the index was linked.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'The prebuilt parts cannot provide PHP 8.4.27: The download of file://'
+                . $this->store($provider->recipe(), '8.4.27') . '/' . $index['archives']['ext/phar']['name']
+                . ' does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this '
+                . 'machine.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->home . '/spc.log');
     }
 
     public function testLinksARuntimeFromThePartsOfAnEarlierBuildBeforeLookingForAPrebuiltOne(): void
@@ -256,7 +326,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
-    public function testBuildsWithoutLookingForAPrebuiltRuntimeWhenTheProjectForbidsIt(): void
+    public function testBuildsWithoutReadingTheStoreWhenTheProjectForbidsPrebuiltParts(): void
     {
         $this->build('6.2.4');
         $provider = $this->provider();
@@ -264,10 +334,11 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'phar',
         ]);
         $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
-        // A manifest that could not be installed proves that the published runtime is never read.
-        $this->publishPrebuilt(new Runtime('8.4.27', $directory . '/php', $directory . '/micro.sfx'), [
-            'swoole',
-        ]);
+        // An index that could not be read proves that the store is never read.
+        self::assertTrue(mkdir($this->store($provider->recipe(), '8.4.27'), 0o700, true));
+        self::assertNotFalse(
+            file_put_contents($this->store($provider->recipe(), '8.4.27') . '/' . Platform::current() . '.json', '{'),
+        );
         $output = new BufferedOutput();
 
         $provider->provide('8.4.27', $extensions, false, $output);
@@ -555,13 +626,59 @@ final class RuntimeProviderTest extends ToolchainTestCase
         );
     }
 
+    /**
+     * Publishes a set of parts of PHP 8.4.27 with phar and tokenizer, whose recipe is the provider's, in the parts store.
+     *
+     * @return array<string, mixed> The published index
+     */
+    private function publishPartsOfPhar(RuntimeProvider $provider): array
+    {
+        $objects = [];
+
+        foreach ([
+            'core'      => 'core/0000-main.o',
+            'phar'      => 'ext/phar/0001-phar.o',
+            'tokenizer' => 'ext/tokenizer/0002-tokenizer.o',
+        ] as $group => $file) {
+            $objects[] = [
+                'file'     => $file,
+                'group'    => $group,
+                'programs' => [
+                    'cli',
+                    'micro',
+                ],
+            ];
+        }
+
+        return $this->publishParts($provider->recipe(), [
+            'php'        => '8.4.27',
+            'objects'    => $objects,
+            'extensions' => [
+                'phar'      => '8.4.27',
+                'tokenizer' => '8.4.27',
+            ],
+            'needs' => [
+                'phar'      => [],
+                'tokenizer' => [],
+            ],
+        ]);
+    }
+
+    /** A Zig whose link writes a PHP that reads no configuration */
+    private function zigWritingPhp(): void
+    {
+        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+            . 'version) echo 0.17.1;; '
+            . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
+    }
+
     private function provider(): RuntimeProvider
     {
         return new RuntimeProvider(
             new Home(),
             new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
             new ExtensionVersions(new DailyCache(new Home())),
-            $this->prebuiltRuntime(),
+            $this->partsStore(),
         );
     }
 }

@@ -9,6 +9,7 @@ use Src\Process\Exception\StoppedException;
 use Src\Toolchain\Parts\MakeRecorder;
 use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Parts\PartsRuntime;
+use Src\Toolchain\Parts\PartsStore;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -34,9 +35,10 @@ use const PATH_SEPARATOR;
 /**
  * Provides the managed static PHP CLI and micro runtime of a PHP version and extension set.
  *
- * A missing runtime is linked from a set of parts that a build on this machine kept, when one serves it, see
- * PartsRuntime; a link that fails is reported and passed over. Otherwise it is installed prebuilt when the project
- * allows it and one is published, or else built with static-php-cli in a job below `work/` named after the runtime,
+ * A missing runtime is linked from a set of parts on this machine, when one serves it, see PartsRuntime; a link that
+ * fails is reported and passed over. Otherwise, when the project allows prebuilt parts and the parts store offers them,
+ * it is linked from those parts, of which the machine downloads the ones it lacks, see PartsStore; or else it is built
+ * with static-php-cli in a job below `work/` named after the runtime,
  * see BuildJob, and published to `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is
  * removed after success and kept for inspection after a failure. A rebuild records what the first build recorded:
  * the same paths, the day of the PHP release as its time, and the system instead of the machine's name. The build
@@ -71,7 +73,7 @@ final readonly class RuntimeProvider
         private Home              $home,
         private StaticPhpCli      $staticPhpCli,
         private ExtensionVersions $extensionVersions,
-        private PrebuiltRuntime   $prebuiltRuntime,
+        private PartsStore        $store,
     )
     {
         $this->exporter = new PartsExporter($home, $staticPhpCli);
@@ -81,10 +83,10 @@ final readonly class RuntimeProvider
 
     /**
      * @param string $version  An exact PHP version
-     * @param bool   $prebuilt Whether a missing runtime may be installed prebuilt instead of being built here
+     * @param bool   $prebuilt Whether a missing runtime may be linked from prebuilt parts instead of being built here
      *
-     * @throws RuntimeException When no accepted extension version can be selected, a published prebuilt runtime
-     *                          cannot be installed, static-php-cli cannot download or build the runtime, it has an
+     * @throws RuntimeException When no accepted extension version can be selected, the prebuilt parts that the store
+     *                          offers cannot be downloaded or do not link the runtime, static-php-cli cannot download or build the runtime, it has an
      *                          extension version the project does not accept, reads a php.ini, or lacks a feature
      *                          of an extension, or it cannot be published
      * @throws StoppedException When SIGINT or SIGTERM stopped a tool that provides the runtime
@@ -126,8 +128,30 @@ final readonly class RuntimeProvider
             ));
         }
 
-        if ($prebuilt && $this->prebuiltRuntime->install($runtime, $extensions, $output)) {
-            return $runtime;
+        // Once the store offers the parts, a failure to download or link them stops the command, as building instead
+        // would hide a damaged download or a fault of the parts.
+        try {
+            $set = $prebuilt ? $this->store->fetch(
+                $runtime,
+                $recipe,
+                $extensions,
+                $selected,
+                $this->exporter->directory($version, $recipe),
+                $output,
+            ) : null;
+
+            if (null !== $set) {
+                $this->parts->link($set, $runtime, $extensions, $output);
+
+                return $runtime;
+            }
+        } catch (RuntimeException $exception) {
+            throw new RuntimeException(sprintf(
+                'The prebuilt parts cannot provide PHP %s: %s Set "prebuilt" to false in skernel.json to build it on '
+                . 'this machine.',
+                $version,
+                $exception->getMessage(),
+            ), 0, $exception);
         }
 
         $features = new ExtensionFeatures($extensions);

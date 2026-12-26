@@ -209,6 +209,53 @@ final class DownloadServerTest extends TestCase
         self::assertSame("Downloading the runtime from 127.0.0.1.\n", $output->fetch());
     }
 
+    public function testDownloadsSeveralFilesWithOneLine(): void
+    {
+        $output = new BufferedOutput();
+
+        Download::files([
+            [
+                'url'    => 'http://' . $this->address . '/runtime',
+                'target' => $this->directory . '/first',
+                'sha256' => hash('sha256', 'runtime'),
+                'size'   => 7,
+            ],
+            [
+                'url'    => 'http://' . $this->address . '/runtime?second',
+                'target' => $this->directory . '/second',
+                'sha256' => hash('sha256', 'runtime'),
+                'size'   => 7,
+            ],
+        ], '2 parts', $output);
+
+        self::assertStringEqualsFile($this->directory . '/first', 'runtime');
+        self::assertStringEqualsFile($this->directory . '/second', 'runtime');
+        self::assertSame("Downloading 2 parts from 127.0.0.1.\n", $output->fetch());
+    }
+
+    public function testRefusesAFileWhoseAnnouncedLengthIsNotTheExpectedOne(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(sprintf(
+            'The download of http://%s/interrupted has 1000000 bytes instead of the expected 7.',
+            $this->address,
+        ));
+
+        try {
+            Download::files([
+                [
+                    'url'    => 'http://' . $this->address . '/interrupted',
+                    'target' => $this->directory . '/target',
+                    'sha256' => hash('sha256', 'runtime'),
+                    'size'   => 7,
+                ],
+            ], 'a part', new NullOutput());
+        } finally {
+            self::assertSame([], glob($this->directory . '/.download-*') ?: []);
+            self::assertFileDoesNotExist($this->directory . '/target');
+        }
+    }
+
     public function testGivesUpADownloadThatStalls(): void
     {
         $output = new BufferedOutput(OutputInterface::VERBOSITY_NORMAL, true);
