@@ -56,6 +56,7 @@ use const JSON_PRETTY_PRINT;
 use const JSON_UNESCAPED_SLASHES;
 use const PATH_SEPARATOR;
 use const PHP_OS_FAMILY;
+use const SORT_STRING;
 
 /**
  * Keeps the objects of a finished build as a set of parts, from which PHP links again for a subset of its extensions.
@@ -66,6 +67,10 @@ use const PHP_OS_FAMILY;
  * system. What a group needs is the union of the groups that define its undefined symbols, of the extensions that its
  * module entry declares as required, which xml names of libxml only so, and of static-php-cli's own list. On macOS the
  * set also holds the text stubs of SystemLibraries. It is published to the SKERNEL home by an atomic rename.
+ *
+ * The index lists the objects by their paths in PHP's sources, which is also the order that a link from the set
+ * names them in, and each group numbers its own files, so that the order in which the build linked them changes no
+ * part.
  *
  * @internal
  */
@@ -160,8 +165,10 @@ final readonly class PartsExporter
             'objects'   => [],
             'libraries' => [],
         ];
-        /** @var array<string, int> $seen The position of each object in the index, by group and path */
-        $seen = [];
+        /** @var array<string, list<string>> $linked The programs that link each object, by its path in the sources */
+        $linked = [];
+        /** @var array<string, int> $numbers The number of objects of each group so far */
+        $numbers = [];
         /** @var array<string, list<string>> $files The stored files of each group */
         $files = [];
         /** @var list<string> $stored Every stored object and library, whose debug information is taken off */
@@ -188,56 +195,51 @@ final readonly class PartsExporter
             ]));
 
             foreach ($link->objects as $path) {
-                if (str_ends_with($path, 'main/internal_functions_cli.o')) {
-                    continue;
+                // Both programs link most objects, and an entry names the programs that do.
+                if (!str_ends_with($path, 'main/internal_functions_cli.o')) {
+                    $linked[$path][] = $program;
                 }
-
-                $group = 1 === preg_match('~\Aext/([^/]+)/~', $path, $match) && !in_array($match[1], self::ALWAYS, true)
-                    ? $match[1]
-                    : 'core';
-
-                if (isset($seen[$group . "\0" . $path])) {
-                    // Both programs link most objects, and an entry names the programs that do.
-                    $index['objects'][$seen[$group . "\0" . $path]]['programs'][] = $program;
-
-                    continue;
-                }
-
-                $file = sprintf(
-                    '%s/%04d-%s',
-                    'core' === $group ? 'core' : 'ext/' . $group,
-                    count($seen),
-                    basename($path),
-                );
-                $seen[$group . "\0" . $path] = count($index['objects']);
-                $entry = [
-                    'file'     => $file,
-                    'group'    => $group,
-                    'programs' => [
-                        $program,
-                    ],
-                ];
-
-                if (
-                    is_file($kept . '/' . $path)
-                    && (
-                        filesize($kept . '/' . $path) !== filesize($sources . '/' . $path)
-                        || hash_file('sha256', $kept . '/' . $path) !== hash_file('sha256', $sources . '/' . $path)
-                    )
-                ) {
-                    // static-php-cli changed the source between the programs, so the object has a variant for each.
-                    $entry['variants'] = [
-                        'cli',
-                        'micro',
-                    ];
-                    $files[$group][] = $store($kept . '/' . $path, substr($file, 0, -2) . '.cli.o');
-                    $files[$group][] = $store($sources . '/' . $path, substr($file, 0, -2) . '.micro.o');
-                } else {
-                    $files[$group][] = $store($sources . '/' . $path, $file);
-                }
-
-                $index['objects'][] = $entry;
             }
+        }
+
+        // A link names the objects in the order of the build's makefile, which an extension can take from a listing of
+        // its directories, as swoole's configure does with find, and so from the file system of the build machine.
+        // The set lists them by their paths in the sources instead and numbers them within their group, so that the
+        // same inputs give the same parts, and the files of a group depend on that group alone.
+        ksort($linked, SORT_STRING);
+
+        foreach ($linked as $path => $programs) {
+            $group = 1 === preg_match('~\Aext/([^/]+)/~', $path, $match) && !in_array($match[1], self::ALWAYS, true)
+                ? $match[1]
+                : 'core';
+            $number = $numbers[$group] ?? 0;
+            $numbers[$group] = $number + 1;
+            $file = sprintf('%s/%04d-%s', 'core' === $group ? 'core' : 'ext/' . $group, $number, basename($path));
+            $entry = [
+                'file'     => $file,
+                'group'    => $group,
+                'programs' => $programs,
+            ];
+
+            if (
+                is_file($kept . '/' . $path)
+                && (
+                    filesize($kept . '/' . $path) !== filesize($sources . '/' . $path)
+                    || hash_file('sha256', $kept . '/' . $path) !== hash_file('sha256', $sources . '/' . $path)
+                )
+            ) {
+                // static-php-cli changed the source between the programs, so the object has a variant for each.
+                $entry['variants'] = [
+                    'cli',
+                    'micro',
+                ];
+                $files[$group][] = $store($kept . '/' . $path, substr($file, 0, -2) . '.cli.o');
+                $files[$group][] = $store($sources . '/' . $path, substr($file, 0, -2) . '.micro.o');
+            } else {
+                $files[$group][] = $store($sources . '/' . $path, $file);
+            }
+
+            $index['objects'][] = $entry;
         }
 
         $libraries = [];
