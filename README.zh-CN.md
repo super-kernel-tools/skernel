@@ -183,7 +183,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 
 SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不是系统上的 PHP。`php` 设置把版本写成 `major.minor`（例如 `8.4`）时，选用 php.net 上该分支的最新发布；写成 `major.minor.patch`（例如 `8.4.27`）时精确使用该版本。不指定版本时，SKERNEL 选用满足根包 `require.php` 的最新受支持 PHP 版本。
 
-构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时校验并把它安装到自己的主目录中，Zig 的缓存也放在那里。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
+构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时校验并把它安装到自己的主目录中，Zig 的缓存也放在那里。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。Zig 发布的是 `.tar.xz` 归档，Linux 上的 `tar` 只有装了 `xz` 才能解开；在没有 `xz` 的 Linux 上，SKERNEL 改从它的零件仓库下载同一版本的 `.tar.gz`，体积更大，并且只有内容与官方归档一致时才会解开。
 
 在同一个 SKERNEL 主目录中把同一个运行时再构建一次，得到的文件完全相同。构建在以这个运行时命名的目录中进行，把 php.net 上这个 PHP 版本的发布日记作构建时间，并把操作系统和架构记作构建它的系统，而不是机器的名字：对 PHP 8.4.29，`php -v` 显示 `built: Dec 17 2026 00:00:00`，`phpinfo()` 显示 `Build System => Linux x86_64`。php.net 没有列出这个版本的发布日时，构建记录它实际运行的时间。
 
@@ -235,7 +235,7 @@ Downloading 36 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.1 MB) from githu
 Linking PHP 8.4.29 for linux-x86_64 with the extensions ctype, curl, ... from prebuilt parts.
 ```
 
-在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig，以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
+在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig（在没有 `xz` 的 Linux 上是 86 到 93 MB 的 `.tar.gz`），以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
 
 ```text
 The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-759be2d2556a398c/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
@@ -279,7 +279,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 └── work/<job>/                  sources and build output of one build
 ```
 
-用预构建的零件链接运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，所以镜像无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
+用预构建的零件链接运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在解开前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 

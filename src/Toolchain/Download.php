@@ -140,6 +140,29 @@ final class Download
     }
 
     /**
+     * Downloads a file of which only the content is pinned, not the bytes, such as an archive that another host
+     * compressed again. It is published as file() publishes one, but unchecked: the caller verifies it before anything
+     * uses it.
+     *
+     * @param string $description  What is downloaded, such as "Zig 0.17.1"
+     * @param int    $stallSeconds The seconds without data after which the download is given up
+     *
+     * @throws RuntimeException When the URL cannot be read, the proxy variable is invalid, the download stalls or ends
+     *                          before the length the server announced, or the file cannot be published
+     */
+    public static function unverified(
+        string          $url,
+        string          $target,
+        string          $description,
+        OutputInterface $output,
+        int             $stallSeconds = 60,
+    ): void
+    {
+        $output->writeln(sprintf('Downloading %s%s.', $description, self::from($url)), OutputInterface::OUTPUT_RAW);
+        self::fetch($url, $target, null, null, $output, null, 0, 0, 0, $stallSeconds);
+    }
+
+    /**
      * Downloads several files one after another as one download: a line names them, one progress shows how much of
      * their total length has arrived, and each file is published as file() publishes one, once it has the expected
      * length and SHA-256 digest.
@@ -211,6 +234,7 @@ final class Download
     /**
      * Writes one download to a temporary file beside the target and renames it once its length and digest match.
      *
+     * @param string|null           $sha256   The expected SHA-256 digest, or null for a file that the caller verifies
      * @param int|null              $size     The expected length, or null to take the one that the server announces
      * @param DownloadProgress|null $progress The progress of a download of several files, or null for one of its own
      * @param int                   $offset   The bytes of the files of that download that arrived before this one
@@ -222,7 +246,7 @@ final class Download
     private static function fetch(
         string            $url,
         string            $target,
-        string            $sha256,
+        ?string           $sha256,
         ?int              $size,
         OutputInterface   $output,
         ?DownloadProgress $progress,
@@ -312,7 +336,7 @@ final class Download
                 ));
             }
 
-            if (!hash_equals($sha256, (string) hash_file('sha256', $temporary))) {
+            if (null !== $sha256 && !hash_equals($sha256, (string) hash_file('sha256', $temporary))) {
                 throw new RuntimeException(sprintf('The download of %s does not match its expected checksum.', $url));
             }
 
