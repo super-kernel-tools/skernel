@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Src\Toolchain;
 
 use Composer\Semver\Semver;
+use DateTimeImmutable;
+use DateTimeZone;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -68,5 +70,32 @@ final readonly class PhpReleases
         }
 
         return Semver::rsort($versions)[0];
+    }
+
+    /**
+     * The day that php.net lists for a release, as a timestamp of its midnight in UTC, which a build records as its
+     * time so that a rebuild records the same.
+     *
+     * @param string $version An exact version such as 8.4.27
+     *
+     * @return int|null Null when php.net cannot be read and nothing is cached, or lists no date of the release
+     */
+    public function date(string $version, OutputInterface $output): ?int
+    {
+        try {
+            $release = $this->index->get($version, 'index.php?json&version=' . $version, $output);
+        } catch (RuntimeException) {
+            return null;
+        }
+
+        $date = is_array($release) && $version === ($release['version'] ?? null) ? $release['date'] ?? null : null;
+
+        if (!is_string($date)) {
+            return null;
+        }
+
+        $day = DateTimeImmutable::createFromFormat('!j M Y', $date, new DateTimeZone('UTC'));
+
+        return false === $day ? null : $day->getTimestamp();
     }
 }

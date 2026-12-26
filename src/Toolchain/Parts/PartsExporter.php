@@ -257,12 +257,22 @@ final readonly class PartsExporter
         }
 
         foreach (array_chunk($stored, 256) as $batch) {
-            // No local tool of a build has a timeout: a slow machine takes minutes where another takes seconds.
+            // No local tool of a build has a timeout: a slow machine takes minutes where another takes seconds. A
+            // library that strip rewrites would otherwise give its members the time strip runs and the user's ids,
+            // which GNU strip leaves out when deterministic and Apple's when ZERO_AR_DATE is set, so that a rebuild
+            // keeps the same parts.
             $process = new Process([
                 'strip',
-                $macos ? '-S' : '--strip-debug',
+                ...($macos ? [
+                    '-S',
+                ] : [
+                    '--strip-debug',
+                    '--enable-deterministic-archives',
+                ]),
                 ...$batch,
-            ], null, null, null, null);
+            ], null, [
+                'ZERO_AR_DATE' => '1',
+            ], null, null);
             $process->run();
 
             if (!$process->isSuccessful()) {
