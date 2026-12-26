@@ -21,22 +21,28 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
+use function basename;
 use function dirname;
+use function fclose;
 use function file;
 use function file_get_contents;
 use function file_put_contents;
+use function flock;
+use function fopen;
 use function glob;
 use function hash_file;
 use function is_array;
 use function json_decode;
 use function json_encode;
 use function mkdir;
+use function php_uname;
 use function preg_quote;
 use function preg_replace;
 use function time;
 use function touch;
 
 use const FILE_IGNORE_NEW_LINES;
+use const LOCK_EX;
 
 final class RuntimeProviderTest extends ToolchainTestCase
 {
@@ -178,6 +184,75 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertStringStartsWith('The objects of this build are not kept as parts: ', $output->fetch());
         self::assertFileExists($runtime->php);
         self::assertSame([], glob($this->home . '/work/*') ?: []);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsInAJobNamedAfterTheRuntimeOnTheDayOfThePhpRelease(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $extensions = new ExtensionRequirements([
+            'phar',
+        ]);
+        $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
+
+        $provider->provide('8.4.27', $extensions, false, new BufferedOutput());
+
+        $system = php_uname('s') . ' ' . php_uname('m');
+        self::assertSame([
+            'SOURCE_DATE_EPOCH=1792540800',
+            'PHP_UNAME=' . $system,
+            'PHP_BUILD_SYSTEM=' . $system,
+            'ZERO_AR_DATE=1',
+            'BUILD_ROOT_PATH=' . $this->home . '/work/runtime-8.4.27-' . basename($directory) . '/buildroot',
+        ], file($this->home . '/build-env.log', FILE_IGNORE_NEW_LINES));
+        self::assertSame([], glob($this->home . '/work/*') ?: []);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testBuildsInAJobOfItsOwnWhileAnotherBuildHoldsTheNameOfTheRuntime(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $extensions = new ExtensionRequirements([
+            'phar',
+        ]);
+        $directory = $provider->directory('8.4.27', $extensions, new NullOutput());
+        $name = $this->home . '/work/runtime-8.4.27-' . basename($directory);
+        self::assertTrue(mkdir($this->home . '/work'));
+        $lock = fopen($name . '.lock', 'c');
+        self::assertNotFalse($lock);
+        self::assertTrue(flock($lock, LOCK_EX));
+
+        $provider->provide('8.4.27', $extensions, false, new BufferedOutput());
+
+        self::assertMatchesRegularExpression(
+            '~^BUILD_ROOT_PATH=' . preg_quote($name, '~') . '-[0-9a-f]{14}\.[0-9]{8}/buildroot$~',
+            (file($this->home . '/build-env.log', FILE_IGNORE_NEW_LINES) ?: [])[4] ?? '',
+        );
+        self::assertSame([
+            $name . '.lock',
+        ], glob($this->home . '/work/*') ?: []);
+        fclose($lock);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testRecordsTheTimeOfABuildWhenPhpNetListsNoDateOfTheRelease(): void
+    {
+        $this->build('6.2.4', date: null);
+        $output = new BufferedOutput();
+
+        $runtime = $this->provider()->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), false, $output);
+
+        self::assertStringContainsString(
+            "php.net lists no release date of PHP 8.4.27, so this build records the time it runs.\n",
+            $output->fetch(),
+        );
+        $environment = file($this->home . '/build-env.log', FILE_IGNORE_NEW_LINES) ?: [];
+        self::assertSame('SOURCE_DATE_EPOCH=unset', $environment[0] ?? '');
+        self::assertFileExists($runtime->php);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -399,15 +474,35 @@ final class RuntimeProviderTest extends ToolchainTestCase
         ]);
     }
 
-    /** Installs a recording static-php-cli whose build produces a PHP that reports the given version of swoole */
     /**
      * Installs a static-php-cli that builds a PHP reporting the given extension version, the given configuration
-     * paths, and the given functions as missing.
+     * paths, and the given functions as missing, and records in build-env.log the environment that its build gets.
+     * php.net's answer for PHP 8.4.27 is cached with the given date, or without one.
      */
-    private function build(string $version, string $paths = '["",""]', string $missing = '[]'): void
+    private function build(
+        string  $version,
+        string  $paths = '["",""]',
+        string  $missing = '[]',
+        ?string $date = '21 Oct 2026',
+    ): void
     {
+        @mkdir($this->home . '/cache', 0o700);
+        self::assertNotFalse(file_put_contents($this->home . '/cache/php-releases.json', (string) json_encode([
+            '8.4.27' => [
+                'checked' => time(),
+                'data'    => [
+                    'version' => '8.4.27',
+                    ...(null === $date ? [] : [
+                        'date' => $date,
+                    ]),
+                ],
+            ],
+        ])));
         $this->staticPhpCli(
             'echo "$*" >> ' . $this->home . "/spc.log\n"
+            . 'if [ "$1" = build ]; then printf "%s\n" "SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH-unset}" '
+            . '"PHP_UNAME=$PHP_UNAME" "PHP_BUILD_SYSTEM=$PHP_BUILD_SYSTEM" "ZERO_AR_DATE=$ZERO_AR_DATE" '
+            . '"BUILD_ROOT_PATH=$BUILD_ROOT_PATH" > ' . $this->home . '/build-env.log; fi' . "\n"
             . 'if [ "$1" = build ]; then mkdir -p "$BUILD_ROOT_PATH/bin"; '
             . 'for argument in "$@"; do case "$argument" in --with-added-patch=*) '
             . 'cp "${argument#--with-added-patch=}" ' . $this->home . '/;; esac; done; '

@@ -185,6 +185,8 @@ SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不�
 
 构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时校验并把它安装到自己的主目录中，Zig 的缓存也放在那里。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。
 
+在同一个 SKERNEL 主目录中把同一个运行时再构建一次，得到的文件完全相同。构建在以这个运行时命名的目录中进行，把 php.net 上这个 PHP 版本的发布日记作构建时间，并把操作系统和架构记作构建它的系统，而不是机器的名字：对 PHP 8.4.29，`php -v` 显示 `built: Dec 17 2026 00:00:00`，`phpinfo()` 显示 `Build System => Linux x86_64`。php.net 没有列出这个版本的发布日时，构建记录它实际运行的时间。
+
 无论机器上装了什么 PHP，受管 PHP 都不读取任何 `php.ini` 文件，也不扫描任何配置目录；SKERNEL 启动它时还会加上 `-n`，所以 `PHPRC` 或 `PHP_INI_SCAN_DIR` 指定的 `php.ini` 也不会生效。它只使用 PHP 的默认设置和项目的 `ini` 设置：`build`、`run`、`exec` 和 `php` 以 `-d name=value` 的形式传入这些设置，`package` 把它们写进独立二进制文件，因此项目在每台机器上和打包之后的行为都相同：
 
 ```json

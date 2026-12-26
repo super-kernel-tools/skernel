@@ -77,6 +77,34 @@ final class PhpReleasesTest extends ToolchainTestCase
         $this->releases()->resolve(null, '^7.4', new NullOutput());
     }
 
+    public function testDatesAReleaseAtMidnightOfTheDayThatPhpNetLists(): void
+    {
+        $this->cache([
+            '8.4.27' => [
+                'date'    => '21 Oct 2026',
+                'version' => '8.4.27',
+            ],
+        ]);
+
+        self::assertSame(1792540800, $this->releases()->date('8.4.27', new NullOutput()));
+    }
+
+    public function testDatesNoReleaseThatPhpNetListsWithoutADateOrUnderAnotherVersion(): void
+    {
+        $this->cache([
+            '8.4.27' => [
+                'version' => '8.4.27',
+            ],
+            '8.4.99' => [
+                'date'    => '17 Dec 2026',
+                'version' => '8.4.29',
+            ],
+        ]);
+
+        self::assertNull($this->releases()->date('8.4.27', new NullOutput()));
+        self::assertNull($this->releases()->date('8.4.99', new NullOutput()));
+    }
+
     private function releases(): PhpReleases
     {
         return new PhpReleases(new ReleaseIndex(new DailyCache(new Home())));

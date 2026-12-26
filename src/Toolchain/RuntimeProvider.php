@@ -16,17 +16,18 @@ use Throwable;
 
 use function array_diff_key;
 use function array_slice;
+use function basename;
 use function explode;
 use function getenv;
 use function hash;
 use function implode;
 use function is_file;
 use function json_encode;
+use function php_uname;
 use function rename;
 use function sprintf;
 use function str_starts_with;
 use function substr;
-use function uniqid;
 
 use const PATH_SEPARATOR;
 
@@ -35,10 +36,12 @@ use const PATH_SEPARATOR;
  *
  * A missing runtime is linked from a set of parts that a build on this machine kept, when one serves it, see
  * PartsRuntime; a link that fails is reported and passed over. Otherwise it is installed prebuilt when the project
- * allows it and one is published, or else built with static-php-cli in its own job below `work/` and published to
- * `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is removed after success and kept
- * for inspection after a failure. The build completes the extensions that static-php-cli would otherwise build bare,
- * see ExtensionFeatures, and its objects are kept as a set of parts, see PartsExporter.
+ * allows it and one is published, or else built with static-php-cli in a job below `work/` named after the runtime,
+ * see BuildJob, and published to `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is
+ * removed after success and kept for inspection after a failure. A rebuild records what the first build recorded:
+ * the same paths, the day of the PHP release as its time, and the system instead of the machine's name. The build
+ * completes the extensions that static-php-cli would otherwise build bare, see ExtensionFeatures, and its objects are
+ * kept as a set of parts, see PartsExporter.
  */
 final readonly class RuntimeProvider
 {
@@ -62,6 +65,8 @@ final readonly class RuntimeProvider
 
     private PartsRuntime $parts;
 
+    private PhpReleases $releases;
+
     public function __construct(
         private Home              $home,
         private StaticPhpCli      $staticPhpCli,
@@ -71,6 +76,7 @@ final readonly class RuntimeProvider
     {
         $this->exporter = new PartsExporter($home, $staticPhpCli);
         $this->parts = new PartsRuntime($home, $staticPhpCli, $extensionVersions, $this->exporter);
+        $this->releases = new PhpReleases(new ReleaseIndex(new DailyCache($home)));
     }
 
     /**
@@ -132,8 +138,8 @@ final readonly class RuntimeProvider
             $sources[] = '--custom-url=' . $name . ':' . $this->extensionVersions->archive($name, $release);
         }
 
-        $job = $home . '/work/' . uniqid('runtime-', true);
-        Directory::create($job);
+        $claim = new BuildJob($home . '/work', 'runtime-' . $version . '-' . basename($directory));
+        $job = $claim->directory;
         $status = $this->staticPhpCli->run([
             'download',
             '--with-php=' . implode('.', array_slice(explode('.', $version), 0, 2)),
@@ -167,8 +173,11 @@ final readonly class RuntimeProvider
             ...self::BUILD_OPTIONS,
             '--with-added-patch=' . MicroOffsetPatch::write($job),
             '--with-added-patch=' . OpcacheTablePatch::write($job),
-        ], $job, $output, null === $make ? [] : [
-            'PATH' => $make . PATH_SEPARATOR . getenv('PATH'),
+        ], $job, $output, [
+            ...(null === $make ? [] : [
+                'PATH' => $make . PATH_SEPARATOR . getenv('PATH'),
+            ]),
+            ...$this->reproducible($version, $output),
         ]);
 
         if (0 !== $status) {
@@ -220,9 +229,41 @@ final readonly class RuntimeProvider
             ));
         }
 
-        Directory::remove($job);
+        $claim->remove();
 
         return $runtime;
+    }
+
+    /**
+     * The environment in which a rebuild records what the first build recorded. The time of the build is the day of
+     * the PHP release, the system that built it is the operating system and the architecture instead of the machine's
+     * `uname -a`, and on macOS an archive takes no times of its members.
+     *
+     * @return array<string, string>
+     */
+    private function reproducible(string $version, OutputInterface $output): array
+    {
+        $system = php_uname('s') . ' ' . php_uname('m');
+        $environment = [
+            'PHP_BUILD_SYSTEM' => $system,
+            'PHP_UNAME'        => $system,
+            'ZERO_AR_DATE'     => '1',
+        ];
+        $date = $this->releases->date($version, $output);
+
+        if (null === $date) {
+            $output->writeln(sprintf(
+                '<comment>php.net lists no release date of PHP %s, so this build records the time it runs.</comment>',
+                OutputFormatter::escape($version),
+            ));
+
+            return $environment;
+        }
+
+        return [
+            ...$environment,
+            'SOURCE_DATE_EPOCH' => (string) $date,
+        ];
     }
 
     /**
