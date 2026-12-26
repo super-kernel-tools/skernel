@@ -228,11 +228,11 @@ The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-sw
 The objects of this build are not kept as parts: nm is not installed.
 ```
 
-本机没有可用的零件时，SKERNEL 用预构建的零件链接出运行时。零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 的 Releases 发布它所提供的每个扩展的零件，所以这些扩展的任意组合都无需构建即可链接。每当缺少某个运行时，SKERNEL 都会读取零件仓库中对应其 PHP 版本、配方和平台的索引，只把这次链接所需而本机缺少的零件下载到主目录中的一套零件里，因此之后扩展都在其中的运行时无需联网即可链接。对 `new` 创建的项目来说，大约是 8 MB：
+本机没有可用的零件时，SKERNEL 用预构建的零件链接出运行时。零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 的 Releases 发布它所提供的每个扩展的零件，所以这些扩展的任意组合都无需构建即可链接。每当缺少某个运行时，SKERNEL 都会读取零件仓库中对应其 PHP 版本、配方和平台的索引，只把这次链接所需而本机缺少的零件下载到主目录中的一套零件里，因此之后扩展都在其中的运行时无需联网即可链接。对 `new` 创建的项目来说，大约是 13 MB，其中约 8 MB 在 `new` 需要 SKERNEL 自带 Composer 的 PHP 时就已先下载；再加上 `super-kernel/redis` 只需另外下载 0.3 MB：
 
 ```text
-Downloading 36 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.1 MB) from github.com.
-Linking PHP 8.4.29 for linux-x86_64 with the extensions ctype, curl, ... from prebuilt parts.
+Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from github.com.
+Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libxml, mbstring, pcntl, phar, posix, sockets, swoole, tokenizer, xmlwriter, and with curl, openssl, xml, zlib, which they need, from prebuilt parts.
 ```
 
 在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig（在没有 `xz` 的 Linux 上是 86 到 93 MB 的 `.tar.gz`），以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
