@@ -228,7 +228,7 @@ The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-sw
 The objects of this build are not kept as parts: nm is not installed.
 ```
 
-本机没有可用的零件时，SKERNEL 用预构建的零件链接出运行时。零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 的 Releases 发布它所提供的每个扩展的零件，所以这些扩展的任意组合都无需构建即可链接。每当缺少某个运行时，SKERNEL 都会读取零件仓库中对应其 PHP 版本、配方和平台的索引，只把这次链接所需而本机缺少的零件下载到主目录中的一套零件里，因此之后扩展都在其中的运行时无需联网即可链接。对 `new` 创建的项目来说，大约是 13 MB，其中约 8 MB 在 `new` 需要 SKERNEL 自带 Composer 的 PHP 时就已先下载；再加上 `super-kernel/redis` 只需另外下载 0.3 MB：
+本机没有可用的零件时，SKERNEL 用预构建的零件链接出运行时。零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 的 Releases 发布它所提供的每个扩展的零件，所以这些扩展的任意组合都无需构建即可链接。每当缺少某个运行时，SKERNEL 都会读取零件仓库中对应其 PHP 版本、配方和平台的索引，只把这次链接所需而本机缺少的零件（每次同时下载 8 个）下载到主目录中的一套零件里，因此之后扩展都在其中的运行时无需联网即可链接。对 `new` 创建的项目来说，大约是 13 MB，其中约 8 MB 在 `new` 需要 SKERNEL 自带 Composer 的 PHP 时就已先下载；再加上 `super-kernel/redis` 只需另外下载 0.3 MB：
 
 ```text
 Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from github.com.
@@ -459,7 +459,7 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 环境要求
 
-- PHP `>=8.4.27 <8.5`，并带有 `filter`、`openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
+- PHP `>=8.4.27 <8.5`，并带有 `curl`、`filter`、`openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
 - 首次需要某个受管 PHP 时需要联网；不用预构建的零件链接而在本机构建时，还需要 static-php-cli 的构建工具，详见[受管 PHP](#受管-php)。
 
 ## 从源码运行

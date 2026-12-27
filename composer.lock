@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "22326a4e40cbf09e0fc438c609d7e2fb",
+    "content-hash": "ed423b7ff5155ee08e2aa9507820d252",
     "packages": [
         {
             "name": "composer/semver",
@@ -5353,6 +5353,7 @@
     "prefer-lowest": false,
     "platform": {
         "php": ">=8.4.27 <8.5",
+        "ext-curl": "*",
         "ext-filter": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
