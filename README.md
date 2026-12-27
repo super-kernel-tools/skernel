@@ -235,6 +235,13 @@ Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from gith
 Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libxml, mbstring, pcntl, phar, posix, sockets, swoole, tokenizer, xmlwriter, and with curl, openssl, xml, zlib, which they need, from prebuilt parts.
 ```
 
+A new release of the store, such as one with a newer Swoole, fills a new set of its own. The parts of the link whose every file another set of parts on the machine already holds come from that set instead of the network, as hard links where the file system allows them and as copies otherwise, each checked against the digest of the new index; only the other parts are downloaded, and the new set stays whole when an older one is removed:
+
+```text
+Taking 10 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.3 MB) from the other sets of parts on this machine.
+Downloading 20 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.7 MB) from github.com.
+```
+
 The first link on a machine also downloads Zig, 50 to 57 MB, or 86 to 93 MB as `.tar.gz` on Linux without `xz`, and static-php-cli, which installs it, and Zig prepares itself for the machine once; later links take seconds. The store offers the official extensions, `swoole`, and `redis`, at the versions that SKERNEL selects for a SuperKernel project, and its own README lists what it leaves out, such as `snmp`. Its parts serve a runtime as a set that a build kept serves one, and `curl` from them speaks LDAP, because the store builds it beside OpenLDAP. Each archive has to match the size and the SHA-256 digest that the index names, and each file in it the digest of the index, before it joins the set. The digests are published beside the parts, so they prove an intact download, not its origin. Once the store offers the parts, a failure to download or link them stops the command:
 
 ```text

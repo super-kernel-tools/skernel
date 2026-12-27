@@ -235,6 +235,13 @@ Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from gith
 Linking PHP 8.4.29 for linux-x86_64 with the extensions dom, filter, iconv, libxml, mbstring, pcntl, phar, posix, sockets, swoole, tokenizer, xmlwriter, and with curl, openssl, xml, zlib, which they need, from prebuilt parts.
 ```
 
+零件仓库的新版本（例如带有更新的 Swoole）会填充一套新的零件。如果本机的另一套零件已经持有某个零件的全部文件，这个零件就从那套零件取得而不经网络：文件系统允许时用硬链接，否则复制，并且每个文件都要与新索引中的摘要一致；只下载其余的零件，删除旧的那套零件后新的一套仍然完整：
+
+```text
+Taking 10 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.3 MB) from the other sets of parts on this machine.
+Downloading 20 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.7 MB) from github.com.
+```
+
 在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig（在没有 `xz` 的 Linux 上是 86 到 93 MB 的 `.tar.gz`），以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
 
 ```text
