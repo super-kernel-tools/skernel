@@ -228,7 +228,7 @@ Keeping the parts needs `nm` and `strip`, which come with the C compiler that a 
 The objects of this build are not kept as parts: nm is not installed.
 ```
 
-When no set of parts on the machine serves a runtime, SKERNEL links it from prebuilt parts. The releases of [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts), the parts store, publish the parts of every extension that they offer, so that any combination of those extensions links without a build. SKERNEL reads the store's index of its PHP version, recipe, and platform each time a runtime is missing, and downloads only the parts of the link that the machine lacks into a set of its home, so a later runtime whose extensions are among them links without the network. For a project that `new` creates, that is about 13 MB, of which the PHP of SKERNEL's own Composer, when `new` needs it, brings about 8 MB first; adding `super-kernel/redis` downloads another 0.3 MB:
+When no set of parts on the machine serves a runtime, SKERNEL links it from prebuilt parts. The releases of [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts), the parts store, publish the parts of every extension that they offer, so that any combination of those extensions links without a build. SKERNEL reads the store's index of its PHP version, recipe, and platform each time a runtime is missing, and downloads only the parts of the link that the machine lacks, eight at a time, into a set of its home, so a later runtime whose extensions are among them links without the network. For a project that `new` creates, that is about 13 MB, of which the PHP of SKERNEL's own Composer, when `new` needs it, brings about 8 MB first; adding `super-kernel/redis` downloads another 0.3 MB:
 
 ```text
 Downloading 33 prebuilt parts of PHP 8.4.29 for linux-x86_64 (13.1 MB) from github.com.
@@ -459,7 +459,7 @@ The newest tag is always the [latest release](https://github.com/super-kernel-to
 
 ## Requirements
 
-- PHP `>=8.4.27 <8.5` with the `filter`, `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
+- PHP `>=8.4.27 <8.5` with the `curl`, `filter`, `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
 - Network access the first time a managed PHP is needed, and static-php-cli's build tools when it is built on the machine instead of linked from prebuilt parts, as described under [Managed PHP](#managed-php).
 
 ## Running from source

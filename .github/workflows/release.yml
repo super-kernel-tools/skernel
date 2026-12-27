@@ -67,7 +67,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: iconv, openssl, pcntl, phar, tokenizer, zlib
+          extensions: curl, iconv, openssl, pcntl, phar, tokenizer, zlib
           tools: composer:v2
 
       - name: Install the build tools on Linux

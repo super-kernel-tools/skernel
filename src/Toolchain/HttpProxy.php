@@ -39,6 +39,41 @@ final class HttpProxy
      */
     public static function options(string $url): array
     {
+        $proxy = self::of($url);
+
+        if (null === $proxy) {
+            return [];
+        }
+
+        $options = [
+            'proxy' => sprintf(
+                '%s://%s:%d',
+                'https' === $proxy['scheme'] ? 'ssl' : 'tcp',
+                $proxy['host'],
+                $proxy['port'],
+            ),
+            'request_fulluri' => 'http' === strtolower((string) parse_url($url, PHP_URL_SCHEME)),
+        ];
+
+        if (null !== $proxy['user']) {
+            $options['header'] = 'Proxy-Authorization: Basic ' . base64_encode(
+                $proxy['user'] . ':' . $proxy['password'],
+            );
+        }
+
+        return $options;
+    }
+
+    /**
+     * Chooses the proxy of a URL, with its decoded credentials, for a client other than PHP's stream wrappers, such as
+     * curl.
+     *
+     * @return array{scheme: string, host: string, port: int, user: string|null, password: string}|null
+     *
+     * @throws RuntimeException When the proxy variable does not hold a valid proxy URL
+     */
+    public static function of(string $url): ?array
+    {
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         $variable = $scheme . '_proxy';
@@ -50,7 +85,7 @@ final class HttpProxy
         }
 
         if ('' === $proxy || '' === $host || self::bypasses($host)) {
-            return [];
+            return null;
         }
 
         $parts = parse_url(str_contains($proxy, '://') ? $proxy : '//' . $proxy);
@@ -60,23 +95,13 @@ final class HttpProxy
             throw new RuntimeException(sprintf('The %s environment variable is not a valid proxy URL.', $variable));
         }
 
-        $options = [
-            'proxy' => sprintf(
-                '%s://%s:%d',
-                'https' === $proxyScheme ? 'ssl' : 'tcp',
-                $parts['host'],
-                $parts['port'] ?? ('https' === $proxyScheme ? 443 : 80),
-            ),
-            'request_fulluri' => 'http' === $scheme,
+        return [
+            'scheme'   => $proxyScheme,
+            'host'     => $parts['host'],
+            'port'     => $parts['port'] ?? ('https' === $proxyScheme ? 443 : 80),
+            'user'     => isset($parts['user']) ? rawurldecode($parts['user']) : null,
+            'password' => rawurldecode($parts['pass'] ?? ''),
         ];
-
-        if (isset($parts['user'])) {
-            $options['header'] = 'Proxy-Authorization: Basic ' . base64_encode(
-                rawurldecode($parts['user']) . ':' . rawurldecode($parts['pass'] ?? ''),
-            );
-        }
-
-        return $options;
     }
 
     /**
