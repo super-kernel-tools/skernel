@@ -56,9 +56,9 @@ use const PHP_BINARY;
 use const SIGTERM;
 
 /**
- * Downloads several files at once from local servers: a PHP server with several workers that counts the requests it
- * serves at once, a proxy that echoes what it receives, and a TLS server with certificates of a CA that the test
- * writes.
+ * Downloads several files at once from local servers: PHP's server with several workers for the answers of each path,
+ * a server in one process that answers any number of requests at once and counts those in flight, a proxy that echoes
+ * what it receives, and a TLS server with certificates of a CA that the test writes.
  */
 final class CurlDownloadTest extends TestCase
 {
