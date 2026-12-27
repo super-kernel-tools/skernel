@@ -18,14 +18,20 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 use function array_all;
+use function array_column;
 use function array_diff;
+use function array_diff_key;
 use function array_keys;
+use function array_map;
+use function array_sum;
 use function array_values;
 use function chmod;
+use function copy;
 use function count;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function glob;
 use function hash;
 use function hash_file;
 use function implode;
@@ -35,6 +41,7 @@ use function is_int;
 use function is_string;
 use function json_decode;
 use function json_encode;
+use function link;
 use function preg_match;
 use function rename;
 use function sprintf;
@@ -264,6 +271,13 @@ final readonly class PartsStore
     }
 
     /**
+     * Adds the files of the groups that the set lacks: those of a group whose every file another set of this machine
+     * holds with the index's digest come over from there, and the archives of the other groups are downloaded.
+     *
+     * Every file is staged in a job and checked against the index's digest before it is renamed into the set. A file
+     * comes over as a hard link, or as a copy where a link fails, and a set's files are never rewritten in place, so
+     * a set stays whole when the set that it took files from is removed.
+     *
      * @param array<string, array{name: string, sha256: string, size: int, files: array<string, string>}> $lacking
      *
      * @throws RuntimeException When a part cannot be downloaded, checked, or added to the set
@@ -272,32 +286,103 @@ final readonly class PartsStore
     {
         $job = $this->home->directory() . '/work/' . uniqid('parts-download-', true);
         $base = dirname($url) . '/';
-        $files = [];
-        $size = 0;
+        // The other sets of this platform count, whatever their PHP version and recipe: a digest names one content.
+        $held = [];
 
-        foreach ($lacking as $archive) {
-            $files[] = [
-                'url'    => $base . $archive['name'],
-                'target' => $job . '/' . $archive['name'],
-                'sha256' => $archive['sha256'],
-                'size'   => $archive['size'],
-            ];
-            $size += $archive['size'];
+        foreach (glob(dirname($set->directory, 3) . '/php-*/*/*/index.json') ?: [] as $index) {
+            $other = PartsSet::read(dirname($index));
+
+            if (null === $other || $other->directory === $set->directory) {
+                continue;
+            }
+
+            // A set filled from the store names its licenses only among the files of its archives.
+            $named = $other->index['sha256'];
+
+            foreach (is_array($other->index['archives'] ?? null) ? $other->index['archives'] : [] as $archive) {
+                $named += is_array($archive['files'] ?? null) ? $archive['files'] : [];
+            }
+
+            foreach ($named as $file => $sha256) {
+                if (
+                    is_string($file)
+                    && is_string($sha256)
+                    && !isset($held[$sha256])
+                    && 1 === preg_match(self::FILE, $file)
+                    && is_file($other->directory . '/' . $file)
+                ) {
+                    $held[$sha256] = $other->directory . '/' . $file;
+                }
+            }
         }
 
         Directory::create($job . '/unpacked');
 
         try {
-            Download::files($files, sprintf(
-                '%d prebuilt %s of PHP %s for %s (%.1f MB)',
-                count($files),
-                1 === count($files) ? 'part' : 'parts',
-                $set->index['php'],
-                $set->index['platform'],
-                $size / 1e6,
-            ), $output);
+            $taken = [];
 
             foreach ($lacking as $group => $archive) {
+                if (!array_all($archive['files'], static fn(string $sha256): bool => isset($held[$sha256]))) {
+                    continue;
+                }
+
+                $staged = [];
+
+                foreach ($archive['files'] as $file => $sha256) {
+                    $path = $job . '/unpacked/' . $file;
+                    $staged[] = $path;
+                    Directory::create(dirname($path));
+                    // A copy gets the mode of a part; a link keeps the mode of the inode that the other set shares.
+                    $added = @link($held[$sha256], $path) || (@copy($held[$sha256], $path) && chmod($path, 0o644));
+
+                    if (!$added || hash_file('sha256', $path) !== $sha256) {
+                        // The group is downloaded instead. Its staged files go first, so that unpacking its archive
+                        // can never write into a file that another set shares.
+                        array_map(static fn(string $path): bool => @unlink($path), $staged);
+
+                        continue 2;
+                    }
+                }
+
+                $taken[$group] = $archive;
+            }
+
+            if ([] !== $taken) {
+                $output->writeln(sprintf(
+                    'Taking %d prebuilt %s of PHP %s for %s (%.1f MB) from the other sets of parts on this machine.',
+                    count($taken),
+                    1 === count($taken) ? 'part' : 'parts',
+                    $set->index['php'],
+                    $set->index['platform'],
+                    array_sum(array_column($taken, 'size')) / 1e6,
+                ), OutputInterface::OUTPUT_RAW);
+            }
+
+            $files = [];
+            $size = 0;
+
+            foreach (array_diff_key($lacking, $taken) as $archive) {
+                $files[] = [
+                    'url'    => $base . $archive['name'],
+                    'target' => $job . '/' . $archive['name'],
+                    'sha256' => $archive['sha256'],
+                    'size'   => $archive['size'],
+                ];
+                $size += $archive['size'];
+            }
+
+            if ([] !== $files) {
+                Download::files($files, sprintf(
+                    '%d prebuilt %s of PHP %s for %s (%.1f MB)',
+                    count($files),
+                    1 === count($files) ? 'part' : 'parts',
+                    $set->index['php'],
+                    $set->index['platform'],
+                    $size / 1e6,
+                ), $output);
+            }
+
+            foreach (array_diff_key($lacking, $taken) as $group => $archive) {
                 $this->unpack($job . '/' . $archive['name'], $job . '/unpacked', $group, $archive['files']);
             }
 
