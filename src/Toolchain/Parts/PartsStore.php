@@ -18,10 +18,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 use function array_all;
+use function array_column;
 use function array_diff;
 use function array_diff_key;
 use function array_keys;
 use function array_map;
+use function array_sum;
 use function array_values;
 use function chmod;
 use function copy;
@@ -343,6 +345,17 @@ final readonly class PartsStore
                 }
 
                 $taken[$group] = $archive;
+            }
+
+            if ([] !== $taken) {
+                $output->writeln(sprintf(
+                    'Taking %d prebuilt %s of PHP %s for %s (%.1f MB) from the other sets of parts on this machine.',
+                    count($taken),
+                    1 === count($taken) ? 'part' : 'parts',
+                    $set->index['php'],
+                    $set->index['platform'],
+                    array_sum(array_column($taken, 'size')) / 1e6,
+                ), OutputInterface::OUTPUT_RAW);
             }
 
             $files = [];

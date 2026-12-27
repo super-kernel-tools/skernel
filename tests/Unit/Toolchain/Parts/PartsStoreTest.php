@@ -282,7 +282,9 @@ final class PartsStoreTest extends ToolchainTestCase
         self::assertInstanceOf(PartsSet::class, $second);
         self::assertNotSame($first->directory, $second->directory);
         self::assertSame(
-            'Downloading 1 prebuilt part of PHP 8.4.29 for ' . Platform::current() . " (0.0 MB).\n",
+            'Taking 6 prebuilt parts of PHP 8.4.29 for ' . Platform::current() . ' (0.0 MB) from the other sets of '
+            . "parts on this machine.\n"
+            . 'Downloading 1 prebuilt part of PHP 8.4.29 for ' . Platform::current() . " (0.0 MB).\n",
             $output->fetch(),
         );
         self::assertSame([
@@ -329,7 +331,9 @@ final class PartsStoreTest extends ToolchainTestCase
 
         self::assertInstanceOf(PartsSet::class, $second);
         self::assertSame(
-            'Downloading 2 prebuilt parts of PHP 8.4.29 for ' . Platform::current() . " (0.0 MB).\n",
+            'Taking 5 prebuilt parts of PHP 8.4.29 for ' . Platform::current() . ' (0.0 MB) from the other sets of '
+            . "parts on this machine.\n"
+            . 'Downloading 2 prebuilt parts of PHP 8.4.29 for ' . Platform::current() . " (0.0 MB).\n",
             $output->fetch(),
         );
         self::assertStringEqualsFile($second->directory . '/core/0000-main.o', 'core/0000-main.o');
