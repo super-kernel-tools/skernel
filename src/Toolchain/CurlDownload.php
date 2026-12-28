@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use Symfony\Component\Console\Exception\RuntimeException;
 
+use function array_find_key;
 use function array_shift;
 use function count;
 use function curl_init;
@@ -17,12 +18,14 @@ use function curl_multi_init;
 use function curl_multi_remove_handle;
 use function curl_multi_select;
 use function curl_multi_setopt;
-use function curl_setopt_array;
+use function curl_setopt;
+use function curl_version;
 use function dirname;
 use function fclose;
 use function filesize;
 use function fopen;
 use function fwrite;
+use function get_defined_constants;
 use function getenv;
 use function hash_equals;
 use function hash_file;
@@ -41,6 +44,7 @@ use function preg_match;
 use function rename;
 use function spl_object_id;
 use function sprintf;
+use function str_starts_with;
 use function strlen;
 use function strtolower;
 use function tempnam;
@@ -48,6 +52,7 @@ use function unlink;
 use function usleep;
 
 use const CURL_HTTP_VERSION_2TLS;
+use const CURL_VERSION_HTTP2;
 use const CURLAUTH_BASIC;
 use const CURLE_OK;
 use const CURLMOPT_PIPELINING;
@@ -86,6 +91,9 @@ use const SIGTERM;
  * the certificates are those that PHP's stream wrappers trust, so a download through curl and one through the
  * wrappers reach the same servers through the same proxy and accept the same certificates.
  *
+ * Every option is checked as it is set, because curl keeps its default for an option that it refuses, and its default
+ * writes the answer to the output. HTTP/2 is asked for only where the linked libcurl speaks it.
+ *
  * @internal
  */
 final class CurlDownload
@@ -105,8 +113,9 @@ final class CurlDownload
      *                                                                                          data after which a
      *                                                                                          download is given up
      *
-     * @throws RuntimeException When a URL cannot be read, the proxy variable is invalid, a download stalls, ends
-     *                          early, or has another length or digest than expected, or a file cannot be published
+     * @throws RuntimeException When libcurl refuses an option, a URL cannot be read, the proxy variable is invalid, a
+     *                          download stalls, ends early, or has another length or digest than expected, or a file
+     *                          cannot be published
      */
     public static function files(array $files, DownloadProgress $progress, int $stallSeconds): void
     {
@@ -127,8 +136,17 @@ final class CurlDownload
         ] : []) + (is_dir($directory) ? [
             CURLOPT_CAPATH => $directory,
         ] : []);
+        $version = curl_version();
+        // A libcurl without HTTP/2 refuses to be asked for it, and multiplexes nothing.
+        $http2 = false !== $version && 0 !== ($version['features'] & CURL_VERSION_HTTP2);
         $multi = curl_multi_init();
-        curl_multi_setopt($multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
+
+        if ($http2 && !curl_multi_setopt($multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX)) {
+            curl_multi_close($multi);
+
+            throw new RuntimeException('Unable to set the curl option CURLMOPT_PIPELINING.');
+        }
+
         $queue = $files;
         /** @var array<int, CurlTransfer> $active */
         $active = [];
@@ -180,7 +198,7 @@ final class CurlDownload
                     }
 
                     $transfer = new CurlTransfer($file, $temporary, $stream, $handle, hrtime(true) / 1e9);
-                    curl_setopt_array($handle, $trust + (null === $proxy || null === $proxy['user'] ? [] : [
+                    $options = $trust + (null === $proxy || null === $proxy['user'] ? [] : [
                         CURLOPT_PROXYAUTH     => CURLAUTH_BASIC,
                         CURLOPT_PROXYUSERNAME => $proxy['user'],
                         CURLOPT_PROXYPASSWORD => $proxy['password'],
@@ -193,15 +211,8 @@ final class CurlDownload
                         CURLOPT_CONNECTTIMEOUT      => self::TIMEOUT,
                         CURLOPT_NOSIGNAL            => true,
                         CURLOPT_USERAGENT           => 'skernel',
-                        CURLOPT_HTTP_VERSION        => CURL_HTTP_VERSION_2TLS,
-                        // Only TLS tells at its handshake whether a connection multiplexes, so only HTTPS waits for
-                        // one; over plain HTTP the wait would last until the first answer.
-                        CURLOPT_PIPEWAIT => 'https' === strtolower((string) parse_url(
-                            $file['url'],
-                            PHP_URL_SCHEME,
-                        )),
-                        CURLOPT_SSL_VERIFYPEER => true,
-                        CURLOPT_SSL_VERIFYHOST => 2,
+                        CURLOPT_SSL_VERIFYPEER      => true,
+                        CURLOPT_SSL_VERIFYHOST      => 2,
                         // An empty proxy and an empty list of exceptions keep curl from reading the variables itself.
                         CURLOPT_PROXY => null === $proxy ? '' : sprintf(
                             '%s://%s:%d',
@@ -257,7 +268,38 @@ final class CurlDownload
 
                             return strlen($data);
                         },
-                    ]);
+                    ] + ($http2 ? [
+                        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_2TLS,
+                        // Only TLS tells at its handshake whether a connection multiplexes, so only HTTPS waits for
+                        // one; over plain HTTP the wait would last until the first answer.
+                        CURLOPT_PIPEWAIT => 'https' === strtolower((string) parse_url(
+                            $file['url'],
+                            PHP_URL_SCHEME,
+                        )),
+                    ] : []);
+                    // The first option that libcurl refuses, which curl_setopt_array() would leave unnamed and skip
+                    // every option after it.
+                    $refused = array_find_key(
+                        $options,
+                        static fn(mixed $value, int $option): bool => !curl_setopt($handle, $option, $value),
+                    );
+
+                    if (null !== $refused) {
+                        fclose($stream);
+                        @unlink($temporary);
+                        $failure = new RuntimeException(sprintf(
+                            'Unable to set the curl option %s for %s.',
+                            array_find_key(
+                                get_defined_constants(true)['curl'],
+                                static fn(mixed $value, string $name): bool => $refused === $value
+                                    && str_starts_with($name, 'CURLOPT_'),
+                            ) ?? $refused,
+                            $file['url'],
+                        ));
+
+                        break;
+                    }
+
                     curl_multi_add_handle($multi, $handle);
                     $active[spl_object_id($handle)] = $transfer;
                 }

@@ -456,6 +456,32 @@ final class CurlDownloadTest extends TestCase
         self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
     }
 
+    /**
+     * A libcurl without HTTP/2 refuses to be asked for it. Before every option was checked, that refusal left the
+     * options after it unset, so curl wrote each answer to the output and the file stayed empty.
+     */
+    public function testWritesNoAnswerToTheOutputOverHttpAndHttps(): void
+    {
+        $port = $this->tls('localhost');
+        putenv('SSL_CERT_FILE=' . $this->directory . '/tls/ca.pem');
+        $this->expectOutputString('');
+
+        Download::files([
+            ...$this->files('/runtime', [
+                1,
+            ]),
+            [
+                'url'    => 'https://localhost:' . $port . '/part',
+                'target' => $this->directory . '/target-2',
+                'sha256' => hash('sha256', 'runtime'),
+                'size'   => 7,
+            ],
+        ], '2 parts', new NullOutput());
+
+        self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
+        self::assertStringEqualsFile($this->directory . '/target-2', 'runtime');
+    }
+
     public function testRefusesACertificateThatTheTrustStoreDoesNotHold(): void
     {
         $port = $this->tls('localhost');
