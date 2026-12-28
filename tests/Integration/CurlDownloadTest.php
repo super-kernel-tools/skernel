@@ -442,18 +442,31 @@ final class CurlDownloadTest extends TestCase
     public function testAcceptsACertificateOfTheTrustStoreForItsHost(): void
     {
         $port = $this->tls('localhost');
-        putenv('SSL_CERT_FILE=' . $this->directory . '/tls/ca.pem');
 
-        Download::files([
-            [
-                'url'    => 'https://localhost:' . $port . '/part',
-                'target' => $this->directory . '/target-1',
-                'sha256' => hash('sha256', 'runtime'),
-                'size'   => 7,
-            ],
-        ], 'a part', new NullOutput());
-
+        self::assertSame('', $this->downloadTrusting([
+            $this->part($port, 1),
+        ], $this->directory . '/tls/ca.pem'));
         self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
+    }
+
+    /**
+     * As PHP's stream wrappers do, a CA file that php.ini names outranks SSL_CERT_FILE, which then counts for nothing.
+     */
+    public function testTrustsTheCaFileOfPhpIniInsteadOfTheVariable(): void
+    {
+        $port = $this->tls('localhost');
+
+        self::assertSame('', $this->downloadTrusting([
+            $this->part($port, 1),
+        ], $this->directory . '/tls/other-ca.pem', $this->directory . '/tls/ca.pem'));
+        self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
+        self::assertSame(
+            'Unable to download https://localhost:' . $port . '/part?2.',
+            $this->downloadTrusting([
+                $this->part($port, 2),
+            ], $this->directory . '/tls/ca.pem', $this->directory . '/tls/other-ca.pem'),
+        );
+        self::assertFileDoesNotExist($this->directory . '/target-2');
     }
 
     /**
@@ -463,21 +476,13 @@ final class CurlDownloadTest extends TestCase
     public function testWritesNoAnswerToTheOutputOverHttpAndHttps(): void
     {
         $port = $this->tls('localhost');
-        putenv('SSL_CERT_FILE=' . $this->directory . '/tls/ca.pem');
-        $this->expectOutputString('');
 
-        Download::files([
+        self::assertSame('', $this->downloadTrusting([
             ...$this->files('/runtime', [
                 1,
             ]),
-            [
-                'url'    => 'https://localhost:' . $port . '/part',
-                'target' => $this->directory . '/target-2',
-                'sha256' => hash('sha256', 'runtime'),
-                'size'   => 7,
-            ],
-        ], '2 parts', new NullOutput());
-
+            $this->part($port, 2),
+        ], $this->directory . '/tls/ca.pem'));
         self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
         self::assertStringEqualsFile($this->directory . '/target-2', 'runtime');
     }
@@ -485,41 +490,27 @@ final class CurlDownloadTest extends TestCase
     public function testRefusesACertificateThatTheTrustStoreDoesNotHold(): void
     {
         $port = $this->tls('localhost');
-        putenv('SSL_CERT_FILE=' . $this->directory . '/tls/other-ca.pem');
 
-        try {
-            Download::files([
-                [
-                    'url'    => 'https://localhost:' . $port . '/part',
-                    'target' => $this->directory . '/target-1',
-                    'sha256' => hash('sha256', 'runtime'),
-                    'size'   => 7,
-                ],
-            ], 'a part', new NullOutput());
-            self::fail('A certificate that does not prove the host must be refused.');
-        } catch (RuntimeException $exception) {
-            self::assertSame('Unable to download https://localhost:' . $port . '/part.', $exception->getMessage());
-        }
+        self::assertSame(
+            'Unable to download https://localhost:' . $port . '/part?1.',
+            $this->downloadTrusting([
+                $this->part($port, 1),
+            ], $this->directory . '/tls/other-ca.pem'),
+        );
+        self::assertFileDoesNotExist($this->directory . '/target-1');
     }
 
     public function testRefusesACertificateForAnotherHost(): void
     {
         $port = $this->tls('other.example');
-        putenv('SSL_CERT_FILE=' . $this->directory . '/tls/ca.pem');
 
-        try {
-            Download::files([
-                [
-                    'url'    => 'https://localhost:' . $port . '/part',
-                    'target' => $this->directory . '/target-1',
-                    'sha256' => hash('sha256', 'runtime'),
-                    'size'   => 7,
-                ],
-            ], 'a part', new NullOutput());
-            self::fail('A certificate that does not prove the host must be refused.');
-        } catch (RuntimeException $exception) {
-            self::assertSame('Unable to download https://localhost:' . $port . '/part.', $exception->getMessage());
-        }
+        self::assertSame(
+            'Unable to download https://localhost:' . $port . '/part?1.',
+            $this->downloadTrusting([
+                $this->part($port, 1),
+            ], $this->directory . '/tls/ca.pem'),
+        );
+        self::assertFileDoesNotExist($this->directory . '/target-1');
     }
 
     /**
@@ -577,6 +568,61 @@ final class CurlDownloadTest extends TestCase
             '%s',
             $this->directory . '/proxy.php',
         ]);
+    }
+
+    /**
+     * @return array{url: string, target: string, sha256: string, size: int} The part of an index from the TLS server
+     */
+    private function part(int $port, int $index): array
+    {
+        return [
+            'url'    => 'https://localhost:' . $port . '/part?' . $index,
+            'target' => $this->directory . '/target-' . $index,
+            'sha256' => hash('sha256', 'runtime'),
+            'size'   => 7,
+        ];
+    }
+
+    /**
+     * Downloads files in a PHP process of its own, whose trust store only the test sets: openssl.cafile is the given
+     * file or empty and openssl.capath empty, since either in a php.ini of the machine would outrank SSL_CERT_FILE.
+     *
+     * @param list<array{url: string, target: string, sha256: string, size: int}> $files
+     * @param string                                                              $variable The CA file of
+     *                                                                                      SSL_CERT_FILE
+     * @param string                                                              $setting  The CA file of
+     *                                                                                      openssl.cafile
+     *
+     * @return string What the process wrote: nothing when the download succeeds, else the message of its failure
+     */
+    private function downloadTrusting(array $files, string $variable, string $setting = ''): string
+    {
+        $script = $this->directory . '/trusting.php';
+        self::assertNotFalse(file_put_contents($script, sprintf(
+            '<?php require %s; try { %s::files(%s, %s, new %s()); } catch (%s $exception) { '
+            . 'echo $exception->getMessage(); }',
+            var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true),
+            Download::class,
+            var_export($files, true),
+            var_export('the parts', true),
+            NullOutput::class,
+            RuntimeException::class,
+        )));
+        $process = new Process([
+            PHP_BINARY,
+            '-d',
+            'openssl.cafile=' . $setting,
+            '-d',
+            'openssl.capath=',
+            $script,
+        ], $this->directory, [
+            'SSL_CERT_FILE' => $variable,
+        ]);
+
+        self::assertSame(0, $process->run(), $process->getErrorOutput());
+        self::assertSame('', $process->getErrorOutput());
+
+        return $process->getOutput();
     }
 
     /**
