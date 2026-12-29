@@ -262,7 +262,20 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，并且不再访问零件仓库。
+把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取索引，也不下载 PHP 的零件。只有在没有 `xz` 的 Linux 上，它才会从零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像获取 Zig 的 `.tar.gz`，而两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
+
+环境变量 `SKERNEL_PARTS_STORE` 可以指定零件仓库的一个镜像来代替仓库的 Releases，例如公司或某个地区自己运行的镜像。此时 SKERNEL 从镜像读取索引、下载零件，在没有 `xz` 的 Linux 上连 Zig 的 `.tar.gz` 也从镜像下载；下载提示中显示的是镜像的主机名：
+
+```bash
+export SKERNEL_PARTS_STORE=https://mirror.example.com/skernel-parts/
+skernel new app
+```
+
+```text
+Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirror.example.com.
+```
+
+镜像与 Releases 的布局相同：仓库的每个发布标签对应一个目录，里面是该发布的全部文件，例如 `<address>/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json` 和 `<address>/zig-0.17.1/`；地址末尾缺少斜杠时，SKERNEL 会自动补上。镜像的内容取自仓库的 Releases，例如在镜像目录中运行 `gh release download php-8.4.29-bcc2e7643de92f12 -R super-kernel-tools/parts -D php-8.4.29-bcc2e7643de92f12`。只接受 `https://` 地址；变量为空时表示仓库本身，其他任何值都会让命令以 `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.` 结束。请像信任零件仓库那样信任镜像：SKERNEL 依据镜像索引中的摘要校验零件，篡改了索引的镜像也就能篡改零件。Zig 仍然按固定的摘要校验。
 
 SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中：
 

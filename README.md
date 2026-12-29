@@ -262,7 +262,20 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and never contacts the parts store.
+With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index and downloads no parts of PHP. Only on Linux without `xz` does it take Zig's `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and neither can alter Zig, which is checked against the pinned digest of the official archive's content.
+
+The `SKERNEL_PARTS_STORE` environment variable names a mirror of the parts store, such as one that a company or a region runs, in place of the store's releases. SKERNEL then reads the indexes and downloads the parts from the mirror, and on Linux without `xz` Zig's `.tar.gz` too, and the download lines name the mirror's host:
+
+```bash
+export SKERNEL_PARTS_STORE=https://mirror.example.com/skernel-parts/
+skernel new app
+```
+
+```text
+Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirror.example.com.
+```
+
+A mirror holds a directory for each release tag of the store with all of that release's files, as the releases do, such as `<address>/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json` and `<address>/zig-0.17.1/`; SKERNEL adds the trailing slash when the address lacks it. Fill the mirror from the store's releases, for example with `gh release download php-8.4.29-bcc2e7643de92f12 -R super-kernel-tools/parts -D php-8.4.29-bcc2e7643de92f12` in its directory. Only an `https://` address is accepted; an empty variable means the store itself, and any other value stops the command with `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.`. Trust a mirror as you trust the store: its index decides the digests that SKERNEL checks the parts against, so a mirror that alters an index can alter the parts. Zig is still checked against its pinned digest.
 
 Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable:
 

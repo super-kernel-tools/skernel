@@ -28,13 +28,16 @@ use function uniqid;
 use function unlink;
 
 /**
- * Points SKERNEL_HOME at a temporary directory for each test so that no test reads or writes the user's home.
+ * Points SKERNEL_HOME at a temporary directory for each test so that no test reads or writes the user's home, and
+ * unsets SKERNEL_PARTS_STORE so that no test reads the user's mirror.
  */
 abstract class ToolchainTestCase extends TestCase
 {
     protected string $home;
 
     private string|false $previousHome;
+
+    private string|false $previousStore;
 
     protected function setUp(): void
     {
@@ -44,11 +47,14 @@ abstract class ToolchainTestCase extends TestCase
         $this->home = $home;
         $this->previousHome = getenv('SKERNEL_HOME');
         putenv('SKERNEL_HOME=' . $home);
+        $this->previousStore = getenv('SKERNEL_PARTS_STORE');
+        putenv('SKERNEL_PARTS_STORE');
     }
 
     protected function tearDown(): void
     {
         putenv(is_string($this->previousHome) ? 'SKERNEL_HOME=' . $this->previousHome : 'SKERNEL_HOME');
+        putenv(is_string($this->previousStore) ? 'SKERNEL_PARTS_STORE=' . $this->previousStore : 'SKERNEL_PARTS_STORE');
         Directory::remove($this->home);
     }
 

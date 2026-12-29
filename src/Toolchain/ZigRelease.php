@@ -8,6 +8,7 @@ use Src\Filesystem\Directory;
 use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
+use Src\Toolchain\Parts\PartsStoreAddress;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -87,16 +88,15 @@ final readonly class ZigRelease
         ],
     ];
 
-    /** The address of the parts store's releases, which the tag `zig-<version>` follows */
-    private const string STORE = 'https://github.com/super-kernel-tools/parts/releases/download/';
-
     /** Bytes read from the decompressed tar stream at a time */
     private const int CHUNK = 1048576;
 
     /**
-     * @param string                                                 $store     The address that the parts store's
+     * @param string|null                                            $store     The address that the parts store's
      *                                                                          release tags follow, which ends with a
-     *                                                                          slash
+     *                                                                          slash, or null for the one that
+     *                                                                          PartsStoreAddress gives when it is
+     *                                                                          first needed
      * @param array<string, array{string, string, string, int}>|null $assets    The archives by platform, as ASSETS
      *                                                                          holds them, or null for those
      * @param bool|null                                              $unpacksXz Whether this machine unpacks `.tar.xz`,
@@ -105,7 +105,7 @@ final readonly class ZigRelease
     public function __construct(
         private Home       $home,
         private ZigMirrors $mirrors,
-        private string     $store = self::STORE,
+        private ?string    $store = null,
         private ?array     $assets = null,
         private ?bool      $unpacksXz = null,
     )
@@ -125,8 +125,8 @@ final readonly class ZigRelease
      * @param array<string, string> $environment  The environment of static-php-cli, which names its package root and
      *                                            its downloads
      *
-     * @throws RuntimeException When the platform has no release, or Zig cannot be downloaded, verified, or installed,
-     *                          or does not work once installed
+     * @throws RuntimeException When the platform has no release, SKERNEL_PARTS_STORE is not an https:// address, or
+     *                          Zig cannot be downloaded, verified, or installed, or does not work once installed
      * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
      */
     public function install(
@@ -238,13 +238,13 @@ final readonly class ZigRelease
      *
      * @return string The plain tar, for static-php-cli to unpack
      *
-     * @throws RuntimeException When the archive cannot be downloaded or decompressed, or its tar stream is not the
-     *                          official one
+     * @throws RuntimeException When SKERNEL_PARTS_STORE is not an https:// address, the archive cannot be downloaded
+     *                          or decompressed, or its tar stream is not the official one
      */
     private function fromStore(string $asset, string $stream, int $size, string $job, OutputInterface $output): string
     {
         $base = (string) preg_replace('/\.tar\.xz\z/', '', $asset);
-        $url = $this->store . 'zig-' . self::VERSION . '/' . $base . '.tar.gz';
+        $url = ($this->store ?? new PartsStoreAddress()->releases()) . 'zig-' . self::VERSION . '/' . $base . '.tar.gz';
         $compressed = $job . '/' . $base . '.tar.gz';
         $tar = $job . '/' . $base . '.tar';
         Download::unverified($url, $compressed, 'Zig ' . self::VERSION, $output);
