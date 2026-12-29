@@ -8,6 +8,7 @@ use Src\Build\ProjectBuilder;
 use Src\Composer\ComposerLocator;
 use Src\Configuration\ConfigurationLoader;
 use Src\Filesystem\Directory;
+use Src\Package\ArchiveSelection;
 use Src\Package\DependencyInstaller;
 use Src\Package\MicroSettings;
 use Src\Package\PackageFile;
@@ -84,8 +85,8 @@ final class PackageCommand extends Command
     }
 
     /**
-     * @throws RuntimeException When the project or its configuration is invalid, or staging, installing, building,
-     *                          or writing the package fails
+     * @throws RuntimeException When the project or its configuration is invalid, or staging, selecting the files,
+     *                          installing, building, or writing the package fails
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -129,6 +130,17 @@ final class PackageCommand extends Command
                 $target,
             ]);
             $composer = $this->composerLocator->command($settings->composer, $settings->prebuilt, $errorOutput);
+            // The root .gitattributes' export-ignore and composer.json's archive.exclude leave files out as in
+            // composer archive.
+            $status = ArchiveSelection::apply($staging . '/project', $staging . '/selection', $composer, $errorOutput);
+
+            if (0 !== $status) {
+                throw new RuntimeException(sprintf(
+                    'Selecting the files of the packaged copy with composer archive failed with exit status %d.',
+                    $status,
+                ));
+            }
+
             $status = $this->dependencyInstaller->install(
                 $staging . '/project',
                 $composer,

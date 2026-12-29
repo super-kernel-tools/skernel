@@ -102,6 +102,15 @@ final class PackageCommandTest extends TestCase
         ],
     ];
 
+    /** The files that the build adds to every package of the test project */
+    private const array BUILT = [
+        'vendor/.cache/build.json',
+        'vendor/autoload.php',
+        'vendor/build-api.php',
+        'vendor/composer/installed.json',
+        'vendor/composer/installed.php',
+    ];
+
     private string $directory;
 
     private string $project;
@@ -136,6 +145,11 @@ final class PackageCommandTest extends TestCase
         $this->write($this->directory . '/bin/composer', implode("\n", [
             '#!/bin/sh',
             'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
+            // Which files an archive holds only Composer decides, so the real one answers archive.
+            'if [ "$1" = archive ]; then',
+            '    COMPOSER_HOME=' . escapeshellarg($this->directory . '/composer-home') . ' exec '
+            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/vendor/bin/composer') . ' "$@"',
+            'fi',
             'if [ "$1" = dump-autoload ]; then',
             '    echo "$PWD $*" >> ' . escapeshellarg($this->directory . '/dump-arguments'),
             '    exit 0',
@@ -198,11 +212,7 @@ final class PackageCommandTest extends TestCase
             'composer.json',
             'composer.lock',
             'src/App.php',
-            'vendor/.cache/build.json',
-            'vendor/autoload.php',
-            'vendor/build-api.php',
-            'vendor/composer/installed.json',
-            'vendor/composer/installed.php',
+            ...self::BUILT,
         ], $this->entries($this->project . '/target/demo.phar'));
 
         exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($this->project . '/target/demo.phar'), $run, $status);
@@ -211,6 +221,157 @@ final class PackageCommandTest extends TestCase
         self::assertSame([
             'running from demo.phar',
         ], $run);
+    }
+
+    public function testLeavesOutTheFilesThatComposerArchiveLeavesOut(): void
+    {
+        $this->write($this->project . '/.gitattributes', implode("\n", [
+            '[attr]local export-ignore',
+            '/tests export-ignore',
+            '/NOTES.md export-ignore',
+            '/scratch local',
+            '',
+        ]));
+        $this->write($this->project . '/composer.json', (string) json_encode([
+            'name'    => 'acme/demo',
+            'require' => [
+                'php' => '>=8.4',
+            ],
+            'archive' => [
+                'exclude' => [
+                    '/docs',
+                    '!/docs/keep.md',
+                ],
+            ],
+            'scripts' => [
+                'pre-archive-cmd' => 'touch ' . escapeshellarg($this->directory . '/archive-script'),
+            ],
+        ]));
+        $this->write($this->project . '/tests/AppTest.php', '<?php');
+        $this->write($this->project . '/NOTES.md', 'notes');
+        $this->write($this->project . '/scratch/draft.txt', 'draft');
+        $this->write($this->project . '/docs/guide.md', 'guide');
+        $this->write($this->project . '/docs/keep.md', 'keep');
+        $this->settings([
+            'phar' => true,
+        ]);
+
+        $output = $this->package($status, '2>&1');
+
+        self::assertSame(0, $status, implode("\n", $output));
+        self::assertSame([
+            'Package written to ' . $this->project . '/target/demo.phar.',
+        ], $output, 'Composer\'s archive writes nothing while it succeeds');
+        self::assertSame([
+            '.gitattributes',
+            'composer.json',
+            'composer.lock',
+            'docs/keep.md',
+            'src/App.php',
+            ...self::BUILT,
+        ], $this->entries($this->project . '/target/demo.phar'));
+        self::assertFileDoesNotExist($this->directory . '/archive-script', 'the archive runs no project script');
+    }
+
+    public function testKeepsTheManifestAndTheLockThatTheArchiveLeavesOut(): void
+    {
+        $this->write($this->project . '/.gitattributes', "/composer.lock export-ignore\n");
+        $this->write($this->project . '/composer.json', (string) json_encode([
+            'name'    => 'acme/demo',
+            'require' => [
+                'php' => '>=8.4',
+            ],
+            'archive' => [
+                'exclude' => [
+                    '/composer.json',
+                ],
+            ],
+        ]));
+        $this->settings([
+            'phar' => true,
+        ]);
+
+        $output = $this->package($status);
+
+        self::assertSame(0, $status, implode("\n", $output));
+        self::assertSame([
+            '.gitattributes',
+            'composer.json',
+            'composer.lock',
+            'src/App.php',
+            ...self::BUILT,
+        ], $this->entries($this->project . '/target/demo.phar'));
+    }
+
+    /**
+     * A name given to Composer's archive would join its excludes, unanchored, as a developer's own `composer archive`
+     * excludes only its default names.
+     */
+    public function testKeepsAFileThatIsNamedAsAnArchive(): void
+    {
+        $this->write($this->project . '/assets/selection.tar', 'tar');
+        $this->settings([
+            'phar' => true,
+        ]);
+
+        $output = $this->package($status);
+
+        self::assertSame(0, $status, implode("\n", $output));
+        self::assertSame([
+            'assets/selection.tar',
+            'composer.json',
+            'composer.lock',
+            'src/App.php',
+            ...self::BUILT,
+        ], $this->entries($this->project . '/target/demo.phar'));
+    }
+
+    public function testRefusesAnArchiveThatComposerDidNotWrite(): void
+    {
+        $this->write($this->directory . '/bin/silent-composer', implode("\n", [
+            '#!/bin/sh',
+            'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
+            'if [ "$1" = archive ]; then exit 0; fi',
+            'printf "%s" "$*" > ' . escapeshellarg($this->directory . '/composer-arguments'),
+            '',
+        ]));
+        self::assertTrue(chmod($this->directory . '/bin/silent-composer', 0o755));
+        $this->write($this->project . '/skernel.json', (string) json_encode([
+            'php'      => $this->version,
+            'composer' => $this->directory . '/bin/silent-composer',
+        ]));
+
+        $output = (string) preg_replace('/\s+/', '', implode('', $this->package($status, '2>&1 >/dev/null')));
+
+        self::assertSame(1, $status);
+        self::assertMatchesRegularExpression('~Unabletoread/\S+/selection\.~', $output);
+        self::assertFileDoesNotExist($this->directory . '/composer-arguments');
+    }
+
+    public function testReportsAFailingArchiveWithComposersOutputBeforeInstalling(): void
+    {
+        $this->write($this->directory . '/bin/failing-composer', implode("\n", [
+            '#!/bin/sh',
+            'if [ "$1" = --version ]; then printf "Composer version 2.10.3\nPHP version 8.4.27\n"; exit 0; fi',
+            'if [ "$1" = archive ]; then echo "The archive broke." >&2; exit 3; fi',
+            'printf "%s" "$*" > ' . escapeshellarg($this->directory . '/composer-arguments'),
+            '',
+        ]));
+        self::assertTrue(chmod($this->directory . '/bin/failing-composer', 0o755));
+        $this->write($this->project . '/skernel.json', (string) json_encode([
+            'php'      => $this->version,
+            'composer' => $this->directory . '/bin/failing-composer',
+        ]));
+
+        $output = (string) preg_replace('/\s+/', ' ', implode(' ', $this->package($status, '2>&1 >/dev/null')));
+
+        self::assertSame(1, $status);
+        self::assertStringContainsString('The archive broke.', $output);
+        self::assertStringContainsString(
+            'Selecting the files of the packaged copy with composer archive failed with exit status 3.',
+            $output,
+        );
+        self::assertFileDoesNotExist($this->directory . '/composer-arguments');
     }
 
     public function testRunsTheStepsAroundPackagingInTheProjectAndAroundTheBuildInTheStagedCopy(): void

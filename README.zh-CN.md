@@ -442,11 +442,12 @@ skernel package [-d|--working-dir=<dir>]
 
 1. 在项目中运行项目的 `package.before` 步骤，见[项目命令](#项目命令)。
 2. 复制项目，但不包括 vendor 目录、`.git` 等 VCS 元数据、`target/` 目录、`skernel.json` 和 `skernel.json.dist`，以及根目录下的 `.env` 和 `.env.*` 文件（这些文件通常保存本机密钥）；打包后的应用从进程环境变量读取环境配置。
-3. 按项目的 `composer.lock` 为副本安装依赖，使用的 Composer 与 `build` 相同：`composer` 设置指定的那个，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的。除非 `package.dev` 为 `true`，否则不安装开发依赖。项目必须有 `composer.lock`，但项目自身不必安装依赖。Composer 不会按运行它的那个 PHP 检查平台要求，因为包的运行平台是受管 PHP。
-4. 用该次安装对应的受管 PHP 和同一个 Composer 对副本运行 `build`。项目的 `build.before` 和 `build.after` 步骤在副本中运行，并使用项目的设置；这些设置会在归档之前从副本中移除。
-5. 把副本归档为 PHAR，它的 stub 加载副本的 autoloader、获取应用容器并运行应用，因此不需要入口脚本。
-6. 把受管 micro 运行时（或 `package.runtime` 指定的文件）、项目的 `ini` 设置和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。这样的运行时没有 SKERNEL 自己构建的运行时所带的补丁，因此在开启 Swoole 文件钩子的协程中，会从二进制读到错误的字节。
-7. 在项目中运行项目的 `package.after` 步骤。
+3. 副本只保留 `composer archive` 会放进项目归档的文件，由 `build` 所用的 Composer 来挑选：根目录 `.gitattributes` 中标记为 `export-ignore` 的路径（包括通过宏标记的），以及匹配 `composer.json` 中 `archive.exclude` 模式的路径都会被排除，因此测试、文档和 CI 文件可以像不进入 Composer 归档那样不进入二进制。`composer.json` 和 `composer.lock` 即使被排除也会保留，因为安装和构建需要它们。项目的归档脚本不会运行，Composer 的输出只在它失败时显示。两项设置都没有的项目会保留复制的全部文件。
+4. 按项目的 `composer.lock` 为副本安装依赖，使用的 Composer 与 `build` 相同：`composer` 设置指定的那个，否则是找到的第一个可用的 Composer 2，再否则是 SKERNEL 自己的。除非 `package.dev` 为 `true`，否则不安装开发依赖。项目必须有 `composer.lock`，但项目自身不必安装依赖。Composer 不会按运行它的那个 PHP 检查平台要求，因为包的运行平台是受管 PHP。
+5. 用该次安装对应的受管 PHP 和同一个 Composer 对副本运行 `build`。项目的 `build.before` 和 `build.after` 步骤在副本中运行，并使用项目的设置；这些设置会在归档之前从副本中移除。
+6. 把副本归档为 PHAR，它的 stub 加载副本的 autoloader、获取应用容器并运行应用，因此不需要入口脚本。
+7. 把受管 micro 运行时（或 `package.runtime` 指定的文件）、项目的 `ini` 设置和 PHAR 依次写入输出路径；`package.phar` 为 `true` 时只写入 PHAR。结果文件会被设为可执行。由 `package.runtime` 指定的 micro 运行时必须把 `PHP_SAPI` 报告为 `cli`，结果文件才能启动 Swoole 服务；使用 static-php-cli 时，构建时加上 `--with-micro-fake-cli`。这样的运行时没有 SKERNEL 自己构建的运行时所带的补丁，因此在开启 Swoole 文件钩子的协程中，会从二进制读到错误的字节。
+8. 在项目中运行项目的 `package.after` 步骤。
 
 输出路径是 `package.output`，默认是 `target/<name>`，PHAR 为 `target/<name>.phar`；其中 `<name>` 是根包名称的最后一段，根包没有名称时取项目目录名。步骤以及副本的 Composer、构建和归档进程写出的所有内容都转到 STDERR；成功时 STDOUT 只有一行：
 
