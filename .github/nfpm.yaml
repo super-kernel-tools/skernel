@@ -1,0 +1,48 @@
+# The .deb and .rpm packages of a released binary, built by .github/scripts/build-packages.sh from a directory that
+# holds the binary as skernel, its INSTALLER mark, and the LICENSE. The binary lives in a directory of its own with the
+# mark beside it, which tells self-update that a package manager installed it, and /usr/bin links to it. The binary is
+# static, so the packages depend on nothing and run no scripts. The script sets SKERNEL_PACKAGE_VERSION, the release's
+# SemVer version, and SKERNEL_PACKAGE_ARCH, amd64 or arm64, which nFPM names x86_64 or aarch64 in an .rpm.
+name: skernel
+arch: ${SKERNEL_PACKAGE_ARCH}
+platform: linux
+version: ${SKERNEL_PACKAGE_VERSION}
+section: devel
+priority: optional
+maintainer: SuperKernel <78034820+wheakerd@users.noreply.github.com>
+description: Toolkit for the SuperKernel framework.
+vendor: SuperKernel
+homepage: https://github.com/super-kernel-tools/skernel
+license: MIT
+contents:
+  - dst: /usr/libexec/skernel
+    type: dir
+    file_info:
+      mode: 0755
+  - src: ./skernel
+    dst: /usr/libexec/skernel/skernel
+    file_info:
+      mode: 0755
+  - src: ./INSTALLER
+    dst: /usr/libexec/skernel/INSTALLER
+    file_info:
+      mode: 0644
+  - src: ../libexec/skernel/skernel
+    dst: /usr/bin/skernel
+    type: symlink
+  - src: ./LICENSE
+    dst: /usr/share/doc/skernel/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+  - dst: /usr/share/licenses/skernel
+    type: dir
+    packager: rpm
+    file_info:
+      mode: 0755
+  - src: ./LICENSE
+    dst: /usr/share/licenses/skernel/LICENSE
+    packager: rpm
+    type: license
+    file_info:
+      mode: 0644

@@ -33,6 +33,36 @@ SKERNEL 是一个不需要 PHP 的独立二进制，分三步安装：
    echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
    ```
 
+### apt 与 dnf 安装包
+
+每个发布还为 `linux-x86_64` 和 `linux-aarch64` 提供 SKERNEL 的 `.deb` 和 `.rpm` 安装包，命名方式与二进制相同，例如 `skernel-linux-x86_64.deb`，由系统的包管理器负责安装、升级和卸载。二进制是静态链接的，所以安装包不依赖任何其他包，也不运行任何脚本。它把二进制安装为 `/usr/libexec/skernel/skernel`，让 `/usr/bin/skernel` 链接到它，并在旁边放一个名为 `INSTALLER` 的文件，告诉 [`self-update`](#self-update) 是哪个包管理器安装了 SKERNEL。SKERNEL 仍以你的用户身份运行，下载和构建的所有内容仍放在你的主目录下它自己的主目录 `~/.skernel` 中，详见[受管 PHP](#受管-php)。
+
+在 Debian 或 Ubuntu 上：
+
+```bash
+curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.deb
+sudo apt install ./skernel-linux-x86_64.deb
+```
+
+在 Fedora 上：
+
+```bash
+curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.rpm
+sudo dnf install ./skernel-linux-x86_64.rpm
+```
+
+同样的命令可以把 SKERNEL 升级到更新的发布。安装包的版本就是发布的版本，预发布部分前用 `~`，例如 `1.0.0-rc.23` 对应 `1.0.0~rc.23`，这样 apt 和 dnf 会把它排在 `1.0.0` 之前。用 `sudo apt purge skernel` 或 `sudo dnf remove skernel` 卸载 SKERNEL。二者都不会动 `~/.skernel`，也不会动这台机器上其他位置的独立 SKERNEL，后者仍会自行更新。
+
+### 校验下载
+
+每个发布中的每个二进制和安装包都带有 GitHub 构建证明（build attestation），记录它是由本仓库的发布工作流从该发布的标签构建出来的。使用 [GitHub CLI](https://cli.github.com) 在使用之前校验下载的文件：
+
+```bash
+gh attestation verify skernel-linux-x86_64.deb -R super-kernel-tools/skernel
+```
+
+如果文件不是由该工作流构建的，或者之后被改动过，校验会失败。apt 和 dnf 不检查构建证明，安装包也没有用密钥签名。
+
 ### Shell 补全
 
 SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。把对应的一行加入所用 shell 的配置文件，并打开新的 shell 后，补全即可使用。
@@ -409,7 +439,17 @@ skernel clean [-d|--working-dir=<dir>]
 skernel self-update
 ```
 
-`self-update` 把独立的 SKERNEL 替换为[最新 GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest) 中名为 `skernel-<platform>` 的二进制，例如 `skernel-linux-x86_64`。下载内容按 GitHub 报告的 SHA-256 摘要校验，二进制保留原有权限。SKERNEL 已经是该版本时不会下载；其他任何版本都会被替换。
+`self-update` 把独立的 SKERNEL 替换为[最新 GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest) 中名为 `skernel-<platform>` 的二进制，例如 `skernel-linux-x86_64`。下载内容按 GitHub 报告的 SHA-256 摘要校验，二进制保留原有权限。SKERNEL 已经是该版本时不会下载；其他任何版本都会被替换。通过链接启动 SKERNEL 时，替换的是链接指向的文件，链接本身保持不变。
+
+从 [`.deb` 或 `.rpm` 安装包](#apt-与-dnf-安装包)安装的 SKERNEL 改由对应的包管理器升级。`self-update` 在二进制真实路径的旁边找到 `INSTALLER` 文件后不替换任何东西，并在访问 GitHub 之前于 STDERR 上说明如何升级，退出码为 1：
+
+```text
+SKERNEL was installed from its .deb package, so self-update replaces nothing. Upgrade it with the latest release's package:
+  curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.deb
+  sudo apt install ./skernel-linux-x86_64.deb
+```
+
+对于 `.rpm` 安装包，提示中给出的是 `.rpm` 和 `dnf`。
 
 从源码运行、无法读取最新 Release 或其中没有当前平台可校验的二进制、无法替换二进制时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
@@ -472,7 +512,7 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 发布
 
-推送一个符合 [SemVer 2.0](https://semver.org) 的标签（例如 `1.2.3` 或 `1.3.0-rc.1`，不带 `v` 前缀）就会发布一个 [GitHub Release](https://github.com/super-kernel-tools/skernel/releases)，其中包含 `linux-x86_64`、`linux-aarch64`、`macos-aarch64` 和 `macos-x86_64` 各一个二进制。发布之前，每个二进制都要通过创建、测试、打包并运行一个项目的检查。其他标签会失败。
+推送一个符合 [SemVer 2.0](https://semver.org) 的标签（例如 `1.2.3` 或 `1.3.0-rc.1`，不带 `v` 前缀）就会发布一个 [GitHub Release](https://github.com/super-kernel-tools/skernel/releases)，其中包含 `linux-x86_64`、`linux-aarch64`、`macos-aarch64` 和 `macos-x86_64` 各一个二进制，以及每个 Linux 平台各一个 `.deb` 和 `.rpm` 安装包。发布之前，每个二进制都要通过创建、测试、打包并运行一个项目的检查，每个安装包都要经过安装、检查并再次卸载：`.deb` 在 Ubuntu 上用 apt，`.rpm` 在 Fedora 上用 dnf。每个二进制和安装包发布时都带有构建证明，详见[校验下载](#校验下载)。其他标签会失败。
 
 `macos-x86_64` 面向 Intel 版 Mac，Apple 和 Homebrew 都已不再支持这类机器。只要 GitHub 仍提供 Intel 版 macOS 构建机器，用来构建并检查它的二进制和预构建零件，SKERNEL 就继续支持 Intel 版 Mac。
 

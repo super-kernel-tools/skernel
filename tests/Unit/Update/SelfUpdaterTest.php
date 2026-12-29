@@ -18,6 +18,9 @@ use function file_put_contents;
 use function fileperms;
 use function hash;
 use function is_file;
+use function is_link;
+use function mkdir;
+use function symlink;
 
 /**
  * Installs releases whose assets are local files, so that nothing is downloaded.
@@ -100,6 +103,55 @@ final class SelfUpdaterTest extends ToolchainTestCase
             self::fail('A download that does not match its digest must not be installed.');
         } catch (RuntimeException $exception) {
             self::assertStringContainsString('does not match its expected checksum', $exception->getMessage());
+        }
+
+        self::assertStringEqualsFile($this->binary, 'old');
+        self::assertFalse(is_file($this->binary . '.update'));
+    }
+
+    public function testReplacesTheFileThatALinkNames(): void
+    {
+        self::assertTrue(mkdir($this->home . '/bin'));
+        self::assertTrue(symlink($this->binary, $this->home . '/bin/skernel'));
+
+        new SelfUpdater()->install($this->home . '/bin/skernel', '1.0.0', $this->release(), new NullOutput());
+
+        self::assertStringEqualsFile($this->binary, 'new');
+        self::assertTrue(is_link($this->home . '/bin/skernel'));
+    }
+
+    public function testRefusesAPackagedBinaryBeforeReadingTheLatestRelease(): void
+    {
+        self::assertNotFalse(file_put_contents($this->home . '/INSTALLER', "deb\n"));
+        $output = new BufferedOutput();
+
+        try {
+            new SelfUpdater()->update($this->binary, '1.0.0', $output);
+            self::fail('A binary that a package installed must not be replaced.');
+        } catch (RuntimeException $exception) {
+            self::assertStringStartsWith(
+                'SKERNEL was installed from its .deb package, so self-update replaces nothing.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertSame('', $output->fetch());
+        self::assertStringEqualsFile($this->binary, 'old');
+    }
+
+    public function testRefusesToInstallOverAPackagedBinary(): void
+    {
+        $release = $this->release();
+        self::assertNotFalse(file_put_contents($this->home . '/INSTALLER', "rpm\n"));
+
+        try {
+            new SelfUpdater()->install($this->binary, '1.0.0', $release, new NullOutput());
+            self::fail('A binary that a package installed must not be replaced.');
+        } catch (RuntimeException $exception) {
+            self::assertStringStartsWith(
+                'SKERNEL was installed from its .rpm package, so self-update replaces nothing.',
+                $exception->getMessage(),
+            );
         }
 
         self::assertStringEqualsFile($this->binary, 'old');

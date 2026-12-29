@@ -1,13 +1,16 @@
 name: Release
 
-# A tag that is a SemVer 2.0 version publishes a release. A pull request that changes the release process or what goes
-# into a binary builds and checks every binary without publishing anything, because a version cannot be tagged twice.
+# A tag that is a SemVer 2.0 version publishes a release: a binary for each platform and a .deb and an .rpm package for
+# each Linux one, each with a build attestation. A pull request that changes the release process or what goes into a
+# binary builds and checks every binary and package without publishing anything, because a version cannot be tagged
+# twice.
 on:
   push:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+*'
   pull_request:
     paths:
+      - .github/nfpm.yaml
       - .github/scripts/**
       - .github/workflows/release.yml
       - bin/**
@@ -47,14 +50,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # stage0 is the digest of the binary of STAGE0_VERSION for the platform.
+        # stage0 is the digest of the binary of STAGE0_VERSION for the platform, and nfpm that of the archive of
+        # NFPM_VERSION for a Linux runner's architecture.
         include:
           - platform: linux-x86_64
             runner: ubuntu-24.04
             stage0: sha256:e61dd4388306d5fd8311c37ec0d80f0d813140b5567fdd34abd95ab3c3b443b6
+            nfpm: sha256:494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
           - platform: linux-aarch64
             runner: ubuntu-24.04-arm
             stage0: sha256:d345589968d15be7c3e103eb2e605d6eb07462f458527e5a9704b26d04519f8f
+            nfpm: sha256:c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde
           - platform: macos-aarch64
             runner: macos-15
             stage0: sha256:6affd33f10eee40a6486f2a5744cc5a959257993ae49259434e4dc72475c2355
@@ -73,6 +79,11 @@ jobs:
       # gh api repos/super-kernel-tools/skernel/releases/tags/<version> --jq '.assets[] | "\(.name) \(.digest)"'
       STAGE0_VERSION: 1.0.0-rc.20
       STAGE0_DIGEST: ${{ matrix.stage0 }}
+      # nFPM builds the packages of a Linux binary. A pull request moves it to a later release: it sets the version here
+      # and each Linux platform's digest in the matrix from
+      # gh api repos/goreleaser/nfpm/releases/tags/v<version> --jq '.assets[] | "\(.name) \(.digest)"'
+      NFPM_VERSION: 2.49.2
+      NFPM_DIGEST: ${{ matrix.nfpm }}
     steps:
       - uses: actions/checkout@v7
 
@@ -126,10 +137,25 @@ jobs:
       - name: Check the binary
         run: .github/scripts/check-binary.sh "$PWD/$BINARY"
 
+      - name: Build the packages
+        if: runner.os == 'Linux'
+        run: .github/scripts/build-packages.sh "$BINARY"
+
+      # apt installs the .deb on the runner and dnf the .rpm in a Fedora container, each checked and removed again.
+      - name: Check the packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo env VERSION="$VERSION" .github/scripts/check-package.sh "$BINARY.deb"
+          docker run --rm --volume "$PWD:/check" --workdir /check --env VERSION registry.fedoraproject.org/fedora:45 \
+            .github/scripts/check-package.sh "$BINARY.rpm"
+
       - uses: actions/upload-artifact@v7
         with:
           name: skernel-${{ matrix.platform }}
-          path: ${{ env.BINARY }}
+          path: |
+            ${{ env.BINARY }}
+            ${{ env.BINARY }}.deb
+            ${{ env.BINARY }}.rpm
           if-no-files-found: error
 
   release:
@@ -139,8 +165,11 @@ jobs:
       - build
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
+    # id-token and attestations let the job sign and store the build attestations.
     permissions:
+      attestations: write
       contents: write
+      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -151,6 +180,12 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Every binary and package is attested before it is published, so that
+      # gh attestation verify <file> -R super-kernel-tools/skernel checks where it was built.
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+
       # SKERNEL keeps no older version line, so the newest tag is always the latest release, which self-update installs.
-      - name: Publish the binaries
+      - name: Publish the binaries and packages
         run: gh release create "$VERSION" dist/* --verify-tag --title "$VERSION" --generate-notes --latest
