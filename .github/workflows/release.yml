@@ -47,29 +47,50 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # stage0 is the digest of the binary of STAGE0_VERSION for the platform.
         include:
           - platform: linux-x86_64
             runner: ubuntu-24.04
+            stage0: sha256:e61dd4388306d5fd8311c37ec0d80f0d813140b5567fdd34abd95ab3c3b443b6
           - platform: linux-aarch64
             runner: ubuntu-24.04-arm
+            stage0: sha256:d345589968d15be7c3e103eb2e605d6eb07462f458527e5a9704b26d04519f8f
           - platform: macos-aarch64
             runner: macos-15
+            stage0: sha256:6affd33f10eee40a6486f2a5744cc5a959257993ae49259434e4dc72475c2355
           - platform: macos-x86_64
             runner: macos-15-intel
+            stage0: sha256:18c79ad638bfc396f674c1e217b5fd2d8bd5454ea832c7495838063cc0edfe32
     env:
       # static-php-cli looks up its sources through the GitHub API, whose anonymous limit runners share.
       GITHUB_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
       BINARY: dist/skernel-${{ matrix.platform }}
+      PLATFORM: ${{ matrix.platform }}
+      # Stage 0, the released SKERNEL that lends its managed PHP and its Composer to the build. A pull request moves it
+      # to a later release whose binaries were checked and published: it sets the version here and each platform's
+      # digest in the matrix from
+      # gh api repos/super-kernel-tools/skernel/releases/tags/<version> --jq '.assets[] | "\(.name) \(.digest)"'
+      STAGE0_VERSION: 1.0.0-rc.20
+      STAGE0_DIGEST: ${{ matrix.stage0 }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: curl, iconv, openssl, pcntl, phar, tokenizer, zlib
-          tools: composer:v2
+      # SKERNEL builds itself, so no PHP and no Composer of the runner image may take part: these names fail instead.
+      - name: Hide the PHP and Composer of the runner
+        run: |
+          hidden="$RUNNER_TEMP/no-php"
+          mkdir "$hidden"
 
+          for name in php composer composer.phar; do
+            printf '#!/bin/sh\necho "%s is hidden: SKERNEL builds itself." >&2\nexit 127\n' "$name" > "$hidden/$name"
+            chmod 0755 "$hidden/$name"
+          done
+
+          echo "$hidden" >> "$GITHUB_PATH"
+
+      # The build tools stay while a release can have a recipe that the parts store does not serve yet: SKERNEL then
+      # builds its runtimes from source, for the build and for the check.
       - name: Install the build tools on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y autoconf automake autopoint bison cmake flex gettext libtool re2c
@@ -99,21 +120,8 @@ jobs:
           done
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
 
-      # The version is part of the lock's content hash, so the lock takes the new hash; its packages stay as committed.
-      - name: Set the version of the binary
-        if: env.VERSION != ''
-        run: |
-          composer config version "$VERSION"
-          composer update --lock --no-install --no-interaction --no-progress
-
-      - name: Install the dependencies
-        run: composer install --no-dev --no-interaction --no-progress
-
-      # The package path is a setting of the project, so it goes into SKERNEL's own configuration file.
-      - name: Package SKERNEL
-        run: |
-          printf '{"package": {"output": "%s"}}\n' "$BINARY" > skernel.json
-          php bin/bootstrap.php package
+      - name: Build SKERNEL with SKERNEL
+        run: .github/scripts/build-binary.sh "$BINARY"
 
       - name: Check the binary
         run: .github/scripts/check-binary.sh "$PWD/$BINARY"
