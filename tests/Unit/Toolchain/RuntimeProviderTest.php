@@ -14,6 +14,7 @@ use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Src\Toolchain\MicroOffsetPatch;
 use Src\Toolchain\OpcacheTablePatch;
+use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
@@ -40,6 +41,7 @@ use function mkdir;
 use function php_uname;
 use function preg_quote;
 use function preg_replace;
+use function putenv;
 use function str_repeat;
 use function time;
 use function touch;
@@ -323,6 +325,46 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $environment = file($this->home . '/build-env.log', FILE_IGNORE_NEW_LINES) ?: [];
         self::assertSame('SOURCE_DATE_EPOCH=unset', $environment[0] ?? '');
         self::assertFileExists($runtime->php);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testReadsNoMirrorWhenTheProjectForbidsPrebuiltParts(): void
+    {
+        $this->build('6.2.4');
+        // An address that SKERNEL refuses proves that it is never read.
+        putenv('SKERNEL_PARTS_STORE=http://mirror.example.com/skernel-parts/');
+        $provider = $this->provider(new PartsStore(new Home()));
+        $extensions = new ExtensionRequirements([
+            'phar',
+        ]);
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', $extensions, false, $output);
+
+        self::assertStringNotContainsString('prebuilt', $output->fetch());
+        self::assertFileExists($this->home . '/spc.log');
+        self::assertFileExists(dirname($runtime->php) . '/manifest.json');
+    }
+
+    public function testRefusesAMirrorThatIsNotHttpsWithItsOwnMessage(): void
+    {
+        $this->build('6.2.4');
+        putenv('SKERNEL_PARTS_STORE=http://mirror.example.com/<parts>/');
+        $provider = $this->provider(new PartsStore(new Home()));
+
+        try {
+            $provider->provide('8.4.27', new ExtensionRequirements([
+                'phar',
+            ]), true, new BufferedOutput());
+            self::fail('A mirror that is not https:// must be refused.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                "SKERNEL_PARTS_STORE must be an https:// address, not 'http://mirror.example.com/\\<parts\\>/'.",
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->home . '/spc.log');
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -672,13 +714,14 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
     }
 
-    private function provider(): RuntimeProvider
+    /** @param PartsStore|null $store The parts store, or null for the one below `store/` in the home */
+    private function provider(?PartsStore $store = null): RuntimeProvider
     {
         return new RuntimeProvider(
             new Home(),
             new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
             new ExtensionVersions(new DailyCache(new Home())),
-            $this->partsStore(),
+            $store ?? $this->partsStore(),
         );
     }
 }

@@ -7,17 +7,24 @@ namespace Src\Tests\Unit\Toolchain\Parts;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use Src\Filesystem\Directory;
 use Src\Tests\Support\PartsStoreStandIn;
+use Src\Tests\Support\TlsFileServer;
 use Src\Tests\Unit\Toolchain\ToolchainTestCase;
 use Src\Toolchain\ExtensionRequirements;
+use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsSet;
+use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Process\Process;
 
+use function array_filter;
 use function array_keys;
 use function basename;
+use function dirname;
+use function file;
 use function file_get_contents;
 use function file_put_contents;
 use function fileinode;
@@ -30,16 +37,21 @@ use function is_file;
 use function is_writable;
 use function json_decode;
 use function json_encode;
+use function serialize;
 use function sort;
 use function sprintf;
 use function stat;
 use function str_repeat;
+use function str_starts_with;
 use function strlen;
 use function substr;
 use function symlink;
 use function uniqid;
+use function var_export;
 
+use const FILE_IGNORE_NEW_LINES;
 use const GLOB_BRACE;
+use const PHP_BINARY;
 
 /**
  * Reads releases of the parts store that the test publishes below the home, and checks what the machine downloads and
@@ -80,6 +92,72 @@ final class PartsStoreTest extends ToolchainTestCase
         $kept = json_decode((string) file_get_contents($set->directory . '/index.json'), true);
         self::assertSame($index, $kept);
         self::assertSame([], glob($this->home . '/work/*') ?: []);
+    }
+
+    /**
+     * The mirror serves the store's releases over HTTPS with a certificate of a CA that the test writes, which a PHP
+     * process of its own trusts through openssl.cafile, whatever php.ini this machine has.
+     */
+    public function testDownloadsTheIndexAndThePartsFromTheMirrorThatTheVariableNames(): void
+    {
+        $index = $this->publishParts(self::RECIPE, $this->set());
+        [$server, $port] = TlsFileServer::start($this->home . '/tls', $this->home);
+        $runtime = new Runtime('8.4.29', $this->home . '/runtimes/key/php', $this->home . '/runtimes/key/micro.sfx');
+        $script = $this->home . '/fetch.php';
+        self::assertNotFalse(file_put_contents($script, sprintf(
+            '<?php require %s; $set = new %s(new %s())->fetch(...unserialize(%s), output: new %s(STDOUT)); '
+            . 'echo null === $set ? "no set" : $set->directory;',
+            var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true),
+            PartsStore::class,
+            Home::class,
+            var_export(serialize([
+                $runtime,
+                self::RECIPE,
+                $this->swoole(),
+                [
+                    'swoole' => '6.2.8',
+                ],
+                $this->sets(),
+            ]), true),
+            StreamOutput::class,
+        )));
+        $process = new Process([
+            PHP_BINARY,
+            '-d',
+            'openssl.cafile=' . $this->home . '/tls/ca.pem',
+            '-d',
+            'openssl.capath=',
+            $script,
+        ], null, [
+            'SKERNEL_HOME'        => $this->home,
+            'SKERNEL_PARTS_STORE' => 'https://localhost:' . $port . '/store',
+            'http_proxy'          => false,
+            'HTTP_PROXY'          => false,
+            'https_proxy'         => false,
+            'HTTPS_PROXY'         => false,
+            'all_proxy'           => false,
+            'ALL_PROXY'           => false,
+        ]);
+
+        try {
+            $process->run();
+        } finally {
+            $server->stop(0);
+        }
+
+        self::assertSame('', $process->getErrorOutput());
+        self::assertSame(
+            'Downloading 7 prebuilt parts of PHP 8.4.29 for ' . Platform::current() . " (0.0 MB) from localhost.\n"
+            . $this->sets() . '/' . $this->setName($index),
+            $process->getOutput(),
+        );
+        $requests = file($this->home . '/tls/requests.log', FILE_IGNORE_NEW_LINES) ?: [];
+        self::assertCount(8, $requests);
+        self::assertSame('/store/php-8.4.29-' . self::RECIPE . '/' . Platform::current() . '.json', $requests[0]);
+        self::assertSame([], array_filter(
+            $requests,
+            static fn(string $path): bool => !str_starts_with($path, '/store/php-8.4.29-' . self::RECIPE . '/'),
+        ));
     }
 
     public function testDownloadsOnlyThePartsThatTheSetOfThisMachineLacks(): void

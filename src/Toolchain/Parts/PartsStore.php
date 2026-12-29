@@ -68,13 +68,14 @@ use const JSON_UNESCAPED_SLASHES;
  */
 final readonly class PartsStore
 {
-    private const string RELEASES = 'https://github.com/super-kernel-tools/parts/releases/download/';
-
     /** The files that the archive of a group may hold, by their paths in the set */
     private const string FILE = '~\A(?:core|ext/[A-Za-z0-9_]+|lib|license|stubs)/[A-Za-z0-9._+-]+\z~';
 
-    /** @param string $releases The address that the release tags follow, which ends with a slash */
-    public function __construct(private Home $home, private string $releases = self::RELEASES)
+    /**
+     * @param string|null $releases The address that the release tags follow, which ends with a slash, or null for the
+     *                              one that PartsStoreAddress gives when it is first needed
+     */
+    public function __construct(private Home $home, private ?string $releases = null)
     {
     }
 
@@ -88,9 +89,10 @@ final readonly class PartsStore
      *                       lacks a required extension or version, after a line that says which and that PHP is built
      *                       instead
      *
-     * @throws RuntimeException When the index is not one that this SKERNEL reads or is not of the requested PHP
-     *                          version, platform, and recipe, or a part cannot be downloaded, has another size or
-     *                          digest than the index names, or cannot be added to the set
+     * @throws RuntimeException When SKERNEL_PARTS_STORE is not an https:// address, the index is not one that this
+     *                          SKERNEL reads or is not of the requested PHP version, platform, and recipe, or a part
+     *                          cannot be downloaded, has another size or digest than the index names, or cannot be
+     *                          added to the set
      */
     public function fetch(
         Runtime               $runtime,
@@ -102,7 +104,8 @@ final readonly class PartsStore
     ): ?PartsSet
     {
         $platform = Platform::current();
-        $url = $this->releases . 'php-' . $runtime->version . '-' . $recipe . '/' . $platform . '.json';
+        $url = ($this->releases ?? new PartsStoreAddress()->releases())
+            . 'php-' . $runtime->version . '-' . $recipe . '/' . $platform . '.json';
         $building = sprintf(
             'building PHP %s for %s with static-php-cli',
             OutputFormatter::escape($runtime->version),

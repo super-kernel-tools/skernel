@@ -305,6 +305,25 @@ final class ZigReleaseTest extends ToolchainTestCase
         $this->release($tar, false)->install(...$this->arguments(new BufferedOutput()));
     }
 
+    public function testTakesTheStoreArchiveFromTheMirrorThatTheVariableNames(): void
+    {
+        $output = new BufferedOutput();
+        // Nothing listens there, so the download fails and names the address it was given.
+        putenv('SKERNEL_PARTS_STORE=https://127.0.0.1:1/skernel-parts');
+
+        try {
+            $this->release($this->publishTar(), false, true)->install(...$this->arguments($output));
+            self::fail('A mirror that cannot be reached must stop the installation.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'Unable to download https://127.0.0.1:1/skernel-parts/zig-0.17.1/' . self::BASE . '.tar.gz.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertStringEndsWith("Downloading Zig 0.17.1 from 127.0.0.1.\n", $output->fetch());
+    }
+
     #[RequiresOperatingSystemFamily('Linux')]
     public function testTakesTheStoreArchiveOnLinuxWithoutXzOnThePath(): void
     {
@@ -358,12 +377,15 @@ final class ZigReleaseTest extends ToolchainTestCase
         ];
     }
 
-    /** @param array{stream: string, size: int} $tar */
-    private function release(array $tar, ?bool $unpacksXz): ZigRelease
+    /**
+     * @param array{stream: string, size: int} $tar
+     * @param bool                             $mirror Whether the store is the one that SKERNEL_PARTS_STORE names
+     */
+    private function release(array $tar, ?bool $unpacksXz, bool $mirror = false): ZigRelease
     {
         return new ZigRelease(new Home(), new ZigMirrors(
             new DailyCache(new Home()),
-        ), 'file://' . $this->home . '/store/', [
+        ), $mirror ? null : 'file://' . $this->home . '/store/', [
             Platform::current() => [
                 self::BASE . '.tar.xz',
                 hash('sha256', self::OFFICIAL),

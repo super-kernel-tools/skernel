@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use Src\Filesystem\Directory;
 use Src\Process\Exception\StoppedException;
+use Src\Toolchain\Parts\Exception\PartsStoreAddressException;
 use Src\Toolchain\Parts\MakeRecorder;
 use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Parts\PartsRuntime;
@@ -120,6 +121,8 @@ final readonly class RuntimeProvider
             }
         } catch (StoppedException $stopped) {
             throw $stopped;
+        } catch (PartsStoreAddressException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             $output->writeln(sprintf(
                 '<comment>The parts of this machine could not link PHP %s: %s</comment>',
@@ -145,6 +148,8 @@ final readonly class RuntimeProvider
 
                 return $runtime;
             }
+        } catch (PartsStoreAddressException $exception) {
+            throw $exception;
         } catch (RuntimeException $exception) {
             throw new RuntimeException(sprintf(
                 'The prebuilt parts cannot provide PHP %s: %s Set "prebuilt" to false in skernel.json to build it on '
