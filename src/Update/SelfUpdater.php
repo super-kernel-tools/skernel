@@ -6,6 +6,7 @@ namespace Src\Update;
 
 use Src\Toolchain\Download;
 use Src\Toolchain\Platform;
+use Src\Update\Exception\PackagedBinaryException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -30,6 +31,8 @@ use function unlink;
  * A release has one asset per platform, named `skernel-<platform>`, or `skernel-<platform>.exe` on Windows, and the
  * digest that GitHub reports for the asset verifies the download. Any version other than the latest release's is
  * replaced. A micro runtime reads only the appended PHAR of its own file, so the binary cannot hash itself to compare.
+ * The file that a link names is replaced, and a binary that a package manager installed is refused before anything is
+ * read from GitHub.
  */
 final class SelfUpdater
 {
@@ -42,11 +45,14 @@ final class SelfUpdater
      *
      * @return string|null The tag of the installed release, or null when the binary is up to date already
      *
-     * @throws RuntimeException When the latest release cannot be read or has no verified binary for this platform, or
-     *                          the binary cannot be replaced
+     * @throws PackagedBinaryException When a package manager installed the binary
+     * @throws RuntimeException        When the latest release cannot be read or has no verified binary for this
+     *                                 platform, or the binary cannot be replaced
      */
     public function update(string $binary, string $version, OutputInterface $output): ?string
     {
+        $binary = StandaloneBinary::path($binary);
+
         $output->writeln('Checking for the latest SKERNEL release.');
 
         try {
@@ -64,11 +70,13 @@ final class SelfUpdater
      *
      * @return string|null The tag of the installed release, or null when the binary is up to date already
      *
-     * @throws RuntimeException When the release has no verified binary for this platform, or the binary cannot be
-     *                          replaced
+     * @throws PackagedBinaryException When a package manager installed the binary
+     * @throws RuntimeException        When the release has no verified binary for this platform, or the binary cannot
+     *                                 be replaced
      */
     public function install(string $binary, string $version, array $release, OutputInterface $output): ?string
     {
+        $binary = StandaloneBinary::path($binary);
         $platform = Platform::current();
         $name = 'skernel-' . $platform . (str_starts_with($platform, 'windows-') ? '.exe' : '');
         $tag = is_string($release['tag_name'] ?? null) ? $release['tag_name'] : 'unknown';

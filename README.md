@@ -33,6 +33,47 @@ SKERNEL is a single binary that needs no PHP. Install it in three steps:
    echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
    ```
 
+### Packages for apt and dnf
+
+Each release also offers SKERNEL as a `.deb` and an `.rpm` package for `linux-x86_64` and `linux-aarch64`, named like the binaries, such as `skernel-linux-x86_64.deb`, so that the system's package manager installs, upgrades, and removes it. A package depends on nothing, because the binary is static, and runs no scripts. It installs the binary as `/usr/libexec/skernel/skernel`, links `/usr/bin/skernel` to it, and puts a file named `INSTALLER` beside it, which tells [`self-update`](#self-update) which package manager installed SKERNEL. SKERNEL still runs as your user and keeps everything it downloads and builds in its home directory under yours, `~/.skernel`, as described under [Managed PHP](#managed-php).
+
+On Debian or Ubuntu:
+
+```bash
+curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.deb
+sudo apt install ./skernel-linux-x86_64.deb
+```
+
+On Fedora:
+
+```bash
+curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.rpm
+sudo dnf install ./skernel-linux-x86_64.rpm
+```
+
+The same commands upgrade SKERNEL to a later release. A package's version is the release's, with `~` before a pre-release, such as `1.0.0~rc.23` for `1.0.0-rc.23`, so that apt and dnf place it before `1.0.0`. Remove SKERNEL with `sudo apt purge skernel` or `sudo dnf remove skernel`. Neither touches `~/.skernel` or a standalone SKERNEL elsewhere on the machine, which keeps updating itself.
+
+### Homebrew
+
+On macOS, and on Linux with Homebrew, install SKERNEL from its tap, [super-kernel-tools/homebrew-tap](https://github.com/super-kernel-tools/homebrew-tap), and upgrade it with Homebrew:
+
+```bash
+brew install super-kernel-tools/tap/skernel
+brew upgrade skernel
+```
+
+The formula installs the binary that the release publishes for the machine's platform, checked against its SHA-256 digest, into the keg's `libexec` with the `INSTALLER` file beside it, and links it into Homebrew's `bin`. Each release updates the formula when it is published. `brew uninstall skernel` removes it; as with the packages, `~/.skernel` and a standalone SKERNEL elsewhere stay.
+
+### Verifying a download
+
+Every binary and package of a release has a GitHub build attestation, which records that this repository's release workflow built it from the release's tag. With the [GitHub CLI](https://cli.github.com), check a downloaded file before you use it:
+
+```bash
+gh attestation verify skernel-linux-x86_64.deb -R super-kernel-tools/skernel
+```
+
+The check fails for a file that the workflow did not build or that changed since. apt and dnf do not check attestations, and the packages are not signed with a key.
+
 ### Shell completion
 
 SKERNEL completes its commands and their options in bash, zsh, and fish. Completion works once the line for your shell is in its configuration file and a new shell has started.
@@ -409,7 +450,17 @@ skernel clean [-d|--working-dir=<dir>]
 skernel self-update
 ```
 
-`self-update` replaces a standalone SKERNEL with the binary of the [latest GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest), named `skernel-<platform>`, such as `skernel-linux-x86_64`. The download is verified against the SHA-256 digest that GitHub reports for it, and the binary keeps its permissions. When SKERNEL already has that version, nothing is downloaded; any other version is replaced.
+`self-update` replaces a standalone SKERNEL with the binary of the [latest GitHub Release](https://github.com/super-kernel-tools/skernel/releases/latest), named `skernel-<platform>`, such as `skernel-linux-x86_64`. The download is verified against the SHA-256 digest that GitHub reports for it, and the binary keeps its permissions. When SKERNEL already has that version, nothing is downloaded; any other version is replaced. When SKERNEL is started through a link, the file that the link names is replaced and the link stays.
+
+A SKERNEL installed from its [`.deb` or `.rpm` package](#packages-for-apt-and-dnf) or with [Homebrew](#homebrew) is upgraded with that package manager instead. `self-update` finds the `INSTALLER` file beside the binary's real path, replaces nothing, and, before it contacts GitHub, says on STDERR how to upgrade and exits with status 1:
+
+```text
+SKERNEL was installed from its .deb package, so self-update replaces nothing. Upgrade it with the latest release's package:
+  curl -fsSLO https://github.com/super-kernel-tools/skernel/releases/latest/download/skernel-linux-x86_64.deb
+  sudo apt install ./skernel-linux-x86_64.deb
+```
+
+For an `.rpm` package it names the `.rpm` and `dnf`, and for Homebrew `brew upgrade skernel`.
 
 Running from source, a latest release that cannot be read or has no verified binary for the platform, or a binary that cannot be replaced prints a short message on STDERR and exits with status 1.
 
@@ -472,7 +523,7 @@ A missing `composer.lock`, a runtime file that is not found, a step that fails, 
 
 ## Releases
 
-Pushing a tag that is a [SemVer 2.0](https://semver.org) version, such as `1.2.3` or `1.3.0-rc.1`, without a `v` prefix, publishes a [GitHub Release](https://github.com/super-kernel-tools/skernel/releases) with a binary for each of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`. Each binary is checked by creating, testing, packaging, and serving a project before anything is published. Any other tag fails.
+Pushing a tag that is a [SemVer 2.0](https://semver.org) version, such as `1.2.3` or `1.3.0-rc.1`, without a `v` prefix, publishes a [GitHub Release](https://github.com/super-kernel-tools/skernel/releases) with a binary for each of `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`, and a `.deb` and an `.rpm` package for each Linux one. Before anything is published, each binary is checked by creating, testing, packaging, and serving a project, and each package is installed, checked, and removed again, the `.deb` with apt on Ubuntu and the `.rpm` with dnf on Fedora. Every binary and package is published with a build attestation, as described under [Verifying a download](#verifying-a-download). Before the release, the Homebrew formula is checked and installed with this run's binaries on Linux; after it, the release commits the formula to the tap, and SKERNEL is installed from there once more. Any other tag fails.
 
 `macos-x86_64` is for Intel Macs, which Apple and Homebrew no longer support. SKERNEL supports them for as long as GitHub provides Intel macOS runners to build and check their binary and their prebuilt parts.
 

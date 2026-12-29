@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Command;
 
 use Phar;
+use Src\Update\Exception\PackagedBinaryException;
 use Src\Update\SelfUpdater;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -39,6 +40,9 @@ final class SelfUpdateCommand extends Command
             The download is verified against the SHA-256 digest that GitHub reports for
             it. When SKERNEL already has that version, nothing is downloaded.
 
+            A SKERNEL installed from its .deb or .rpm package, or with Homebrew, is upgraded
+            with that package manager instead: self-update replaces nothing and says how.
+
             SKERNEL run from source is updated with Git instead.
             HELP);
     }
@@ -55,11 +59,20 @@ final class SelfUpdateCommand extends Command
             throw new RuntimeException('SKERNEL is running from source; update it with Git instead.');
         }
 
-        $tag = $this->selfUpdater->update(
-            $binary,
-            (string) $this->getApplication()?->getVersion(),
-            $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output,
-        );
+        $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+
+        try {
+            $tag = $this->selfUpdater->update($binary, (string) $this->getApplication()?->getVersion(), $errorOutput);
+        } catch (PackagedBinaryException $exception) {
+            // An error block wraps at the terminal's width and would cut the commands in two.
+            $errorOutput->writeln('<error>' . OutputFormatter::escape($exception->summary) . '</error>');
+
+            foreach ($exception->commands as $command) {
+                $errorOutput->writeln('  ' . OutputFormatter::escape($command));
+            }
+
+            return self::FAILURE;
+        }
 
         if (null === $tag) {
             $output->writeln('<info>SKERNEL is up to date.</info>');
