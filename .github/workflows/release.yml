@@ -1,8 +1,9 @@
 name: Release
 
 # A tag that is a SemVer 2.0 version publishes a release: a binary for each platform and a .deb and an .rpm package for
-# each Linux one, each with a build attestation. A pull request that changes the release process or what goes into a
-# binary builds and checks every binary and package without publishing anything, because a version cannot be tagged
+# each Linux one, each with a build attestation, and then commits the Homebrew formula of the release to
+# super-kernel-tools/homebrew-tap. A pull request that changes the release process or what goes into a binary builds
+# and checks every binary, package, and the formula without publishing anything, because a version cannot be tagged
 # twice.
 on:
   push:
@@ -10,6 +11,7 @@ on:
       - '[0-9]+.[0-9]+.[0-9]+*'
   pull_request:
     paths:
+      - .github/homebrew/**
       - .github/nfpm.yaml
       - .github/scripts/**
       - .github/workflows/release.yml
@@ -158,11 +160,61 @@ jobs:
             ${{ env.BINARY }}.rpm
           if-no-files-found: error
 
+  # The formula checked here differs from the published one only in its binaries' addresses, which are this run's files,
+  # so that a pull request installs what it built. A pull request's binaries report no version, so only a tag's run
+  # compares the version and runs the formula's test. The release waits for this job, so it runs where runners are
+  # plentiful: the Ubuntu image has Homebrew, off the PATH, and installs the Linux binary.
+  homebrew:
+    name: Check the Homebrew formula
+    needs:
+      - version
+      - build
+    runs-on: ubuntu-24.04
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Put Homebrew on the PATH
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Render the formula
+        run: |
+          for platform in linux-aarch64 linux-x86_64 macos-aarch64 macos-x86_64; do
+            echo "skernel-$platform sha256:$(sha256sum "dist/skernel-$platform" | cut -d ' ' -f 1)"
+          done > "$RUNNER_TEMP/digests"
+          version=${VERSION:-0.0.0-dev}
+          .github/scripts/render-formula.sh "$version" \
+            "https://github.com/super-kernel-tools/skernel/releases/download/$version/" \
+            < "$RUNNER_TEMP/digests" > "$RUNNER_TEMP/release.rb"
+          .github/scripts/render-formula.sh "$version" "file://$PWD/dist/" \
+            < "$RUNNER_TEMP/digests" > "$RUNNER_TEMP/local.rb"
+
+      - name: Check the formula's style and audit it
+        run: |
+          brew tap-new --no-git skernel/check
+          brew trust --tap skernel/check
+          cp "$RUNNER_TEMP/release.rb" "$(brew --repository skernel/check)/Formula/skernel.rb"
+          brew style skernel/check/skernel
+          brew audit --strict --formula skernel/check/skernel
+
+      - name: Install SKERNEL with the formula
+        run: |
+          cp "$RUNNER_TEMP/local.rb" "$(brew --repository skernel/check)/Formula/skernel.rb"
+          .github/scripts/check-formula.sh skernel/check/skernel
+
   release:
     name: Publish the release
     needs:
       - version
       - build
+      - homebrew
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     # id-token and attestations let the job sign and store the build attestations.
@@ -189,3 +241,51 @@ jobs:
       # SKERNEL keeps no older version line, so the newest tag is always the latest release, which self-update installs.
       - name: Publish the binaries and packages
         run: gh release create "$VERSION" dist/* --verify-tag --title "$VERSION" --generate-notes --latest
+
+  # The deploy key of super-kernel-tools/homebrew-tap, which only this job reads, lets it push the formula there.
+  tap:
+    name: Update the Homebrew tap
+    needs:
+      - version
+      - release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The formula installs the published binaries, checked against the digests that GitHub reports for them.
+      - name: Render the formula of the release
+        run: |
+          gh api "repos/super-kernel-tools/skernel/releases/tags/$VERSION" --jq '.assets[] | "\(.name) \(.digest)"' \
+            > "$RUNNER_TEMP/digests"
+          .github/scripts/render-formula.sh "$VERSION" \
+            "https://github.com/super-kernel-tools/skernel/releases/download/$VERSION/" \
+            < "$RUNNER_TEMP/digests" > "$RUNNER_TEMP/skernel.rb"
+
+      - name: Commit the formula to the tap
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: .github/scripts/publish-formula.sh "$RUNNER_TEMP/skernel.rb"
+
+  # Installs the release as a developer does, from the tap. The release is published by then, so a failure gates
+  # nothing; it reports a formula that the tap must not keep.
+  tap-install:
+    name: Install from the Homebrew tap
+    needs:
+      - version
+      - tap
+    if: github.ref_type == 'tag'
+    runs-on: macos-15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install SKERNEL from the tap
+        run: .github/scripts/check-formula.sh super-kernel-tools/tap/skernel
