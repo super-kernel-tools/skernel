@@ -9,6 +9,12 @@ binary=$1
 root=$(pwd)
 work=$(mktemp -d)
 
+# nFPM runs in another directory, so a relative argument is taken from the root of the clone first.
+case $binary in
+    /*) ;;
+    *) binary=$root/$binary ;;
+esac
+
 case $PLATFORM in
     linux-x86_64)
         arch=amd64
