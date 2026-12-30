@@ -7,6 +7,7 @@ namespace Src\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Toolchain\Download;
+use Src\Toolchain\Exception\DownloadFailedException;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -69,7 +70,12 @@ final class DownloadServerTest extends TestCase
                 http_response_code(404);
                 break;
             case '/forbidden':
+                header('X-RateLimit-Remaining: 0');
                 http_response_code(403);
+                break;
+            case '/moved':
+                header('Location: http://localhost:' . $_SERVER['SERVER_PORT'] . '/forbidden');
+                http_response_code(302);
                 break;
             case '/interrupted':
                 header('Content-Length: 1000000');
@@ -149,7 +155,11 @@ final class DownloadServerTest extends TestCase
             Download::contents('http://' . $this->address . '/missing', new NullOutput());
             self::fail('A missing file must be reported as not found.');
         } catch (DownloadNotFoundException $exception) {
-            self::assertSame('Unable to download http://' . $this->address . '/missing.', $exception->getMessage());
+            self::assertSame(
+                'Unable to download http://' . $this->address . '/missing: 127.0.0.1 answered with status 404.',
+                $exception->getMessage(),
+            );
+            self::assertSame(404, $exception->answer?->status);
         }
 
         self::assertSame([
@@ -164,12 +174,61 @@ final class DownloadServerTest extends TestCase
             self::fail('A refused request must fail.');
         } catch (RuntimeException $exception) {
             self::assertNotInstanceOf(DownloadNotFoundException::class, $exception);
-            self::assertSame('Unable to download http://' . $this->address . '/forbidden.', $exception->getMessage());
+            self::assertSame(
+                'Unable to download http://' . $this->address . '/forbidden: 127.0.0.1 answered with status 403.',
+                $exception->getMessage(),
+            );
         }
 
         self::assertSame([
             '/forbidden',
         ], $this->requests());
+    }
+
+    public function testCarriesTheHeadersOfTheLastAnswer(): void
+    {
+        try {
+            Download::contents('http://' . $this->address . '/forbidden', new NullOutput());
+            self::fail('A refused request must fail.');
+        } catch (DownloadFailedException $exception) {
+            self::assertSame(403, $exception->answer?->status);
+            self::assertSame('0', $exception->answer->header('x-ratelimit-remaining'));
+            self::assertNull($exception->answer->header('retry-after'));
+        }
+    }
+
+    public function testNamesTheHostThatAnsweredAfterARedirect(): void
+    {
+        try {
+            Download::contents('http://' . $this->address . '/moved', new NullOutput());
+            self::fail('A refused request must fail.');
+        } catch (DownloadFailedException $exception) {
+            self::assertSame(
+                'Unable to download http://' . $this->address . '/moved: localhost answered with status 403.',
+                $exception->getMessage(),
+            );
+        }
+    }
+
+    public function testNamesTheStatusThatEndedAFileDownload(): void
+    {
+        try {
+            Download::file(
+                'http://' . $this->address . '/forbidden',
+                $this->directory . '/target',
+                hash('sha256', 'runtime'),
+                'the runtime',
+                new NullOutput(),
+            );
+            self::fail('A refused request must fail.');
+        } catch (DownloadFailedException $exception) {
+            self::assertSame(
+                'Unable to download http://' . $this->address . '/forbidden: 127.0.0.1 answered with status 403.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->directory . '/target');
     }
 
     public function testGivesUpAfterThreeAttemptsWithoutAResponse(): void
@@ -184,6 +243,8 @@ final class DownloadServerTest extends TestCase
         } catch (RuntimeException $exception) {
             self::assertNotInstanceOf(DownloadNotFoundException::class, $exception);
             self::assertSame('Unable to download http://' . $address . '/runtime.', $exception->getMessage());
+            self::assertInstanceOf(DownloadFailedException::class, $exception);
+            self::assertNull($exception->answer);
         }
 
         self::assertGreaterThanOrEqual(3.0, (hrtime(true) - $started) / 1e9);

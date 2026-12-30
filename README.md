@@ -296,11 +296,11 @@ The parts store offers no prebuilt parts of snmp for PHP 8.4.29 on linux-x86_64;
 The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the project takes 6.2.8; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-It builds as well when the store has no parts of the PHP version and recipe, such as a PHP release that the store has not built yet, and when the store cannot be reached, naming the request that failed:
+It builds as well when the store has no parts of the PHP version and recipe, such as a PHP release that the store has not built yet, and when the store cannot be reached, naming the request that failed and the status of its last answer, if one arrived:
 
 ```text
 The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe bcc2e7643de92f12; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
-The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
 With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index and downloads no parts of PHP. Only on Linux without `xz` does it take Zig's `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and neither can alter Zig, which is checked against the pinned digest of the official archive's content.
@@ -344,7 +344,7 @@ Linking a runtime from prebuilt parts needs only network access. Building a runt
 
 Downloads go through the proxy that the environment names, as with curl: `https_proxy` or `HTTPS_PROXY` for HTTPS, `http_proxy` or `HTTP_PROXY` for HTTP, and `no_proxy` or `NO_PROXY` for the comma-separated hosts, with their subdomains, that bypass it. static-php-cli and Composer, which SKERNEL runs, read the same variables. When a server cannot be reached through a proxy, the message names the proxy, without its credentials.
 
-A server has 20 seconds to accept a connection and to begin its answer. A request for a release index, a list, or a digest that receives no response or a server error is tried twice more, after one second and after two, and SKERNEL says so; an answer such as a missing file is final. A download that receives nothing for 60 seconds, or that ends before the length the server announced, stops the command and says how much arrived, so that running it again retries it.
+A server has 20 seconds to accept a connection and to begin its answer. A request for a release index, a list, or a digest that receives no response or a server error is tried twice more, after one second and after two, and SKERNEL says so; an answer such as a missing file is final. A download that fails after an answer names the host that sent the last one and its status, such as `api.github.com answered with status 403`. A download that receives nothing for 60 seconds, or that ends before the length the server announced, stops the command and says how much arrived, so that running it again retries it.
 
 ## Commands
 
@@ -462,7 +462,12 @@ SKERNEL was installed from its .deb package, so self-update replaces nothing. Up
 
 For an `.rpm` package it names the `.rpm` and `dnf`, and for Homebrew `brew upgrade skernel`.
 
-Running from source, a latest release that cannot be read or has no verified binary for the platform, or a binary that cannot be replaced prints a short message on STDERR and exits with status 1.
+Running from source, a latest release that cannot be read or has no verified binary for the platform, or a binary that cannot be replaced prints a short message on STDERR and exits with status 1. GitHub's API allows 60 requests an hour from one address without a token, which a machine of its own practically never reaches, but an address that many machines share can; SKERNEL sends no token, and when GitHub limits the read, the message says what GitHub's answer says: for the hourly limit, that it is used up, until when in UTC and in how many minutes, and to try again then; for a short limit, how long GitHub asks to wait:
+
+```text
+Unable to read the latest SKERNEL release from GitHub: its API allows 60 requests an hour from this address, and they are used up until 09:12 UTC, in 23 minutes; try again then.
+Unable to download https://api.github.com/repos/super-kernel-tools/skernel/releases/latest: api.github.com answered with status 403.
+```
 
 ### build
 

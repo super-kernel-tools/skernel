@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Toolchain;
 
+use Src\Toolchain\Exception\DownloadFailedException;
 use Symfony\Component\Console\Exception\RuntimeException;
 
 use function array_find_key;
@@ -227,6 +228,7 @@ final class CurlDownload
                             $transfer,
                         ): int {
                             $transfer->arrived = hrtime(true) / 1e9;
+                            $transfer->headers[] = $header;
 
                             if (1 === preg_match('~\AHTTP/\S+\s+(\d{3})~', $header, $match)) {
                                 $status = (int) $match[1];
@@ -317,11 +319,7 @@ final class CurlDownload
                     if (null !== $transfer->failure) {
                         $failure = new RuntimeException($transfer->failure);
                     } elseif (CURLE_OK !== $done['result'] && !$transfer->answered) {
-                        $failure = new RuntimeException(sprintf(
-                            'Unable to download %s%s.',
-                            $url,
-                            HttpProxy::through($url),
-                        ));
+                        $failure = new DownloadFailedException($url, HttpAnswer::from($transfer->headers, $url));
                     } elseif (CURLE_OK !== $done['result']) {
                         $failure = new RuntimeException(null === $transfer->length ? sprintf(
                             'The download of %s was interrupted after %.1f MB.',
@@ -373,11 +371,7 @@ final class CurlDownload
                     }
 
                     if (!$transfer->answered && self::TIMEOUT <= $quiet) {
-                        $failure = new RuntimeException(sprintf(
-                            'Unable to download %s%s.',
-                            $transfer->file['url'],
-                            HttpProxy::through($transfer->file['url']),
-                        ));
+                        $failure = new DownloadFailedException($transfer->file['url'], null);
                     } elseif ($transfer->answered && $stallSeconds <= $quiet) {
                         $failure = new RuntimeException(sprintf(
                             'The download of %s received nothing for %d seconds after %.1f MB.',
