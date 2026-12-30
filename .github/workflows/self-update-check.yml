@@ -1,0 +1,49 @@
+name: Self-update check
+
+# On each platform's runner, an earlier release replaces itself with self-update, which no test can reach: the check
+# downloads it, lets it update to the latest release, and checks the result. It reads only public releases and
+# publishes nothing. A pull request that changes self-update runs it too, but the binaries it updates are released
+# ones: the changed sources replace a binary only from the next release on.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The release to update from; empty for the newest one before the latest
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - .github/scripts/check-self-update.sh
+      - .github/workflows/self-update-check.yml
+      - src/Update/**
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check self-update on ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runners of release.yml.
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - platform: macos-aarch64
+            runner: macos-15
+          - platform: macos-x86_64
+            runner: macos-15-intel
+    env:
+      FROM: ${{ inputs.from }}
+      GH_TOKEN: ${{ github.token }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update an earlier release with self-update
+        run: .github/scripts/check-self-update.sh
