@@ -6,6 +6,8 @@ namespace SKERNEL\Generator\Constants;
 
 /**
  * The Composer autoload mechanism that declared a scan rule.
+ *
+ * @internal
  */
 enum ScanRuleSource: string
 {

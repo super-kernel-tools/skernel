@@ -33,6 +33,8 @@ use function unlink;
  * replaced. A micro runtime reads only the appended PHAR of its own file, so the binary cannot hash itself to compare.
  * The file that a link names is replaced, and a binary that a package manager installed is refused before anything is
  * read from GitHub.
+ *
+ * @internal
  */
 final class SelfUpdater
 {

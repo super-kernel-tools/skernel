@@ -45,6 +45,8 @@ use const PATH_SEPARATOR;
  * the same paths, the day of the PHP release as its time, and the system instead of the machine's name. The build
  * completes the extensions that static-php-cli would otherwise build bare, see ExtensionFeatures, and its objects are
  * kept as a set of parts, see PartsExporter.
+ *
+ * @internal
  */
 final readonly class RuntimeProvider
 {

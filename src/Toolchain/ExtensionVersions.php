@@ -26,6 +26,8 @@ use function sprintf;
  * are published on PECL under the name static-php-cli uses, SKERNEL selects the latest stable release that the
  * installation accepts and has static-php-cli download that instead. Every other extension is only verified after the
  * build. The PECL release lists are cached in the SKERNEL home for a day.
+ *
+ * @internal
  */
 final readonly class ExtensionVersions
 {

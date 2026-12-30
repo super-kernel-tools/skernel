@@ -16,6 +16,8 @@ use function implode;
 /**
  * The PHP extensions that a project's installation requires, by their static-php-cli names, and the versions of them
  * that it accepts.
+ *
+ * @internal
  */
 final readonly class ExtensionRequirements
 {

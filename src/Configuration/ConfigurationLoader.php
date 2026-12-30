@@ -30,6 +30,8 @@ use const JSON_UNESCAPED_SLASHES;
  * file must be valid on its own, and the merged settings must be complete: every declared command has steps, every
  * step runs a command that exists, no command reaches itself, and a hook never reaches the command it belongs to.
  * Relative paths resolve against the project directory; a Composer without a `/` is a name looked up in PATH.
+ *
+ * @internal
  */
 final readonly class ConfigurationLoader
 {
@@ -157,16 +159,11 @@ final readonly class ConfigurationLoader
             'build',
             'package',
         ]);
-        Setting::string($settings['$schema'] ?? null, $file, '$schema');
-        $composer = Setting::string($settings['composer'] ?? null, $file, 'composer');
+        Setting::string($settings, '$schema', $file, '$schema');
+        $composer = Setting::string($settings, 'composer', $file, 'composer');
         $commands = [];
 
-        foreach (Setting::object(
-            $settings['commands'] ?? new stdClass(),
-            $file,
-            'commands',
-            null,
-        ) as $name => $declared) {
+        foreach (Setting::section($settings, 'commands', $file, 'commands', null) as $name => $declared) {
             $command = self::command((string) $name, $declared, $file, $complete);
 
             if (null !== $command) {
@@ -174,11 +171,11 @@ final readonly class ConfigurationLoader
             }
         }
 
-        $build = Setting::object($settings['build'] ?? new stdClass(), $file, 'build', [
+        $build = Setting::section($settings, 'build', $file, 'build', [
             'before',
             'after',
         ]);
-        $package = Setting::object($settings['package'] ?? new stdClass(), $file, 'package', [
+        $package = Setting::section($settings, 'package', $file, 'package', [
             'runtime',
             'output',
             'dev',
@@ -186,28 +183,28 @@ final readonly class ConfigurationLoader
             'before',
             'after',
         ]);
-        $runtime = Setting::string($package['runtime'] ?? null, $file, 'package.runtime');
-        $output = Setting::string($package['output'] ?? null, $file, 'package.output');
+        $runtime = Setting::string($package, 'runtime', $file, 'package.runtime');
+        $output = Setting::string($package, 'output', $file, 'package.output');
         $configuration = new ProjectConfiguration(
-            Setting::version($settings['php'] ?? null, $file, 'php'),
-            Setting::boolean($settings['prebuilt'] ?? null, $file, 'prebuilt') ?? true,
+            Setting::version($settings, 'php', $file, 'php'),
+            Setting::boolean($settings, 'prebuilt', $file, 'prebuilt') ?? true,
             null !== $composer && str_contains($composer, '/')
                 ? AbsolutePath::resolve($composer, $projectDirectory)
                 : $composer,
             $commands,
             new BuildConfiguration(
-                Setting::steps($build['before'] ?? null, $file, 'build.before') ?? [],
-                Setting::steps($build['after'] ?? null, $file, 'build.after') ?? [],
+                Setting::steps($build, 'before', $file, 'build.before') ?? [],
+                Setting::steps($build, 'after', $file, 'build.after') ?? [],
             ),
             new PackageConfiguration(
                 null === $runtime ? null : AbsolutePath::resolve($runtime, $projectDirectory),
                 null === $output ? null : AbsolutePath::resolve($output, $projectDirectory),
-                Setting::boolean($package['dev'] ?? null, $file, 'package.dev') ?? false,
-                Setting::boolean($package['phar'] ?? null, $file, 'package.phar') ?? false,
-                Setting::steps($package['before'] ?? null, $file, 'package.before') ?? [],
-                Setting::steps($package['after'] ?? null, $file, 'package.after') ?? [],
+                Setting::boolean($package, 'dev', $file, 'package.dev') ?? false,
+                Setting::boolean($package, 'phar', $file, 'package.phar') ?? false,
+                Setting::steps($package, 'before', $file, 'package.before') ?? [],
+                Setting::steps($package, 'after', $file, 'package.after') ?? [],
             ),
-            Setting::ini($settings['ini'] ?? null, $file, 'ini'),
+            Setting::ini($settings, 'ini', $file, 'ini'),
         );
 
         if ($complete) {
@@ -244,18 +241,16 @@ final readonly class ConfigurationLoader
             ));
         }
 
+        if (null === $declared) {
+            throw new RuntimeException(sprintf(
+                '%s: "%s" must be a step, such as "run swoole:start", a list of steps, or an object with "steps".',
+                $file,
+                $key,
+            ));
+        }
+
         if (!$declared instanceof stdClass) {
-            $steps = Setting::steps($declared, $file, $key);
-
-            if (null === $steps) {
-                throw new RuntimeException(sprintf(
-                    '%s: "%s" must be a step, such as "run swoole:start", a list of steps, or an object with "steps".',
-                    $file,
-                    $key,
-                ));
-            }
-
-            return new CommandDeclaration($name, $steps);
+            return new CommandDeclaration($name, Setting::stepsOf($declared, $file, $key));
         }
 
         $settings = Setting::object($declared, $file, $key, [
@@ -264,10 +259,10 @@ final readonly class ConfigurationLoader
             'watch',
             'watch-files',
         ]);
-        $steps = Setting::steps($settings['steps'] ?? null, $file, $key . '.steps');
-        $description = Setting::string($settings['description'] ?? null, $file, $key . '.description');
-        $watch = Setting::boolean($settings['watch'] ?? null, $file, $key . '.watch') ?? false;
-        $watchFiles = Setting::list($settings['watch-files'] ?? null, $file, $key . '.watch-files');
+        $steps = Setting::steps($settings, 'steps', $file, $key . '.steps');
+        $description = Setting::string($settings, 'description', $file, $key . '.description');
+        $watch = Setting::boolean($settings, 'watch', $file, $key . '.watch') ?? false;
+        $watchFiles = Setting::list($settings, 'watch-files', $file, $key . '.watch-files');
 
         if (null === $steps) {
             if ($complete) {

@@ -1,6 +1,6 @@
 {
     "name": "super-kernel/skernel",
-    "description": "Toolkit for the SuperKernel framework.",
+    "description": "Command-line project tool for SuperKernel applications.",
     "type": "project",
     "license": "MIT",
     "require": {
@@ -32,6 +32,7 @@
     "require-dev": {
         "composer/composer": "^2.11.4",
         "friendsofphp/php-cs-fixer": "^3.95.27",
+        "justinrainbow/json-schema": "^6.16.0",
         "phpunit/phpunit": "^13.4.5"
     },
     "autoload": {

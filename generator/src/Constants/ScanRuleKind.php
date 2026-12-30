@@ -6,6 +6,8 @@ namespace SKERNEL\Generator\Constants;
 
 /**
  * What a scan rule's package-relative path names.
+ *
+ * @internal
  */
 enum ScanRuleKind: string
 {

@@ -24,6 +24,8 @@ use function trim;
  * a minimum speed gives way to the next, since their speeds differ widely. An archive is accepted only when it matches
  * its pinned SHA-256 digest, so a mirror can neither alter nor replace it. The mirror list is cached in the SKERNEL
  * home for a day, and an older list is used when ziglang.org cannot be reached.
+ *
+ * @internal
  */
 final readonly class ZigMirrors
 {

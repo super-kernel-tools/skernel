@@ -6,6 +6,8 @@ namespace Src\Configuration;
 
 /**
  * The `build` settings of a project's SKERNEL configuration file: the steps that run around every build of the project.
+ *
+ * @internal
  */
 final readonly class BuildConfiguration
 {

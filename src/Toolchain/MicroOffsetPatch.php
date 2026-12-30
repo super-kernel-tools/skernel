@@ -18,6 +18,8 @@ use function sprintf;
  * its own wrapper over it, so that phar, which opens the runtime again whenever it reads after its archive was closed,
  * read the wrong bytes, and a packaged application failed once a coroutine with that hook loaded a class. The patch
  * hands every stream that the plain files wrapper opened to micro, which adds the offset whatever opened it.
+ *
+ * @internal
  */
 final class MicroOffsetPatch
 {

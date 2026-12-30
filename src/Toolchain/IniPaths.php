@@ -15,6 +15,8 @@ use function sprintf;
 
 /**
  * Checks that a built PHP reads no php.ini and scans no directory for one, wherever it runs.
+ *
+ * @internal
  */
 final class IniPaths
 {

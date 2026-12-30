@@ -32,6 +32,7 @@ use function getenv;
 use function glob;
 use function implode;
 use function is_file;
+use function is_link;
 use function json_encode;
 use function microtime;
 use function mkdir;
@@ -40,6 +41,7 @@ use function putenv;
 use function realpath;
 use function str_contains;
 use function substr_count;
+use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
 use function touch;
@@ -199,6 +201,19 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
     }
 
+    public function testCleanLeavesALinkAndWhatItPointsToInPlace(): void
+    {
+        $this->write($this->directory . '/elsewhere/demo', 'package');
+        self::assertTrue(symlink('../elsewhere', $this->project . '/target'));
+
+        self::assertSame([
+            'Left ' . $this->project . '/target, a link, in place.',
+        ], $this->skernel('clean -d ' . escapeshellarg($this->project), $status));
+        self::assertSame(0, $status);
+        self::assertTrue(is_link($this->project . '/target'));
+        self::assertFileExists($this->directory . '/elsewhere/demo');
+    }
+
     public function testColorsTheResultWhenColorsAreForced(): void
     {
         self::assertSame([
@@ -261,6 +276,39 @@ final class ProjectCommandsTest extends TestCase
             '123M 7',
         ], $this->skernel('exec -d ' . escapeshellarg($this->project) . ' tool', $status));
         self::assertSame(0, $status);
+    }
+
+    public function testARelativeHomeIsTheSameHomeForTheProgramsAndStepsThatStartInTheProject(): void
+    {
+        $this->settings([
+            'commands' => [
+                'home' => 'exec tool',
+            ],
+        ]);
+        $this->write(
+            $this->project . '/vendor/bin/tool',
+            "#!/usr/bin/env php\n<?php echo getenv('SKERNEL_HOME'), \"\\n\";\n",
+        );
+
+        foreach ([
+            'exec tool',
+            'home',
+        ] as $arguments) {
+            exec(
+                'cd ' . escapeshellarg($this->directory) . ' && PATH=' . escapeshellarg($this->path())
+                . ' SKERNEL_HOME=home ' . escapeshellarg(PHP_BINARY) . ' '
+                . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php') . ' -d project ' . $arguments
+                . ' 2>/dev/null',
+                $output,
+                $status,
+            );
+
+            self::assertSame([
+                $this->directory . '/home',
+            ], $output, $arguments);
+            self::assertSame(0, $status, $arguments);
+            $output = [];
+        }
     }
 
     public function testRunCompletionNeverStartsTheApplication(): void
@@ -526,6 +574,90 @@ final class ProjectCommandsTest extends TestCase
         self::assertSame(0, $status);
         self::assertMatchesRegularExpression('/Project commands:\n  lint +Check the code style\n/', $output);
         self::assertStringNotContainsString('test         Run build', $output);
+    }
+
+    public function testHelpAndListingsShowADeclaredDescriptionAsItIsWritten(): void
+    {
+        $description = 'Greet <fg=bogus>x</> and <error>hi</error>';
+        $this->settings([
+            'commands' => [
+                'greet' => [
+                    'steps'       => 'exec tool',
+                    'description' => $description,
+                ],
+            ],
+        ]);
+        $project = ' -d ' . escapeshellarg($this->project);
+
+        $help = $this->skernel('greet --help --no-ansi' . $project, $status);
+        self::assertSame(0, $status);
+        self::assertSame([
+            'Description:',
+            '  ' . $description,
+        ], [
+            $help[0],
+            $help[1],
+        ]);
+
+        foreach ([
+            'list --no-ansi',
+            'list --format=md',
+            'help greet --format=md',
+        ] as $arguments) {
+            self::assertStringContainsString(
+                $description,
+                implode("\n", $this->skernel($arguments . $project, $status)),
+                $arguments,
+            );
+            self::assertSame(0, $status, $arguments);
+        }
+
+        // Machine formats carry a description as console markup, which is how SKERNEL keeps it from being styled.
+        self::assertStringContainsString(
+            (string) json_encode('Greet \\<fg=bogus\\>x\\</\\> and \\<error\\>hi\\</error\\>'),
+            implode("\n", $this->skernel('list --format=json' . $project, $status)),
+        );
+    }
+
+    public function testListNamesAnUnreadableConfigurationOnStderrAndListsWhatItCan(): void
+    {
+        $listing = [];
+
+        foreach ([
+            '',
+            ' --format=json',
+            ' --raw',
+        ] as $format) {
+            $listing[$format] = $this->skernel(
+                'list --no-ansi' . $format . ' -d ' . escapeshellarg($this->project),
+                $status,
+            );
+            self::assertSame(0, $status);
+        }
+
+        $this->settings([
+            'commands' => [
+                'Foo' => 'run',
+            ],
+        ]);
+        $reason = 'The project\'s commands are not listed: skernel.json: "commands.Foo" must be named with lowercase'
+            . ' letters and digits, joined by -, _, or :, such as format:check.';
+
+        foreach ($listing as $format => $expected) {
+            $arguments = 'list --no-ansi' . $format . ' -d ' . escapeshellarg($this->project);
+
+            self::assertSame($expected, $this->skernel($arguments, $status), $format);
+            self::assertSame(0, $status);
+            self::assertSame(
+                $reason,
+                (string) preg_replace(
+                    '/\s+/',
+                    ' ',
+                    implode(' ', $this->skernel($arguments, $status, '2>&1 >/dev/null')),
+                ),
+                $format,
+            );
+        }
     }
 
     public function testExecRunsAProgramOfTheBinDirectoryOnTheManagedPhp(): void

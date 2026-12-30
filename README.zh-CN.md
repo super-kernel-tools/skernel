@@ -125,7 +125,7 @@ Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
 
 连续三秒没有收到数据时，进度条不再显示速度，而是显示已有多久没有数据。纯文本输出则每十秒写一行同样的信息，因此很快完成的下载不会多出内容。按 Ctrl+C 会停止下载，不会留下未完成的文件。
 
-命令不存在、选项不存在这类用法错误，会在 STDERR 上打印一条简短的提示；如果是某个命令的输入有误，后面还会打印该命令的用法，例如 `skernel new [--composer COMPOSER] [--] <directory>`。退出码为 1。加上 `-v` 时还会显示异常类名和堆栈。
+选项不存在、找不到项目这类失败，会在 STDERR 上打印一条简短的提示，后面跟着正在运行的命令的用法，例如 `skernel new [--composer COMPOSER] [--] <directory>`，退出码为 1；命令不存在时只打印提示。加上 `-v` 时还会显示异常类名和堆栈。
 
 SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `exec` 的程序）时，Ctrl+C 和 SIGTERM 会先停止该程序：先发送 SIGTERM，10 秒后发送 SIGKILL，因此 SKERNEL 启动的程序都不会继续运行。随后 SKERNEL 以 128 加信号编号的退出码退出（Ctrl+C 之后为 130），且不报告错误。`run`、`start`、`test` 以及项目声明的命令以同样的方式停止它们的应用或步骤，并以其退出码退出。
 
@@ -189,13 +189,13 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 | `package.phar` | `package` | `false` |
 | `package.before`、`package.after` | `package` | 无 |
 
-两个文件都没有写出的设置，以及没有这两个文件的项目的所有设置，都取默认值。相对路径相对于项目根目录解析；不含 `/` 的 `composer` 值是在 `PATH` 中查找的名称。每个文件本身都必须有效，合在一起时还必须为每个命令声明步骤。出现未知的键、类型不对的值或无法运行的步骤时，命令会停止，并给出包含文件名和键名的提示；原先的 `run` 设置会得到一条提示，说明监视功能移到了哪里。[`skernel.schema.json`](skernel.schema.json) 为支持 JSON Schema 的编辑器描述了这两个文件。
+两个文件都没有写出的设置，以及没有这两个文件的项目的所有设置，都取默认值。相对路径相对于项目根目录解析；不含 `/` 的 `composer` 值是在 `PATH` 中查找的名称。每个文件本身都必须有效，合在一起时还必须为每个命令声明步骤。出现未知的键、类型不对的值（包括 `null`）或无法运行的步骤时，命令会停止，并给出包含文件名和键名的提示；原先的 `run` 设置会得到一条提示，说明监视功能移到了哪里。[`skernel.schema.json`](skernel.schema.json) 为支持 JSON Schema 的编辑器分别描述每个文件，所以它接受不含 `steps` 的命令对象，例如上面的本地文件；两个文件合在一起是否为每个命令声明了步骤，由 SKERNEL 检查。
 
 ## 项目命令
 
-项目在配置文件的 `commands` 中声明自己的命令。每个命令以 `skernel <name>` 运行，作用于当前目录的项目或 `-d`/`--working-dir` 指定的项目，`skernel list` 会在 `Project commands` 下列出它。`start` 和 `test` 是 SKERNEL 自己的命令，项目以同样的方式声明它们的步骤，见 [start 和 test](#start-和-test)。
+项目在配置文件的 `commands` 中声明自己的命令。每个命令以 `skernel <name>` 运行，作用于当前目录的项目或 `-d`/`--working-dir` 指定的项目，`skernel list` 会在 `Project commands` 下列出它。无法读取配置文件时，`list` 照常列出 SKERNEL 自己的命令，在 STDERR 上用一行说明原因，退出码为 0；运行项目命令时会打印原因。`start` 和 `test` 是 SKERNEL 自己的命令，项目以同样的方式声明它们的步骤，见 [start 和 test](#start-和-test)。
 
-命令可以是一个步骤、一个步骤列表，或一个包含 `steps` 和以下设置的对象：`description` 是 `list` 显示的说明，默认是一行列出其步骤的文字；`watch` 表示项目变化时是否从头再来，默认为 `false`；`watch-files` 是它监视的文件的模式。
+命令可以是一个步骤、一个步骤列表，或一个包含 `steps` 和以下设置的对象：`description` 是 `list` 和该命令的帮助按原样显示的说明，默认是一行列出其步骤的文字；`watch` 表示项目变化时是否从头再来，默认为 `false`；`watch-files` 是它监视的文件的模式。
 
 ```json
 {
@@ -208,7 +208,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 }
 ```
 
-步骤是一条 SKERNEL 命令，写法与在命令行上跟在 `skernel` 之后的词相同，并以 SKERNEL 的身份在项目目录中运行：`build`、`clean`、`composer`、`exec`、`package`、`php`、`run`、`start`、`test`，或项目声明的命令。步骤是以空格分隔的一串词；某个词含有空格时，写成词的列表。整个过程不经过 shell，所以步骤中没有管道、变量或引号，它运行的每个程序都由 SKERNEL 管理：`run` 运行应用，`composer` 运行 Composer，`exec` 运行项目依赖中的 PHP 程序，`php` 运行受管 PHP 本身。项目自己的逻辑应当写成应用的控制台命令，由 `run` 步骤启动。步骤只作用于自己的项目，不能用 `-d` 或 `--working-dir` 指定其他目录；给应用或其他程序的选项放在 `--` 之后，与命令行上一样。
+步骤是一条 SKERNEL 命令，写法与在命令行上跟在 `skernel` 之后的词相同，并以 SKERNEL 的身份在项目目录中运行：`build`、`clean`、`composer`、`exec`、`package`、`php`、`run`、`start`、`test`，或项目声明的命令。步骤是以空格分隔的一串词；某个词含有空格时，写成词的列表，在步骤列表中就是列表里的列表，如上面的 `greet`；步骤列表中不以命令名开头的字符串会得到一条说明这一点的提示。整个过程不经过 shell，所以步骤中没有管道、变量或引号，不过命令的帮助会按 shell 的读法显示每个步骤，含有空格或 shell 字符的词加上引号；它运行的每个程序都由 SKERNEL 管理：`run` 运行应用，`composer` 运行 Composer，`exec` 运行项目依赖中的 PHP 程序，`php` 运行受管 PHP 本身。项目自己的逻辑应当写成应用的控制台命令，由 `run` 步骤启动。步骤只作用于自己的项目，不能用 `-d` 或 `--working-dir` 指定其他目录；给应用或其他程序的选项放在 `--` 之后，与命令行上一样。
 
 命令名由小写字母和数字组成，用 `-`、`_` 或 `:` 连接，例如 `format:check`。SKERNEL 其他命令的名称不能声明，SKERNEL 留作后用的 `deploy` 和 `install` 也不能声明。
 
@@ -318,7 +318,7 @@ Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirro
 
 镜像与 Releases 的布局相同：仓库的每个发布标签对应一个目录，里面是该发布的全部文件，例如 `<address>/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json` 和 `<address>/zig-0.17.1/`；地址末尾缺少斜杠时，SKERNEL 会自动补上。镜像的内容取自仓库的 Releases，例如在镜像目录中运行 `gh release download php-8.4.29-bcc2e7643de92f12 -R super-kernel-tools/parts -D php-8.4.29-bcc2e7643de92f12`。只接受 `https://` 地址；变量为空时表示仓库本身，其他任何值都会让命令以 `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.` 结束。请像信任零件仓库那样信任镜像：SKERNEL 依据镜像索引中的摘要校验零件，篡改了索引的镜像也就能篡改零件。Zig 仍然按固定的摘要校验。
 
-SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中：
+SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中；相对路径相对于 SKERNEL 启动时所在的目录，SKERNEL 启动的步骤和程序得到的是这个目录的绝对路径：
 
 ```text
 ~/.skernel/
@@ -442,7 +442,7 @@ skernel test [-d|--working-dir=<dir>] [--] [<arguments>...]
 skernel clean [-d|--working-dir=<dir>]
 ```
 
-`clean` 删除项目的 `target/` 目录和 `<vendor>/.cache` 构建产物，并说明删除了什么。通过 `package.output` 设置写到其他位置的包不会被删除。项目的依赖不必已安装。
+`clean` 删除项目的 `target/` 目录和 `<vendor>/.cache` 构建产物，并说明删除了什么。通过 `package.output` 设置写到其他位置的包不会被删除；两个目录中任一个的位置上是链接时，链接及其指向的内容也都保留，`clean` 会说明它保留了该链接。项目的依赖不必已安装。
 
 ### self-update
 
@@ -476,7 +476,7 @@ skernel build [-d|--working-dir=<dir>]
 
 项目的 `build.before` 步骤在 Composer 重新生成 autoloader 之前运行，`build.after` 步骤在写出构建产物之后运行，见[项目命令](#项目命令)；步骤失败会停止构建。
 
-构建在受管 PHP CLI 的两个单独进程中运行，所以 SKERNEL 自己从不加载项目的代码。第一个进程加载项目自己的 autoloader，确认已安装的 `super-kernel/metadata` 使用本 SKERNEL 生成的构建协议，为每个已安装的包建立类映射，收集声明了注解的类的注解，再通过项目自己的 `super-kernel/metadata` 和 `super-kernel/annotator` 发布这些记录。无法加载的类，或注解无法创建的类，会被跳过，即使加载它时进程因致命错误而结束也是如此。第二个进程从这些记录引导出容器；项目同时具备该事件和事件分发器时，再通过项目的 PSR-14 事件分发器发布 `ApplicationBuild`。整个过程不解析也不运行应用。
+构建在受管 PHP CLI 的两个单独进程中运行，所以 SKERNEL 自己从不加载项目的代码。第一个进程加载项目自己的 autoloader，确认已安装的 `super-kernel/metadata` 使用本 SKERNEL 生成的构建协议，为每个已安装的包建立类映射，收集声明了注解的类的注解，再通过项目自己的 `super-kernel/metadata` 和 `super-kernel/annotator` 发布这些记录。无法加载的类，或注解无法创建的类，会被跳过，即使加载它时进程因致命错误而结束也是如此。第二个进程从这些记录引导出容器，让 DI 创建它的定义器，由它们检查项目的声明；项目同时具备该事件和事件分发器时，再通过项目的 PSR-14 事件分发器发布 `ApplicationBuild`。整个过程不解析也不运行应用。DI 或某个组件拒绝的声明，例如两个类为同一个类声明的 `#[Provider]` 或 `#[FactoryProvider]`，或两个方法声明的 `#[Provision]`，会让构建停止，STDERR 上的第一行写明这两处声明，后面跟着由它引起的错误。
 
 步骤、Composer 和这些进程写出的所有内容都转到 STDERR，之后列出项目自己被跳过的类，每行一个，按类排序：
 
@@ -494,7 +494,7 @@ SKERNEL skipped 2 classes whose attributes could not be collected:
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-项目的 `super-kernel/metadata` 使用其他构建协议时，构建会在写入任何内容之前停止，并说明该升级哪一方：SKERNEL（例如用 `skernel self-update`），或项目的 SuperKernel 包。没有 `super-kernel/metadata` 的项目早于由 SKERNEL 生成产物的做法，需要 SuperKernel 1.0.0-alpha.2 或更高版本。出现这种情况，或项目或依赖不存在、配置文件无效、无法提供受管 PHP 或 Composer、Composer 重新生成 autoloader 失败、步骤失败、构建失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+项目的 `super-kernel/metadata` 使用其他构建协议时，构建会在写入任何内容之前停止，并说明该升级哪一方：SKERNEL（例如用 `skernel self-update`），或项目的 SuperKernel 包。没有 `super-kernel/metadata` 的项目早于由 SKERNEL 生成产物的做法，需要 SuperKernel 1.0.0-alpha.2 或更高版本。出现这种情况，或项目或依赖不存在、配置文件无效、无法提供受管 PHP 或 Composer、Composer 重新生成 autoloader 失败、步骤失败、声明被拒绝、构建失败时，会在 STDERR 上打印一条简短的提示，退出码为 1。
 
 ### package
 
@@ -536,7 +536,7 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 从源码运行
 
-要开发 SKERNEL 本身，请从本仓库的克隆中运行它。每次从源码启动时，SKERNEL 都会像 `build` 为项目所做的那样（但不使用 Composer），先在自己的 `vendor/.cache` 中生成自己的构建产物，所以对 SKERNEL 源码的修改在下次启动时生效；同一个克隆的两次启动在其中一次生成期间会互相等待。SKERNEL 自己的 autoloader 是权威类映射，所以给 SKERNEL 新增类之后，请运行 `composer dump-autoload`。SKERNEL 可以在任意目录中启动，处理当前目录中的项目，或 `-d` 指定的目录中的项目：
+要开发 SKERNEL 本身，请从本仓库的克隆中运行它。每次从源码启动时，SKERNEL 都会像 `build` 为项目所做的那样（但不使用 Composer），先在自己的 `vendor/.cache` 中生成自己的构建产物，所以对 SKERNEL 源码的修改在下次启动时生效；同一个克隆的两次启动在其中一次生成期间会互相等待。SKERNEL 的每个类都是内部的，标有 `@internal`：SKERNEL 是工具而不是库，它的类都不是供其他代码使用的契约。SKERNEL 可以在任意目录中启动，处理当前目录中的项目，或 `-d` 指定的目录中的项目：
 
 ```bash
 git clone https://github.com/super-kernel-tools/skernel.git

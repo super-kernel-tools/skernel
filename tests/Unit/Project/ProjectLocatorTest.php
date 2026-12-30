@@ -102,7 +102,10 @@ final class ProjectLocatorTest extends TestCase
     public function testRejectsADirectoryWithoutComposerJson(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessageIs('No composer.json found in ' . $this->workspace . '.');
+        $this->expectExceptionMessageIs(
+            'No composer.json found in ' . $this->workspace
+            . '; run SKERNEL in a project directory, name one with -d, or create one with skernel new.',
+        );
 
         new ProjectLocator()->locate($this->workspace);
     }
@@ -123,7 +126,8 @@ final class ProjectLocatorTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageIs(
-            'The project in ' . $this->workspace . ' has no installed dependencies; run composer install first.',
+            'The project in ' . $this->workspace
+            . ' has no installed dependencies; run skernel composer install first.',
         );
 
         new ProjectLocator()->locate($this->workspace);

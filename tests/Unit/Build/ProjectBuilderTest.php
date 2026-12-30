@@ -53,6 +53,10 @@ final class ProjectBuilderTest extends TestCase
 
                         public function get(string $id): object
                         {
+                            if ('SuperKernel\Di\Contract\DefinitionFactoryInterface' === $id) {
+                                return \definitionFactory();
+                            }
+
                             return new class() {
                                 public function dispatch(object $event): object
                                 {
@@ -67,6 +71,44 @@ final class ProjectBuilderTest extends TestCase
             }
         }
 
+        PHP;
+
+    /** DI's definition factory, whose first lookup creates the definers that check the project's declarations */
+    private const string DI = <<<'PHP'
+        namespace SuperKernel\Di\Contract {
+            interface DefinitionFactoryInterface
+            {
+            }
+        }
+
+        namespace {
+            function definitionFactory(): SuperKernel\Di\Contract\DefinitionFactoryInterface
+            {
+                return new class() implements SuperKernel\Di\Contract\DefinitionFactoryInterface {
+                    public function get(string $id): ?object
+                    {
+                        %s
+                    }
+                };
+            }
+        }
+
+        PHP;
+
+    /** A lookup that fails as DI's does when two classes declare a provider for the same class */
+    private const string DUPLICATE = <<<'PHP'
+        throw new RuntimeException(
+            'Unable to obtain a definition for container entry "' . $id . '".',
+            0,
+            new InvalidArgumentException(
+                'Unable to create annotated definer SuperKernel\Di\Definer\ProviderDefiner with the available'
+                . ' bootstrap dependencies.',
+                0,
+                new InvalidArgumentException(
+                    'Provider App\Clock is declared by both App\ClockProvider and App\OtherClockProvider.',
+                ),
+            ),
+        );
         PHP;
 
     private const string EVENT = <<<'PHP'
@@ -184,6 +226,44 @@ final class ProjectBuilderTest extends TestCase
 
         self::assertSame("container\ndispatched SuperKernel\\Event\\ApplicationBuild\n", $output->fetch());
         self::assertStringEqualsFile($project->vendorDirectory . '/.cache/build.json', '1.2.3');
+    }
+
+    public function testLooksUpTheDispatcherThroughDiBeforePublishingTheBuildEvent(): void
+    {
+        $output = new BufferedOutput();
+        $this->builder()->build($this->project(true, true, di: 'echo "definition of ", $id, "\\n"; return null;'), [
+            PHP_BINARY,
+        ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
+
+        self::assertSame(
+            "container\ndefinition of Psr\\EventDispatcher\\EventDispatcherInterface\n"
+            . "dispatched SuperKernel\\Event\\ApplicationBuild\n",
+            $output->fetch(),
+        );
+    }
+
+    public function testFailsWithTheDeclarationsFirstWhenDiRejectsTheProjectsDeclarations(): void
+    {
+        $project = $this->project(true, true, di: self::DUPLICATE);
+        $output = new BufferedOutput();
+
+        try {
+            $this->builder()->build($project, [
+                PHP_BINARY,
+            ], $this->command(), new BuildConfiguration(), '1.0.0', $output);
+            self::fail('Built a project that declares a provider twice.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('The project build failed with exit status 1.', $exception->getMessage());
+        }
+
+        self::assertSame(
+            "container\n"
+            . "Provider App\\Clock is declared by both App\\ClockProvider and App\\OtherClockProvider.\n"
+            . 'Unable to create annotated definer SuperKernel\\Di\\Definer\\ProviderDefiner with the available'
+            . " bootstrap dependencies.\n"
+            . "Unable to obtain a definition for container entry \"Psr\\EventDispatcher\\EventDispatcherInterface\".\n",
+            $output->fetch(),
+        );
     }
 
     public function testStampsDevWhenTheRunningSkernelHasNoVersion(): void
@@ -447,13 +527,16 @@ final class ProjectBuilderTest extends TestCase
      * Writes a temporary project named acme/app, whose autoloader declares a recording container in place of
      * SuperKernel's and maps `App\` to `src/`, or with an authoritative class map loads only the classes that the
      * stand-in Composer mapped.
+     *
+     * @param string|null $di The body of DI's definition lookup, or null for a project without DI
      */
     private function project(
-        bool $event,
-        bool $dispatcher,
-        bool $metadata = true,
-        bool $authoritative = false,
-        bool $dev = false,
+        bool    $event,
+        bool    $dispatcher,
+        bool    $metadata = true,
+        bool    $authoritative = false,
+        bool    $dev = false,
+        ?string $di = null,
     ): Project
     {
         self::assertTrue(mkdir($this->project . '/src', 0o700, true));
@@ -470,6 +553,7 @@ final class ProjectBuilderTest extends TestCase
             ]),
         ));
         $autoload = "<?php\n\n" . sprintf(self::CONTAINER, var_export($dispatcher, true)) . ($event ? self::EVENT : '')
+            . (null === $di ? '' : sprintf(self::DI, $di))
             . ($authoritative ? self::AUTHORITATIVE_LOADER : sprintf(self::LOADER, var_export($metadata, true)));
         self::assertNotFalse(file_put_contents($this->project . '/vendor/autoload.php', $autoload));
 

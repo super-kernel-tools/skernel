@@ -24,6 +24,8 @@ use function sprintf;
  * autoload rules follow the installation that `<vendor>/composer/installed.json` records, so that a project installed
  * without development dependencies does not get them back. Composer runs in its own process, as do the project's
  * scripts that it runs.
+ *
+ * @internal
  */
 final class ComposerAutoloader
 {

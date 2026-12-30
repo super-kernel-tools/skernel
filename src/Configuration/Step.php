@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace Src\Configuration;
 
+use function array_map;
+use function escapeshellarg;
 use function implode;
 use function in_array;
+use function preg_match;
 
 /**
  * A step of a declared command or of a hook: an SKERNEL command with its words, as they are typed after `skernel` in
  * the project directory.
+ *
+ * @internal
  */
 final readonly class Step
 {
+    /** A word that a shell reads as it is written */
+    private const string PLAIN = '~^[\w@%+=:,./-]+$~';
+
     /** @param non-empty-list<non-empty-string> $words The command's name, followed by its arguments and options */
     public function __construct(public array $words)
     {
@@ -45,9 +53,12 @@ final readonly class Step
         ]);
     }
 
-    /** The step as it is typed, for messages */
+    /** The step as it is typed in a shell, for messages: each word that holds a space or a shell character is quoted */
     public function __toString(): string
     {
-        return implode(' ', $this->words);
+        return implode(' ', array_map(
+            static fn(string $word): string => 1 === preg_match(self::PLAIN, $word) ? $word : escapeshellarg($word),
+            $this->words,
+        ));
     }
 }

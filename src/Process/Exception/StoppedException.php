@@ -14,6 +14,8 @@ use function sprintf;
  *
  * A stop is not an error: the exception is none of the Console exceptions that SKERNEL reports or falls back on, so
  * nothing on the way out takes it for a failure to work around.
+ *
+ * @internal
  */
 final class StoppedException extends RuntimeException
 {

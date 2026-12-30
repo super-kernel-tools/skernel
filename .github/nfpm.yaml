@@ -10,7 +10,7 @@ version: ${SKERNEL_PACKAGE_VERSION}
 section: devel
 priority: optional
 maintainer: SuperKernel <78034820+wheakerd@users.noreply.github.com>
-description: Toolkit for the SuperKernel framework.
+description: Command-line project tool for SuperKernel applications.
 vendor: SuperKernel
 homepage: https://github.com/super-kernel-tools/skernel
 license: MIT

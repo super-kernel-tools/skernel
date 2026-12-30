@@ -25,6 +25,8 @@ use function unlink;
 
 /**
  * Runs the generator in the project's own PHP process, so that SKERNEL never loads the project's code.
+ *
+ * @internal
  */
 final readonly class MetadataGenerator
 {

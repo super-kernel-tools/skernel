@@ -27,6 +27,8 @@ use function substr;
  *
  * VCS metadata is skipped at every depth, the root's `.env` and `.env.*` files are skipped because they usually hold
  * machine-local secrets, and so is everything below the excluded paths.
+ *
+ * @internal
  */
 final class ProjectCopier
 {

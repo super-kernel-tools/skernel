@@ -35,6 +35,8 @@ use function sprintf;
  *
  * On an interactive console Composer runs on the terminal, so that the skeleton can ask whether to add a bootstrap
  * entry; otherwise Composer runs without interaction and the skeleton takes its default, no entry.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'new', description: 'Create a project from the SuperKernel skeleton')]
 final class NewCommand extends Command
@@ -56,10 +58,10 @@ final class NewCommand extends Command
 
               <info>skernel new my-app</info>
 
-            The directory is relative to the current one and must be new or empty. The
-            machine needs no PHP or Composer: SKERNEL uses the first working Composer 2 on
-            PHP 8.4 or later it finds, or else its own. To choose the Composer binary
-            yourself:
+            The directory is relative to the current directory, or to the one that
+            <info>-d</info> names, and must be new or empty. The machine needs no PHP or
+            Composer: SKERNEL uses the first working Composer 2 on PHP 8.4 or later it
+            finds, or else its own. To choose the Composer binary yourself:
 
               <info>skernel new my-app --composer=/usr/local/bin/composer</info>
 
@@ -67,10 +69,12 @@ final class NewCommand extends Command
             started with SKERNEL needs none, because SKERNEL writes its entry itself; with
             <info>--no-interaction</info> the answer is no.
 
-            Then build the project and start its server:
+            Then start the project. As the skeleton declares <info>start</info>, it builds
+            the project, starts its server, and starts over whenever a watched file
+            changes:
 
               <info>cd my-app</info>
-              <info>skernel run swoole:start</info>
+              <info>skernel start</info>
             HELP);
         $this->addArgument('directory', InputArgument::REQUIRED, 'The directory of the new project');
         $this->addOption(

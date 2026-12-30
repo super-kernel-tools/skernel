@@ -65,6 +65,8 @@ use const JSON_UNESCAPED_SLASHES;
  * of the groups that the link reads and that the set of this machine lacks are downloaded; each has to have the size
  * and the digest that the index names, and each file that it unpacks the digest of the index, before it joins the set.
  * The set is named as a build names its own, so a later runtime of its extensions links without the network.
+ *
+ * @internal
  */
 final readonly class PartsStore
 {

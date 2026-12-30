@@ -15,6 +15,8 @@ use const JSON_THROW_ON_ERROR;
 
 /**
  * Decodes a project's JSON file into PHP arrays, or objects on request, and scalars.
+ *
+ * @internal
  */
 final class JsonFile
 {

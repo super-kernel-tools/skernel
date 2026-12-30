@@ -19,6 +19,8 @@ use function sprintf;
 
 /**
  * Replaces a standalone SKERNEL with the binary of the latest GitHub Release.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'self-update', description: 'Replace SKERNEL with the binary of the latest GitHub Release')]
 final class SelfUpdateCommand extends Command

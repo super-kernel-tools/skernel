@@ -24,7 +24,11 @@ use function var_export;
  * since the project's dependencies were installed. The first PHP process then generates the package and annotation
  * records. The second bootstraps the project's container from them, without any class the first loaded, and publishes
  * `SuperKernel\Event\ApplicationBuild` so that components write the artifacts they prepare at build time, such as AOP
- * proxies. Projects without that event or a PSR-14 dispatcher have no listener for it, so the event is skipped.
+ * proxies. Projects without that event or a PSR-14 dispatcher have no listener for it, so the event is skipped. Before
+ * that, it has DI create its definers, which check the project's declarations, so that a declaration that DI or a
+ * component rejects, such as a provider that two classes declare, fails the build with the declarations named first.
+ *
+ * @internal
  */
 final readonly class ProjectBuilder
 {
@@ -36,6 +40,26 @@ final readonly class ProjectBuilder
         require %s;
 
         $container = SuperKernel\Context\ApplicationContext::getContainer();
+
+        // DI checks the project's declarations, such as a provider that two classes declare, when it first creates its
+        // definers, which a lookup does; has() would only answer false. The causes are written innermost first, so
+        // that the first line names the declarations.
+        if (interface_exists(SuperKernel\Di\Contract\DefinitionFactoryInterface::class)) {
+            try {
+                $container->get(SuperKernel\Di\Contract\DefinitionFactoryInterface::class)
+                    ->get(Psr\EventDispatcher\EventDispatcherInterface::class);
+            } catch (Throwable $throwable) {
+                $causes = [];
+
+                for ($cause = $throwable; null !== $cause; $cause = $cause->getPrevious()) {
+                    array_unshift($causes, $cause->getMessage());
+                }
+
+                fwrite(STDERR, implode(PHP_EOL, $causes) . PHP_EOL);
+
+                exit(1);
+            }
+        }
 
         if (
             class_exists(SuperKernel\Event\ApplicationBuild::class)

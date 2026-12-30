@@ -13,6 +13,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Prints Symfony Console's completion script for a shell, and explains how to install it for SKERNEL.
+ *
+ * @internal
  */
 final class CompletionCommand extends Command
 {

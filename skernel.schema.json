@@ -46,7 +46,7 @@
                 "oneOf": [
                     {
                         "type": "string",
-                        "pattern": "^[^\\u0000\\r\\n]*$"
+                        "pattern": "^[^\\x00\\r\\n]*$"
                     },
                     {
                         "type": "integer"
@@ -201,7 +201,7 @@
             ]
         },
         "command": {
-            "description": "A declared command: its steps, or an object with its steps and settings.",
+            "description": "A declared command: its steps, or an object with its steps and settings. Each file is described alone: an object may leave out the steps when the other file declares them in an object for the same command, and SKERNEL requires steps of the merged files.",
             "oneOf": [
                 {
                     "$ref": "#/$defs/steps"
@@ -209,9 +209,6 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                        "steps"
-                    ],
                     "properties": {
                         "steps": {
                             "$ref": "#/$defs/steps"

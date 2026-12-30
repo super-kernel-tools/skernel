@@ -24,6 +24,8 @@ use const SIGTERM;
  *
  * While a process runs, SIGINT and SIGTERM stop it first, with SIGTERM and then SIGKILL after a grace period, and then
  * end the wait with a {@see StoppedException}; the handlers that were installed before return afterwards.
+ *
+ * @internal
  */
 final class ProcessRunner
 {

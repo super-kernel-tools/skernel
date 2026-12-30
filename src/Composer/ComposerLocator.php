@@ -27,6 +27,8 @@ use function version_compare;
  *
  * Composer runs a project's scripts, such as the installer of the skeleton, with its own PHP, and SuperKernel supports
  * no PHP before 8.4, so a Composer that reports an older PHP, or none, is passed over.
+ *
+ * @internal
  */
 final readonly class ComposerLocator
 {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Src\Tests\Unit\Configuration;
 
+use JsonException;
+use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Src\Configuration\BuildConfiguration;
@@ -16,20 +18,25 @@ use Src\Configuration\Setting;
 use Src\Configuration\Step;
 use Symfony\Component\Console\Exception\RuntimeException;
 
+use function array_column;
 use function array_keys;
+use function array_map;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
 use function json_decode;
 use function mkdir;
+use function preg_match_all;
 use function rmdir;
+use function sprintf;
 use function sys_get_temp_dir;
 use function tempnam;
 use function trim;
 use function unlink;
 
 use const GLOB_BRACE;
+use const JSON_THROW_ON_ERROR;
 
 final class ConfigurationLoaderTest extends TestCase
 {
@@ -339,6 +346,50 @@ final class ConfigurationLoaderTest extends TestCase
                 '{"ini": {"precision": null}}',
                 'skernel.json: "ini.precision" must be a string on one line, an integer, or true or false.',
             ],
+            'PHP settings without a value' => [
+                '{"ini": null}',
+                'skernel.json: "ini" must be an object.',
+            ],
+            'php without a value' => [
+                '{"php": null}',
+                'skernel.json: "php" must be a PHP version such as 8.4 or 8.4.27.',
+            ],
+            'prebuilt without a value' => [
+                '{"prebuilt": null}',
+                'skernel.json: "prebuilt" must be true or false.',
+            ],
+            'composer without a value' => [
+                '{"composer": null}',
+                'skernel.json: "composer" must be a non-empty string.',
+            ],
+            'package without a value' => [
+                '{"package": null}',
+                'skernel.json: "package" must be an object.',
+            ],
+            'a package setting without a value' => [
+                '{"package": {"output": null}}',
+                'skernel.json: "package.output" must be a non-empty string.',
+            ],
+            'a step around the build without a value' => [
+                '{"build": {"before": null}}',
+                'skernel.json: "build.before" must be a step, such as "run swoole:start", or a list of steps.',
+            ],
+            'steps without a value' => [
+                '{"commands": {"lint": {"steps": null}}}',
+                'skernel.json: "commands.lint.steps" must be a step, such as "run swoole:start", or a list of steps.',
+            ],
+            'a description without a value' => [
+                '{"commands": {"lint": {"steps": "exec x", "description": null}}}',
+                'skernel.json: "commands.lint.description" must be a non-empty string.',
+            ],
+            'watch without a value' => [
+                '{"commands": {"lint": {"steps": "exec x", "watch": null}}}',
+                'skernel.json: "commands.lint.watch" must be true or false.',
+            ],
+            'watched files without a value' => [
+                '{"commands": {"lint": {"steps": "exec x", "watch-files": null}}}',
+                'skernel.json: "commands.lint.watch-files" must be a non-empty list of non-empty strings.',
+            ],
             'unknown package' => [
                 '{"package": {"target": "dist"}}',
                 'skernel.json: unknown setting "package.target".',
@@ -421,6 +472,17 @@ final class ConfigurationLoaderTest extends TestCase
                 '{"commands": {"lint": "--verbose exec phpunit"}}',
                 'skernel.json: "commands.lint" must start with the name of an SKERNEL command, such as run or exec.',
             ],
+            'flat list of words' => [
+                '{"commands": {"greet": ["run", "app:greet", "Ada Lovelace"]}}',
+                'skernel.json: "commands.greet[2]" must start with the name of an SKERNEL command, such as run or'
+                . ' exec; a list holds steps; write one step with a word that holds a space as a list inside the list,'
+                . ' such as [["run", "app:greet", "Ada Lovelace"]].',
+            ],
+            'list of words starting with an option' => [
+                '{"commands": {"lint": [["--verbose", "exec", "phpunit"]]}}',
+                'skernel.json: "commands.lint[0]" must start with the name of an SKERNEL command, such as run or'
+                . ' exec.',
+            ],
             'step naming another directory' => [
                 '{"commands": {"lint": ["build", "run -d ../other app:import"]}}',
                 'skernel.json: "commands.lint[1]" runs in the project and cannot name another directory with -d or'
@@ -470,11 +532,13 @@ final class ConfigurationLoaderTest extends TestCase
             ],
             'build step building' => [
                 '{"build": {"before": "run app:prepare"}}',
-                'skernel.json: "build.before" reaches run; a step around the build cannot build the project.',
+                'skernel.json: "build.before" reaches run; a step around the build cannot build, package, or run'
+                . ' the project.',
             ],
             'build step building indirectly' => [
                 '{"commands": {"test": ["build", "exec phpunit"]}, "build": {"after": "test"}}',
-                'skernel.json: "build.after" reaches test -> build; a step around the build cannot build the project.',
+                'skernel.json: "build.after" reaches test -> build; a step around the build cannot build, package,'
+                . ' or run the project.',
             ],
             'package step packaging' => [
                 '{"commands": {"release": ["test", "package"], "test": "exec phpunit"},'
@@ -508,7 +572,7 @@ final class ConfigurationLoaderTest extends TestCase
 
     public function testTheSchemaDescribesExactlyTheAcceptedSettings(): void
     {
-        $schema = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/skernel.schema.json'), true);
+        $schema = json_decode((string) file_get_contents(self::path('skernel.schema.json')), true);
 
         self::assertIsArray($schema);
         self::assertSame([
@@ -555,6 +619,98 @@ final class ConfigurationLoaderTest extends TestCase
             CommandDeclaration::WATCH_FILES,
             $schema['$defs']['command']['oneOf'][1]['properties']['watch-files']['default'],
         );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function readmeExamples(): iterable
+    {
+        foreach ([
+            'README.md',
+            'README.zh-CN.md',
+        ] as $readme) {
+            preg_match_all('/^```json\n(.*?)^```$/ms', (string) file_get_contents(self::path($readme)), $examples);
+
+            foreach ($examples[1] as $index => $example) {
+                yield sprintf('%s, example %d', $readme, $index + 1) => [
+                    $example,
+                ];
+            }
+        }
+    }
+
+    /**
+     * Each file is described alone, so the local file's change of one setting is valid too.
+     *
+     * @throws JsonException When the example is not valid JSON
+     */
+    #[DataProvider('readmeExamples')]
+    public function testTheSchemaAcceptsEachConfigurationExampleOfTheReadme(string $example): void
+    {
+        self::assertSame([], self::schemaErrors($example));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function filesThatTheSchemaRejects(): array
+    {
+        return [
+            'a setting without a value' => [
+                '{"php": null}',
+                'php',
+            ],
+            'an unknown setting of a command' => [
+                '{"commands": {"lint": {"steps": "exec x", "shell": true}}}',
+                'commands.lint',
+            ],
+            'a PHP setting on two lines' => [
+                '{"ini": {"user_agent": "a\\nb"}}',
+                'ini.user_agent',
+            ],
+        ];
+    }
+
+    /**
+     * The validator of the README's examples finds what SKERNEL rejects.
+     *
+     * @throws JsonException When the file is not valid JSON
+     */
+    #[DataProvider('filesThatTheSchemaRejects')]
+    public function testTheSchemaRejectsWhatSkernelRejects(string $contents, string $property): void
+    {
+        $this->write('skernel.json', $contents);
+
+        try {
+            new ConfigurationLoader()->load($this->directory);
+            self::fail('SKERNEL accepted ' . $contents . '.');
+        } catch (RuntimeException) {
+        }
+
+        self::assertContains($property, array_column(self::schemaErrors($contents), 'property'));
+    }
+
+    /**
+     * @return list<array{property: string, message: string}>
+     *
+     * @throws JsonException When the file is not valid JSON
+     */
+    private static function schemaErrors(string $contents): array
+    {
+        $file = json_decode($contents, flags: JSON_THROW_ON_ERROR);
+        $schema = json_decode(
+            (string) file_get_contents(self::path('skernel.schema.json')),
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $validator = new Validator();
+        $validator->validate($file, $schema);
+
+        return array_map(static fn(array $error): array => [
+            'property' => (string) $error['property'],
+            'message'  => (string) $error['message'],
+        ], $validator->getErrors());
+    }
+
+    private static function path(string $file): string
+    {
+        return dirname(__DIR__, 3) . '/' . $file;
     }
 
     private function write(string $file, string $contents): void

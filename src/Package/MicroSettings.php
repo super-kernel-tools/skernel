@@ -13,6 +13,8 @@ use function strlen;
  *
  * micro reads them from a block between itself and the PHAR: four magic bytes, the length of the settings as a 32-bit
  * big-endian integer, and the settings as INI lines.
+ *
+ * @internal
  */
 final class MicroSettings
 {

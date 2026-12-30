@@ -6,10 +6,12 @@ namespace Src\Command;
 
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\ListCommand as ConsoleListCommand;
+use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\DescriptorHelper;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_diff_key;
@@ -26,6 +28,8 @@ use function strlen;
  * Lists SKERNEL commands, in plain text as the overview that opens with the SKERNEL logo.
  *
  * The overview is SKERNEL's own, because Symfony's does not name the program in its usage.
+ *
+ * @internal
  */
 final class ListCommand extends ConsoleListCommand
 {
@@ -38,6 +42,18 @@ final class ListCommand extends ConsoleListCommand
          ___/ / /| |/ /___/ _, _/ /|  / /___/ /___
         /____/_/ |_/_____/_/ |_/_/ |_/_____/_____/
         LOGO;
+
+    /** Why the project's commands are not listed, when its configuration cannot be read */
+    private ?RuntimeException $unreadableConfiguration = null;
+
+    /**
+     * Notes that the project's configuration cannot be read, so that a listing names the reason on STDERR instead of
+     * leaving the project's commands out without a word.
+     */
+    public function omitProjectCommands(RuntimeException $reason): void
+    {
+        $this->unreadableConfiguration = $reason;
+    }
 
     protected function configure(): void
     {
@@ -57,6 +73,21 @@ final class ListCommand extends ConsoleListCommand
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $status = $this->describe($input, $output);
+
+        if (null !== $this->unreadableConfiguration) {
+            ($output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output)->writeln(sprintf(
+                '<comment>The project\'s commands are not listed: %s</comment>',
+                OutputFormatter::escape($this->unreadableConfiguration->getMessage()),
+            ));
+        }
+
+        return $status;
+    }
+
+    /** Writes the listing in the requested format, in plain text as the overview */
+    private function describe(InputInterface $input, OutputInterface $output): int
     {
         if ('txt' !== $input->getOption('format')
             || $input->getOption('raw')
@@ -97,11 +128,7 @@ final class ListCommand extends ConsoleListCommand
             ]);
 
             foreach ($declared as $name => $command) {
-                $output->writeln(sprintf(
-                    '  <info>%s</info>  %s',
-                    str_pad($name, $width),
-                    OutputFormatter::escape($command->getDescription()),
-                ));
+                $output->writeln(sprintf('  <info>%s</info>  %s', str_pad($name, $width), $command->getDescription()));
             }
         }
 

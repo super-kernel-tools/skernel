@@ -543,7 +543,7 @@ final class PackageCommandTest extends TestCase
 
         self::assertSame(1, $status);
         self::assertStringContainsString(
-            'The project in ' . $this->project . ' has no composer.lock; run composer install first.',
+            'The project in ' . $this->project . ' has no composer.lock; run skernel composer install first.',
             (string) preg_replace('/\s+/', ' ', implode(' ', $output)),
         );
     }

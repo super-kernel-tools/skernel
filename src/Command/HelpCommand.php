@@ -13,6 +13,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Displays help for an SKERNEL command, or the overview of SKERNEL when no command is named.
+ *
+ * @internal
  */
 final class HelpCommand extends ConsoleHelpCommand
 {

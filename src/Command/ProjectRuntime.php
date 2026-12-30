@@ -18,6 +18,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Provides what a command that builds an installed project needs: the project from `--working-dir`, its configuration
  * file, its managed PHP, and the Composer that regenerates its autoloader.
+ *
+ * @internal
  */
 final readonly class ProjectRuntime
 {

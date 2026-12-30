@@ -224,7 +224,12 @@ final class ComposerCommandTest extends TestCase
         self::assertSame(1, $status);
         // The Console wraps the message to the width of the terminal.
         self::assertStringContainsString(
-            (string) preg_replace('/\s+/', '', 'No composer.json found in ' . $this->directory . '/empty.'),
+            (string) preg_replace(
+                '/\s+/',
+                '',
+                'No composer.json found in ' . $this->directory . '/empty; run SKERNEL in a project directory, name one'
+                . ' with -d, or create one with skernel new.',
+            ),
             (string) preg_replace('/\s+/', '', (string) file_get_contents($this->directory . '/stderr')),
         );
     }

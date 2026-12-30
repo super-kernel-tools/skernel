@@ -21,6 +21,8 @@ use function sprintf;
  * Provides SKERNEL's own Composer: a pinned, verified composer.phar in the SKERNEL home, run with a managed PHP.
  *
  * The PHP is provided on first use, because a standalone SKERNEL cannot run a PHAR other than itself.
+ *
+ * @internal
  */
 final readonly class ManagedComposer
 {

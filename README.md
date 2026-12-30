@@ -125,7 +125,7 @@ Downloading SKERNEL 1.0.0 for linux-x86_64 from github.com.
 
 When no data arrives for three seconds, the bar shows for how long instead of the speed. Plain-text output gets a line with the same information every ten seconds, so a short download adds none. Ctrl+C stops a download and leaves no partial file behind.
 
-A usage error, such as an unknown command or option, prints a short message on STDERR, followed by the running command's usage, such as `skernel new [--composer COMPOSER] [--] <directory>`, when a command's input is invalid, and exits with status 1. Add `-v` to also print the exception class and trace.
+A failure, such as an invalid option or a missing project, prints a short message on STDERR, followed by the running command's usage, such as `skernel new [--composer COMPOSER] [--] <directory>`, and exits with status 1; an unknown command prints only the message. Add `-v` to also print the exception class and trace.
 
 While SKERNEL waits for a program that it runs, such as Composer, the processes of a build, or the program of `exec`, Ctrl+C and SIGTERM stop that program first, with SIGTERM and then SIGKILL after 10 seconds, so that nothing SKERNEL started keeps running. SKERNEL then exits with status 128 plus the signal number, 130 after Ctrl+C, and reports no error. `run`, `start`, `test`, and the commands that a project declares stop their application or step the same way and exit with its exit status.
 
@@ -189,13 +189,13 @@ The files have no command-line options: the command line says only where to work
 | `package.phar` | `package` | `false` |
 | `package.before`, `package.after` | `package` | none |
 
-A setting that neither file holds, and every setting of a project without them, takes its default. Relative paths resolve against the project's root directory, and a `composer` value without a `/` is a name looked up in `PATH`. Each file must be valid on its own, and together they must declare the steps of every command. An unknown key, a value of the wrong type, or a step that cannot run stops the command with a message that names the file and the key, and the former `run` settings get a message that shows where watching went. [`skernel.schema.json`](skernel.schema.json) describes the files for editors that support JSON Schema.
+A setting that neither file holds, and every setting of a project without them, takes its default. Relative paths resolve against the project's root directory, and a `composer` value without a `/` is a name looked up in `PATH`. Each file must be valid on its own, and together they must declare the steps of every command. An unknown key, a value of the wrong type, `null` among them, or a step that cannot run stops the command with a message that names the file and the key, and the former `run` settings get a message that shows where watching went. [`skernel.schema.json`](skernel.schema.json) describes each file on its own for editors that support JSON Schema, so it accepts a command object without `steps`, such as the local file above; that together the files declare the steps of every command is SKERNEL's check.
 
 ## Project commands
 
-A project declares commands of its own under `commands` in its configuration file. Each runs as `skernel <name>`, in the current directory's project or the one that `-d`/`--working-dir` names, and `skernel list` shows it under `Project commands`. `start` and `test` are SKERNEL's own commands whose steps the project declares the same way, see [start and test](#start-and-test).
+A project declares commands of its own under `commands` in its configuration file. Each runs as `skernel <name>`, in the current directory's project or the one that `-d`/`--working-dir` names, and `skernel list` shows it under `Project commands`. When the configuration file cannot be read, `list` shows SKERNEL's own commands as usual, names the reason in one line on STDERR, and exits with status 0, and running a project command prints the reason. `start` and `test` are SKERNEL's own commands whose steps the project declares the same way, see [start and test](#start-and-test).
 
-A command is a step, a list of steps, or an object with its `steps` and settings: `description`, the line that `list` shows, by default one that names its steps; `watch`, whether it starts over when the project changes, by default `false`; and `watch-files`, the patterns of the files it watches.
+A command is a step, a list of steps, or an object with its `steps` and settings: `description`, the line that `list` and the command's help show as it is written, by default one that names its steps; `watch`, whether it starts over when the project changes, by default `false`; and `watch-files`, the patterns of the files it watches.
 
 ```json
 {
@@ -208,7 +208,7 @@ A command is a step, a list of steps, or an object with its `steps` and settings
 }
 ```
 
-A step is an SKERNEL command written as its words would follow `skernel` on the command line, and it runs as SKERNEL in the project directory: `build`, `clean`, `composer`, `exec`, `package`, `php`, `run`, `start`, `test`, or a command that the project declares. It is a string of words separated by spaces, or a list of words when a word contains a space. No shell takes part, so a step has no pipes, variables, or quotes, and every program it runs is one that SKERNEL manages: the application with `run`, Composer with `composer`, a PHP program of the project's dependencies with `exec`, and the managed PHP itself with `php`. Logic of the project's own belongs in a console command of its application, which a `run` step starts. A step works on its own project and cannot name another directory with `-d` or `--working-dir`; options for the application or another program go after `--`, as on the command line.
+A step is an SKERNEL command written as its words would follow `skernel` on the command line, and it runs as SKERNEL in the project directory: `build`, `clean`, `composer`, `exec`, `package`, `php`, `run`, `start`, `test`, or a command that the project declares. It is a string of words separated by spaces, or a list of words when a word contains a space, which in a list of steps is a list inside the list, as `greet` above; a string in a list of steps that does not start with a command name gets a message that explains this. No shell takes part, so a step has no pipes, variables, or quotes, though a command's help shows each step as a shell would take it, with a word that holds a space or a shell character in quotes, and every program it runs is one that SKERNEL manages: the application with `run`, Composer with `composer`, a PHP program of the project's dependencies with `exec`, and the managed PHP itself with `php`. Logic of the project's own belongs in a console command of its application, which a `run` step starts. A step works on its own project and cannot name another directory with `-d` or `--working-dir`; options for the application or another program go after `--`, as on the command line.
 
 A name consists of lowercase letters and digits, joined by `-`, `_`, or `:`, such as `format:check`. The names of SKERNEL's other commands cannot be declared, nor can `deploy` and `install`, which SKERNEL keeps for later.
 
@@ -318,7 +318,7 @@ Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirro
 
 A mirror holds a directory for each release tag of the store with all of that release's files, as the releases do, such as `<address>/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json` and `<address>/zig-0.17.1/`; SKERNEL adds the trailing slash when the address lacks it. Fill the mirror from the store's releases, for example with `gh release download php-8.4.29-bcc2e7643de92f12 -R super-kernel-tools/parts -D php-8.4.29-bcc2e7643de92f12` in its directory. Only an `https://` address is accepted; an empty variable means the store itself, and any other value stops the command with `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.`. Trust a mirror as you trust the store: its index decides the digests that SKERNEL checks the parts against, so a mirror that alters an index can alter the parts. Zig is still checked against its pinned digest.
 
-Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable:
+Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable, which a relative path names against the directory that SKERNEL starts in; the steps and programs that SKERNEL starts get that directory as an absolute path:
 
 ```text
 ~/.skernel/
@@ -442,7 +442,7 @@ They run as the commands that a project declares, see [Project commands](#projec
 skernel clean [-d|--working-dir=<dir>]
 ```
 
-`clean` removes the project's `target/` directory and its `<vendor>/.cache` build artifacts, and says what it removed. A package written elsewhere through the `package.output` setting stays. The project's dependencies do not have to be installed.
+`clean` removes the project's `target/` directory and its `<vendor>/.cache` build artifacts, and says what it removed. A package written elsewhere through the `package.output` setting stays, and so does a link in place of either directory, with what it points to: `clean` says it left the link. The project's dependencies do not have to be installed.
 
 ### self-update
 
@@ -476,7 +476,7 @@ Before it generates anything, `build` regenerates the project's Composer autoloa
 
 The project's `build.before` steps run before Composer regenerates the autoloader, and its `build.after` steps after the build artifacts are written, see [Project commands](#project-commands); a step that fails stops the build.
 
-The build runs in two separate processes of the managed PHP CLI, so SKERNEL never loads the project's code itself. The first loads the project's own autoloader, checks that the installed `super-kernel/metadata` uses the build protocol this SKERNEL generates, maps the classes of every installed package, collects the attributes of the classes that declare any, and publishes the records through the project's own `super-kernel/metadata` and `super-kernel/annotator`. A class that cannot be loaded or whose attribute cannot be created is skipped, even when loading it ends the process with a fatal error. The second process bootstraps the container from the records and then publishes `ApplicationBuild` through the project's PSR-14 event dispatcher, when the project has both the event and a dispatcher, without resolving or running the application.
+The build runs in two separate processes of the managed PHP CLI, so SKERNEL never loads the project's code itself. The first loads the project's own autoloader, checks that the installed `super-kernel/metadata` uses the build protocol this SKERNEL generates, maps the classes of every installed package, collects the attributes of the classes that declare any, and publishes the records through the project's own `super-kernel/metadata` and `super-kernel/annotator`. A class that cannot be loaded or whose attribute cannot be created is skipped, even when loading it ends the process with a fatal error. The second process bootstraps the container from the records, has DI create its definers, which check the project's declarations, and then publishes `ApplicationBuild` through the project's PSR-14 event dispatcher, when the project has both the event and a dispatcher, without resolving or running the application. A declaration that DI or a component rejects, such as a `#[Provider]` or `#[FactoryProvider]` that two classes declare for the same class, or a `#[Provision]` that two methods declare, stops the build, and the first line on STDERR names both declarations, followed by the errors that it caused.
 
 Everything that the steps, Composer, and the processes write goes to STDERR, followed by the project's own skipped classes, one per line, sorted by class:
 
@@ -494,7 +494,7 @@ On success STDOUT carries one line:
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-When the project's `super-kernel/metadata` uses another build protocol, the build stops before it writes anything and says which side to upgrade: SKERNEL, for example with `skernel self-update`, or the project's SuperKernel packages. A project without `super-kernel/metadata` predates SKERNEL-generated artifacts and needs SuperKernel 1.0.0-alpha.2 or later. That, a missing project or dependencies, an invalid configuration file, a managed PHP or Composer that cannot be provided, a Composer that fails to regenerate the autoloader, a step that fails, or a failed build prints a short message on STDERR and exits with status 1.
+When the project's `super-kernel/metadata` uses another build protocol, the build stops before it writes anything and says which side to upgrade: SKERNEL, for example with `skernel self-update`, or the project's SuperKernel packages. A project without `super-kernel/metadata` predates SKERNEL-generated artifacts and needs SuperKernel 1.0.0-alpha.2 or later. That, a missing project or dependencies, an invalid configuration file, a managed PHP or Composer that cannot be provided, a Composer that fails to regenerate the autoloader, a step that fails, a rejected declaration, or a failed build prints a short message on STDERR and exits with status 1.
 
 ### package
 
@@ -536,7 +536,7 @@ The newest tag is always the [latest release](https://github.com/super-kernel-to
 
 ## Running from source
 
-To work on SKERNEL itself, run it from a clone of this repository. Every start from source first generates SKERNEL's own build artifacts in its `vendor/.cache`, the way `build` does for a project but without Composer, so a change to SKERNEL's sources takes effect at the next start; two starts from the same clone wait for each other while one of them generates. SKERNEL's own autoloader is authoritative, so run `composer dump-autoload` after adding a class to SKERNEL. SKERNEL can be started from any directory and works on the project in the current directory, or in the one given with `-d`:
+To work on SKERNEL itself, run it from a clone of this repository. Every start from source first generates SKERNEL's own build artifacts in its `vendor/.cache`, the way `build` does for a project but without Composer, so a change to SKERNEL's sources takes effect at the next start; two starts from the same clone wait for each other while one of them generates. Every class of SKERNEL is internal, marked `@internal`: SKERNEL is a tool, not a library, and none of its classes is a contract for other code. SKERNEL can be started from any directory and works on the project in the current directory, or in the one given with `-d`:
 
 ```bash
 git clone https://github.com/super-kernel-tools/skernel.git

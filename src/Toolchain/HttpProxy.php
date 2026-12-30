@@ -29,6 +29,8 @@ use const PHP_URL_SCHEME;
  *
  * A proxy URL without a scheme is an HTTP proxy. A `no_proxy` entry matches its host and every subdomain, and `*`
  * matches every host.
+ *
+ * @internal
  */
 final class HttpProxy
 {

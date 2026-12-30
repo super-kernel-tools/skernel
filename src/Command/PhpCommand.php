@@ -25,6 +25,8 @@ use const STDIN;
 /**
  * Runs the project's managed PHP with the given arguments, so that a script or a line of code runs on the PHP that
  * the project is built with, with its extensions and settings, and without a PHP on the machine.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'php', description: 'Run the project\'s managed PHP with the given arguments')]
 final class PhpCommand extends Command implements PassesOnArguments

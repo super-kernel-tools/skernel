@@ -7,6 +7,8 @@ namespace Src\Configuration;
 /**
  * A command that the project declares in its configuration file: the steps it runs in order, and whether it starts
  * them over when a watched file changes.
+ *
+ * @internal
  */
 final readonly class CommandDeclaration
 {

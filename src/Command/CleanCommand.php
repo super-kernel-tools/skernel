@@ -14,10 +14,13 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function is_dir;
+use function is_link;
 use function sprintf;
 
 /**
  * Removes what `build` and `package` write by default: the `target/` directory and the build artifacts.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'clean', description: "Remove the project's build output and build artifacts")]
 final class CleanCommand extends Command
@@ -37,8 +40,10 @@ final class CleanCommand extends Command
 
               <info>skernel clean</info>
 
-            A package that the <info>package.output</info> setting put elsewhere stays. The next
-            <info>skernel build</info> or <info>skernel run</info> generates the build artifacts again.
+            A package that the <info>package.output</info> setting put elsewhere stays,
+            and so does a link in place of either, with what it points to. The next
+            <info>skernel build</info> or <info>skernel run</info> generates the build
+            artifacts again.
             HELP);
     }
 
@@ -46,20 +51,34 @@ final class CleanCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $project = $this->projectLocator->find($input->getOption('working-dir'));
-        $removed = false;
+        $found = false;
 
         foreach ([
             $project->directory . '/target',
             $project->vendorDirectory . '/.cache',
         ] as $directory) {
-            if (is_dir($directory)) {
-                Directory::remove($directory);
-                $output->writeln(sprintf('<info>Removed %s.</info>', OutputFormatter::escape($directory)));
-                $removed = true;
+            if (!is_dir($directory)) {
+                continue;
             }
+
+            $found = true;
+
+            // A link is the developer's own arrangement; removing it or what it points to would change more than
+            // the project's build output.
+            if (is_link($directory)) {
+                $output->writeln(sprintf(
+                    '<comment>Left %s, a link, in place.</comment>',
+                    OutputFormatter::escape($directory),
+                ));
+
+                continue;
+            }
+
+            Directory::remove($directory);
+            $output->writeln(sprintf('<info>Removed %s.</info>', OutputFormatter::escape($directory)));
         }
 
-        if (!$removed) {
+        if (!$found) {
             $output->writeln('<info>Nothing to clean.</info>');
         }
 

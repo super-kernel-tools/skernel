@@ -34,6 +34,8 @@ use const SIGTERM;
  * runs the standard application entry sequence in the project directory, with the terminal when there is one. SIGINT
  * and SIGTERM stop the application first, so that it does not outlive SKERNEL. A run never watches: a declared
  * command that watches starts it over instead.
+ *
+ * @internal
  */
 final readonly class ProjectRunner
 {

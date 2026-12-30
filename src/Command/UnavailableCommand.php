@@ -18,6 +18,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 final class UnavailableCommand extends Command
 {
+    use ProgramUsage;
+
     public function __construct(string $name, private readonly RuntimeException $exception)
     {
         parent::__construct($name);

@@ -39,6 +39,8 @@ use const SIGTERM;
  * Every step gets SKERNEL's `--ansi` or `--no-ansi`, so that it colors its output exactly when SKERNEL does. SIGINT
  * and SIGTERM stop the running step first, so that it does not outlive SKERNEL, and give it longer to exit than
  * SKERNEL gives the processes that it runs itself, so that the step stops its own processes first.
+ *
+ * @internal
  */
 final readonly class StepRunner
 {
