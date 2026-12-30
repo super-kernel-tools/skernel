@@ -17,6 +17,8 @@ use function substr_count;
 
 /**
  * Resolves the exact PHP version that SKERNEL builds a managed runtime for.
+ *
+ * @internal
  */
 final readonly class PhpReleases
 {

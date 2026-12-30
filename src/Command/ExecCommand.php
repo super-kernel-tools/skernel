@@ -40,6 +40,8 @@ use function str_starts_with;
 /**
  * Runs a PHP program that the project's dependencies install in Composer's bin directory, such as PHPUnit, on the
  * project's managed PHP, so that it has the extensions that the project's dependencies require.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'exec', description: 'Run a program of the project\'s dependencies on the managed PHP')]
 final class ExecCommand extends Command implements PassesOnArguments

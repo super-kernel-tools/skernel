@@ -46,10 +46,11 @@ final class DeclaredCommand extends Command implements PassesOnArguments
             $this->declaration->steps,
         );
 
-        $this->setDescription($this->declaration->description ?? sprintf(
+        // The description is the developer's text, which every listing and help shows as it is written.
+        $this->setDescription(OutputFormatter::escape($this->declaration->description ?? sprintf(
             'Run %s',
             implode(', then ', array_map(strval(...), $this->declaration->steps)),
-        ));
+        )));
         $this->setHelp(sprintf(
             "The <info>%s</info> command is declared in the project's skernel.json and runs these steps in\norder:\n\n%s"
             . "\n\nArguments after the command go to its last step:\n\n  <info>skernel %s -- </info>\\<arguments>",

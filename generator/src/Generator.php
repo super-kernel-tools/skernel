@@ -24,6 +24,8 @@ use function sprintf;
  *
  * It uses no container and no package of its own, so that it runs next to any project's code, including SKERNEL's
  * own before SKERNEL's container exists.
+ *
+ * @internal
  */
 final class Generator
 {

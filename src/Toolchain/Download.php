@@ -49,6 +49,8 @@ use const SIGTERM;
 /**
  * Downloads over HTTPS through the proxy the environment names, following redirects, and publishes verified files by
  * atomic rename. The output shows what it waits for, so that a slow or broken network never looks like a hang.
+ *
+ * @internal
  */
 final class Download
 {

@@ -33,6 +33,8 @@ use function substr;
  * A word that a command passes on to another program, such as an argument of run or composer, or anything after --,
  * gets no suggestions: it belongs to that program. Every other request goes to Symfony Console's command, which
  * completes a word that starts with a dash as an option of the command even after --, where the word is passed on.
+ *
+ * @internal
  */
 final class CompleteCommand extends Command
 {

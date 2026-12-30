@@ -6,6 +6,8 @@ namespace Src\Project;
 
 /**
  * A SuperKernel application directory and what its composer.json declares.
+ *
+ * @internal
  */
 final readonly class Project
 {

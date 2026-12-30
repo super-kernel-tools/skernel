@@ -9,6 +9,8 @@ use SuperKernel\Command\Attribute\Command as AttributeCommand;
 /**
  * Starts the project with the steps that its configuration file declares for start, and restarts it on changes when
  * the declaration watches.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'start', description: 'Start the project with the steps that its skernel.json declares')]
 final class StartCommand extends LifecycleCommand

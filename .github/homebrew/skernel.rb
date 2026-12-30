@@ -1,7 +1,7 @@
 # Rendered by the release of super-kernel-tools/skernel from its .github/homebrew/skernel.rb, which every new release
 # replaces this file with; change that template instead.
 class Skernel < Formula
-  desc "Toolkit for the SuperKernel framework"
+  desc "Command-line project tool for SuperKernel applications"
   homepage "https://github.com/super-kernel-tools/skernel"
   version "@VERSION@"
   license "MIT"

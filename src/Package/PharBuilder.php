@@ -21,6 +21,8 @@ use function var_export;
  *
  * The archive is written by a separate PHP process with phar.readonly disabled, because that setting cannot be
  * changed at runtime.
+ *
+ * @internal
  */
 final readonly class PharBuilder
 {

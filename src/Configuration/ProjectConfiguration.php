@@ -9,6 +9,8 @@ use function array_map;
 
 /**
  * The settings of a project's SKERNEL configuration files, with their defaults.
+ *
+ * @internal
  */
 final readonly class ProjectConfiguration
 {

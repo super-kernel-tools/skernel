@@ -9,6 +9,8 @@ use function rtrim;
 
 /**
  * Resolves a path given in a configuration file or on the command line against its base directory.
+ *
+ * @internal
  */
 final class AbsolutePath
 {

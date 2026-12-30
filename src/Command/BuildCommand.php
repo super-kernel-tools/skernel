@@ -20,6 +20,8 @@ use function sprintf;
  * application loads them at start.
  *
  * The PHP version and the Composer come from the project's configuration file.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'build', description: 'Generate the build artifacts that the project loads at start')]
 final class BuildCommand extends Command

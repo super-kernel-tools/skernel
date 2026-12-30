@@ -26,6 +26,8 @@ use function str_starts_with;
  *
  * The vendor directory, `target/`, and directories whose name starts with a dot are left out, as are other files, so
  * that the logs and caches a running application writes do not restart it.
+ *
+ * @internal
  */
 final class ProjectFiles
 {

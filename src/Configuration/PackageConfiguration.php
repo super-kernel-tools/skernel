@@ -6,6 +6,8 @@ namespace Src\Configuration;
 
 /**
  * The `package` settings of a project's SKERNEL configuration file, with their defaults.
+ *
+ * @internal
  */
 final readonly class PackageConfiguration
 {

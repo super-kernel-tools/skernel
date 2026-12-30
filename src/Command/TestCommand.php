@@ -8,6 +8,8 @@ use SuperKernel\Command\Attribute\Command as AttributeCommand;
 
 /**
  * Tests the project with the steps that its configuration file declares for test.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'test', description: 'Test the project with the steps that its skernel.json declares')]
 final class TestCommand extends LifecycleCommand

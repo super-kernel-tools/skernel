@@ -28,6 +28,8 @@ use const JSON_UNESCAPED_SLASHES;
  * Caches answers fetched over the network in the SKERNEL home for a day.
  *
  * When an answer cannot be fetched again, the older cached answer is used instead.
+ *
+ * @internal
  */
 final readonly class DailyCache
 {

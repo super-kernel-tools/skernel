@@ -32,6 +32,8 @@ use function trim;
  * Zig links PHP from parts on every platform, and is installed there when a link needs it. static-php-cli also
  * installs its own pkg-config, as its doctor command would; SKERNEL never runs that command, which may try to install
  * system packages with sudo.
+ *
+ * @internal
  */
 final readonly class StaticPhpCli
 {

@@ -32,7 +32,10 @@ use function is_string;
  * declares when the typed name may be one of them.
  *
  * The project's configuration is read only for a name that is not SKERNEL's own, and for list and help; never for a
- * shell completion, or for a command such as new or self-update that needs no project.
+ * shell completion, or for a command such as new or self-update that needs no project. When it cannot be read, running
+ * the name reports why, and a listing names the reason on STDERR.
+ *
+ * @internal
  */
 #[Listener]
 final readonly class BeforeApplicationStartListener implements ListenerInterface
@@ -123,7 +126,9 @@ final readonly class BeforeApplicationStartListener implements ListenerInterface
         try {
             $configuration = $this->configurationLoader->load($project->directory);
         } catch (RuntimeException $exception) {
-            if (!$listing) {
+            if ($listing) {
+                $this->listCommand->omitProjectCommands($exception);
+            } else {
                 $application->addCommand(new UnavailableCommand((string) $name, $exception));
             }
 

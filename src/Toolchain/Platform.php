@@ -14,6 +14,8 @@ use const PHP_OS_FAMILY;
 
 /**
  * Names the operating system and architecture that managed runtimes are built for, such as linux-x86_64.
+ *
+ * @internal
  */
 final class Platform
 {

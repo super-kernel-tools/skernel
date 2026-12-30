@@ -29,6 +29,8 @@ use const STDERR;
  *
  * The framework's report of the classes that a scan of SKERNEL itself skipped is left out, because it says nothing that
  * a SKERNEL user can act on. A scanned project still reports them through its own logger.
+ *
+ * @internal
  */
 #[Provider(StdoutLoggerInterface::class)]
 final readonly class StderrLogger implements StdoutLoggerInterface

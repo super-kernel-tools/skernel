@@ -32,6 +32,8 @@ use const SORT_STRING;
 /**
  * Locates the generator that a project's child process runs: SKERNEL's own `generator/` directory from source, or a
  * copy extracted to the SKERNEL home from a PHAR, because another process cannot read a standalone binary's PHAR.
+ *
+ * @internal
  */
 final readonly class GeneratorLocator
 {

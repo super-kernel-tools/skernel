@@ -15,6 +15,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Builds the project and runs it from source with its managed PHP, with the arguments of its application.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'run', description: 'Build the project and run it with the arguments of its application')]
 final class RunCommand extends Command implements PassesOnArguments

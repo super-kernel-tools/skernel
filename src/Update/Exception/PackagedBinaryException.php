@@ -13,6 +13,8 @@ use function implode;
  *
  * `self-update` writes the summary and the commands as lines of their own rather than in an error block, which wraps
  * at the terminal's width and would cut a command in two; elsewhere the message holds both, one command per line.
+ *
+ * @internal
  */
 final class PackagedBinaryException extends RuntimeException
 {

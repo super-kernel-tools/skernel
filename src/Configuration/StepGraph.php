@@ -67,7 +67,7 @@ final readonly class StepGraph
                         $key,
                         implode(' -> ', $path),
                         str_starts_with($key, 'build.') ? 'the build' : 'packaging',
-                        str_starts_with($key, 'build.') ? 'build' : 'package',
+                        str_starts_with($key, 'build.') ? 'build, package, or run' : 'package',
                     ));
                 }
             }

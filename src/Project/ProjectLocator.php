@@ -22,6 +22,8 @@ use function str_starts_with;
 
 /**
  * Locates and validates the SuperKernel application that an SKERNEL command works on.
+ *
+ * @internal
  */
 final readonly class ProjectLocator
 {
@@ -43,7 +45,7 @@ final readonly class ProjectLocator
 
         if (!is_file($project->vendorDirectory . '/autoload.php') || !is_file($installed)) {
             throw new RuntimeException(sprintf(
-                'The project in %s has no installed dependencies; run composer install first.',
+                'The project in %s has no installed dependencies; run skernel composer install first.',
                 $project->directory,
             ));
         }
@@ -79,7 +81,11 @@ final readonly class ProjectLocator
         $manifest = $directory . '/composer.json';
 
         if (!is_file($manifest)) {
-            throw new RuntimeException(sprintf('No composer.json found in %s.', $directory));
+            throw new RuntimeException(sprintf(
+                'No composer.json found in %s; run SKERNEL in a project directory, name one with -d, or create one with'
+                . ' skernel new.',
+                $directory,
+            ));
         }
 
         $manifest = JsonFile::decode($manifest);

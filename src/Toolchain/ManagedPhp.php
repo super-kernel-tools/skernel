@@ -11,6 +11,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Provides the managed PHP runtime that runs and packages a project: the requested or required version, with the
  * extensions that the project's installation requires.
+ *
+ * @internal
  */
 final readonly class ManagedPhp
 {

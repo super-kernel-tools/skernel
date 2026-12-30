@@ -17,6 +17,8 @@ use function sprintf;
  *
  * Platform requirements are not checked against the PHP that runs Composer, because the managed runtime is the
  * packaged application's platform; the build then loads Composer's platform check with that runtime.
+ *
+ * @internal
  */
 final readonly class DependencyInstaller
 {

@@ -8,6 +8,8 @@ use function sprintf;
 
 /**
  * Reports a project whose installed super-kernel/metadata expects another build protocol than this SKERNEL generates.
+ *
+ * @internal
  */
 final class ProtocolMismatchException extends GeneratorException
 {

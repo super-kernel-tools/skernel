@@ -44,6 +44,8 @@ use const JSON_UNESCAPED_SLASHES;
  * Builds a staged copy of the project with its managed PHP and packages it as a standalone binary or a PHAR.
  *
  * The PHP version, the Composer, and what is packaged where come from the project's configuration file.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'package', description: 'Package the project as a standalone binary or a PHAR')]
 final class PackageCommand extends Command
@@ -96,7 +98,7 @@ final class PackageCommand extends Command
 
         if (!is_file($project->directory . '/composer.lock')) {
             throw new RuntimeException(sprintf(
-                'The project in %s has no composer.lock; run composer install first.',
+                'The project in %s has no composer.lock; run skernel composer install first.',
                 $project->directory,
             ));
         }

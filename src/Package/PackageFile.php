@@ -20,6 +20,8 @@ use function unlink;
 
 /**
  * Writes a package, the concatenation of its parts, through a temporary file beside it and makes it executable.
+ *
+ * @internal
  */
 final class PackageFile
 {

@@ -16,6 +16,8 @@ use function unlink;
 
 /**
  * Runs generated PHP code from a temporary script in a separate PHP process.
+ *
+ * @internal
  */
 final class PhpScript
 {

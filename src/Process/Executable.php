@@ -14,6 +14,8 @@ use function sprintf;
 
 /**
  * Resolves a binary given as a path or as a name looked up in PATH.
+ *
+ * @internal
  */
 final class Executable
 {

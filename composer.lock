@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "81e10bf5193f828d8f4a2bd721511efa",
+    "content-hash": "1cf7a6d1324611df137321b4fcebe39c",
     "packages": [
         {
             "name": "composer/semver",
@@ -348,12 +348,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/annotator.git",
-                "reference": "c3ac7726da5fd17f0c62ad3b86b46df8fb1777aa"
+                "reference": "ef0c8988429b462dc9d86f590f92d6fe79321747"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/annotator/zipball/c3ac7726da5fd17f0c62ad3b86b46df8fb1777aa",
-                "reference": "c3ac7726da5fd17f0c62ad3b86b46df8fb1777aa",
+                "url": "https://api.github.com/repos/super-kernel/annotator/zipball/ef0c8988429b462dc9d86f590f92d6fe79321747",
+                "reference": "ef0c8988429b462dc9d86f590f92d6fe79321747",
                 "shasum": ""
             },
             "require": {
@@ -380,8 +380,8 @@
                 "issues": "https://github.com/super-kernel/annotator/issues",
                 "source": "https://github.com/super-kernel/annotator/tree/main"
             },
-            "time": "2026-12-24T02:16:02+00:00",
-            "published-time": "2026-12-24T02:16:07+00:00"
+            "time": "2026-12-30T06:56:44+00:00",
+            "published-time": "2026-12-30T06:56:49+00:00"
         },
         {
             "name": "super-kernel/attribute",
@@ -389,12 +389,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/attribute.git",
-                "reference": "093cc64d9b80995345caffba7175ed272f5927bb"
+                "reference": "75d99c8f29d6deb06a3d540608010040e70dfd13"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/attribute/zipball/093cc64d9b80995345caffba7175ed272f5927bb",
-                "reference": "093cc64d9b80995345caffba7175ed272f5927bb",
+                "url": "https://api.github.com/repos/super-kernel/attribute/zipball/75d99c8f29d6deb06a3d540608010040e70dfd13",
+                "reference": "75d99c8f29d6deb06a3d540608010040e70dfd13",
                 "shasum": ""
             },
             "require": {
@@ -423,8 +423,8 @@
                 "issues": "https://github.com/super-kernel/attribute/issues",
                 "source": "https://github.com/super-kernel/attribute/tree/main"
             },
-            "time": "2026-12-24T02:16:13+00:00",
-            "published-time": "2026-12-24T02:16:17+00:00"
+            "time": "2026-12-30T06:56:28+00:00",
+            "published-time": "2026-12-30T06:56:33+00:00"
         },
         {
             "name": "super-kernel/command",
@@ -432,12 +432,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/command.git",
-                "reference": "32f53d705b5317db0191eac1eb29a8e239bd51c9"
+                "reference": "c17fc4b8db1bb21a3d4f74ed3632a39cac0d3a61"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/command/zipball/32f53d705b5317db0191eac1eb29a8e239bd51c9",
-                "reference": "32f53d705b5317db0191eac1eb29a8e239bd51c9",
+                "url": "https://api.github.com/repos/super-kernel/command/zipball/c17fc4b8db1bb21a3d4f74ed3632a39cac0d3a61",
+                "reference": "c17fc4b8db1bb21a3d4f74ed3632a39cac0d3a61",
                 "shasum": ""
             },
             "require": {
@@ -469,8 +469,8 @@
                 "issues": "https://github.com/super-kernel/command/issues",
                 "source": "https://github.com/super-kernel/command/tree/main"
             },
-            "time": "2026-12-24T02:16:23+00:00",
-            "published-time": "2026-12-24T02:16:28+00:00"
+            "time": "2026-12-30T06:57:51+00:00",
+            "published-time": "2026-12-30T06:57:55+00:00"
         },
         {
             "name": "super-kernel/context",
@@ -478,12 +478,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/context.git",
-                "reference": "c3b914feda57f47b3af4442d3489260df2654e46"
+                "reference": "4ea7cc7e78a12ceece83de708cc4c6b535bebe50"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/context/zipball/c3b914feda57f47b3af4442d3489260df2654e46",
-                "reference": "c3b914feda57f47b3af4442d3489260df2654e46",
+                "url": "https://api.github.com/repos/super-kernel/context/zipball/4ea7cc7e78a12ceece83de708cc4c6b535bebe50",
+                "reference": "4ea7cc7e78a12ceece83de708cc4c6b535bebe50",
                 "shasum": ""
             },
             "require": {
@@ -517,8 +517,8 @@
                 "issues": "https://github.com/super-kernel/context/issues",
                 "source": "https://github.com/super-kernel/context/tree/main"
             },
-            "time": "2026-12-24T02:16:39+00:00",
-            "published-time": "2026-12-24T02:16:43+00:00"
+            "time": "2026-12-30T06:57:26+00:00",
+            "published-time": "2026-12-30T06:57:31+00:00"
         },
         {
             "name": "super-kernel/contract",
@@ -526,12 +526,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/contract.git",
-                "reference": "d7b4746fb8d1af367f1d2c3c6710c07659c9e580"
+                "reference": "7a4717a7f0cda8419bec9066544a4cf3fcf45c34"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/contract/zipball/d7b4746fb8d1af367f1d2c3c6710c07659c9e580",
-                "reference": "d7b4746fb8d1af367f1d2c3c6710c07659c9e580",
+                "url": "https://api.github.com/repos/super-kernel/contract/zipball/7a4717a7f0cda8419bec9066544a4cf3fcf45c34",
+                "reference": "7a4717a7f0cda8419bec9066544a4cf3fcf45c34",
                 "shasum": ""
             },
             "require": {
@@ -560,8 +560,8 @@
                 "issues": "https://github.com/super-kernel/contract/issues",
                 "source": "https://github.com/super-kernel/contract/tree/main"
             },
-            "time": "2026-12-24T02:16:44+00:00",
-            "published-time": "2026-12-24T02:16:48+00:00"
+            "time": "2026-12-30T06:56:24+00:00",
+            "published-time": "2026-12-30T06:56:28+00:00"
         },
         {
             "name": "super-kernel/di",
@@ -569,12 +569,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/di.git",
-                "reference": "393ec8007b93949d24086dbe92c536d57a876290"
+                "reference": "c0dcdfe08483e6af605ff3f98324251ff6ac4d56"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/di/zipball/393ec8007b93949d24086dbe92c536d57a876290",
-                "reference": "393ec8007b93949d24086dbe92c536d57a876290",
+                "url": "https://api.github.com/repos/super-kernel/di/zipball/c0dcdfe08483e6af605ff3f98324251ff6ac4d56",
+                "reference": "c0dcdfe08483e6af605ff3f98324251ff6ac4d56",
                 "shasum": ""
             },
             "require": {
@@ -609,8 +609,8 @@
                 "issues": "https://github.com/super-kernel/di/issues",
                 "source": "https://github.com/super-kernel/di/tree/main"
             },
-            "time": "2026-12-24T02:16:49+00:00",
-            "published-time": "2026-12-24T02:16:54+00:00"
+            "time": "2026-12-30T06:56:59+00:00",
+            "published-time": "2026-12-30T06:57:04+00:00"
         },
         {
             "name": "super-kernel/event",
@@ -659,12 +659,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/event-dispatcher.git",
-                "reference": "90e7bc32e10dd850265f8f9f5746a8731894490d"
+                "reference": "5c787c3742fc86466adb76b79fa12b7822a9e2a9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/event-dispatcher/zipball/90e7bc32e10dd850265f8f9f5746a8731894490d",
-                "reference": "90e7bc32e10dd850265f8f9f5746a8731894490d",
+                "url": "https://api.github.com/repos/super-kernel/event-dispatcher/zipball/5c787c3742fc86466adb76b79fa12b7822a9e2a9",
+                "reference": "5c787c3742fc86466adb76b79fa12b7822a9e2a9",
                 "shasum": ""
             },
             "require": {
@@ -698,8 +698,8 @@
                 "issues": "https://github.com/super-kernel/event-dispatcher/issues",
                 "source": "https://github.com/super-kernel/event-dispatcher/tree/main"
             },
-            "time": "2026-12-24T02:17:07+00:00",
-            "published-time": "2026-12-24T02:17:11+00:00"
+            "time": "2026-12-30T06:57:36+00:00",
+            "published-time": "2026-12-30T06:57:40+00:00"
         },
         {
             "name": "super-kernel/exception-dispatcher",
@@ -707,12 +707,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/exception-dispatcher.git",
-                "reference": "992a76b8ded0d31fe6621f29d8d33f3a8d2c4bff"
+                "reference": "fd983e5ad0807d774221ca8da98b590a20d450a0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/exception-dispatcher/zipball/992a76b8ded0d31fe6621f29d8d33f3a8d2c4bff",
-                "reference": "992a76b8ded0d31fe6621f29d8d33f3a8d2c4bff",
+                "url": "https://api.github.com/repos/super-kernel/exception-dispatcher/zipball/fd983e5ad0807d774221ca8da98b590a20d450a0",
+                "reference": "fd983e5ad0807d774221ca8da98b590a20d450a0",
                 "shasum": ""
             },
             "require": {
@@ -720,14 +720,12 @@
                 "psr/container": "^2.0.2",
                 "super-kernel/annotator": "self.version",
                 "super-kernel/attribute": "self.version",
-                "super-kernel/contract": "self.version"
+                "super-kernel/contract": "self.version",
+                "super-kernel/logger": "self.version"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.95.27",
                 "phpunit/phpunit": "^13.4.5"
-            },
-            "suggest": {
-                "super-kernel/logger": "Provides the SuperKernel\\Contract\\StdoutLoggerInterface through which the exception dispatcher logs unhandled exceptions; the dispatcher cannot be created without one."
             },
             "default-branch": true,
             "type": "library",
@@ -745,8 +743,8 @@
                 "issues": "https://github.com/super-kernel/exception-dispatcher/issues",
                 "source": "https://github.com/super-kernel/exception-dispatcher/tree/main"
             },
-            "time": "2026-12-24T02:17:12+00:00",
-            "published-time": "2026-12-24T02:17:16+00:00"
+            "time": "2026-12-30T06:57:41+00:00",
+            "published-time": "2026-12-30T06:57:45+00:00"
         },
         {
             "name": "super-kernel/framework",
@@ -754,12 +752,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/framework.git",
-                "reference": "db527f47474f26f403712c07080e31e66f529ddd"
+                "reference": "79ee4e3db233a77b3bf308fc44838d180051e340"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/framework/zipball/db527f47474f26f403712c07080e31e66f529ddd",
-                "reference": "db527f47474f26f403712c07080e31e66f529ddd",
+                "url": "https://api.github.com/repos/super-kernel/framework/zipball/79ee4e3db233a77b3bf308fc44838d180051e340",
+                "reference": "79ee4e3db233a77b3bf308fc44838d180051e340",
                 "shasum": ""
             },
             "require": {
@@ -793,8 +791,8 @@
                 "issues": "https://github.com/super-kernel/framework/issues",
                 "source": "https://github.com/super-kernel/framework/tree/main"
             },
-            "time": "2026-12-24T02:17:22+00:00",
-            "published-time": "2026-12-24T02:17:27+00:00"
+            "time": "2026-12-30T06:58:00+00:00",
+            "published-time": "2026-12-30T06:58:05+00:00"
         },
         {
             "name": "super-kernel/logger",
@@ -802,12 +800,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/logger.git",
-                "reference": "75bd3bf5599653c2eda41e1150e93f01eb197725"
+                "reference": "b5ab19a2d078e1e5d18e1324d6c1c4086755db86"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/logger/zipball/75bd3bf5599653c2eda41e1150e93f01eb197725",
-                "reference": "75bd3bf5599653c2eda41e1150e93f01eb197725",
+                "url": "https://api.github.com/repos/super-kernel/logger/zipball/b5ab19a2d078e1e5d18e1324d6c1c4086755db86",
+                "reference": "b5ab19a2d078e1e5d18e1324d6c1c4086755db86",
                 "shasum": ""
             },
             "require": {
@@ -838,8 +836,8 @@
                 "issues": "https://github.com/super-kernel/logger/issues",
                 "source": "https://github.com/super-kernel/logger/tree/main"
             },
-            "time": "2026-12-24T02:17:37+00:00",
-            "published-time": "2026-12-24T02:17:41+00:00"
+            "time": "2026-12-30T06:57:46+00:00",
+            "published-time": "2026-12-30T06:57:50+00:00"
         },
         {
             "name": "super-kernel/metadata",
@@ -847,12 +845,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/metadata.git",
-                "reference": "efed9ffd81ac2bb4cf97bf31b39c1f15044d5750"
+                "reference": "1dbab761935847f4e654551db7c79541f96ccba5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/metadata/zipball/efed9ffd81ac2bb4cf97bf31b39c1f15044d5750",
-                "reference": "efed9ffd81ac2bb4cf97bf31b39c1f15044d5750",
+                "url": "https://api.github.com/repos/super-kernel/metadata/zipball/1dbab761935847f4e654551db7c79541f96ccba5",
+                "reference": "1dbab761935847f4e654551db7c79541f96ccba5",
                 "shasum": ""
             },
             "require": {
@@ -880,8 +878,8 @@
                 "issues": "https://github.com/super-kernel/metadata/issues",
                 "source": "https://github.com/super-kernel/metadata/tree/main"
             },
-            "time": "2026-12-24T02:17:42+00:00",
-            "published-time": "2026-12-24T02:17:46+00:00"
+            "time": "2026-12-30T06:56:49+00:00",
+            "published-time": "2026-12-30T06:56:54+00:00"
         },
         {
             "name": "super-kernel/reflector",
@@ -889,12 +887,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/reflector.git",
-                "reference": "1ad7f45a3efa45f5432a57e336f66e04a11ad3e6"
+                "reference": "c49aedddd197654c1a1115f0e9746d38d5c76c6b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/reflector/zipball/1ad7f45a3efa45f5432a57e336f66e04a11ad3e6",
-                "reference": "1ad7f45a3efa45f5432a57e336f66e04a11ad3e6",
+                "url": "https://api.github.com/repos/super-kernel/reflector/zipball/c49aedddd197654c1a1115f0e9746d38d5c76c6b",
+                "reference": "c49aedddd197654c1a1115f0e9746d38d5c76c6b",
                 "shasum": ""
             },
             "require": {
@@ -923,8 +921,8 @@
                 "issues": "https://github.com/super-kernel/reflector/issues",
                 "source": "https://github.com/super-kernel/reflector/tree/main"
             },
-            "time": "2026-12-24T02:18:17+00:00",
-            "published-time": "2026-12-24T02:18:22+00:00"
+            "time": "2026-12-30T06:56:34+00:00",
+            "published-time": "2026-12-30T06:56:38+00:00"
         },
         {
             "name": "symfony/console",

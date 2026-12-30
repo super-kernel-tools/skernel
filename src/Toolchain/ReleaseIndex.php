@@ -16,6 +16,8 @@ use const JSON_THROW_ON_ERROR;
  * Answers queries against the php.net release index, caching each answer in the SKERNEL home for a day.
  *
  * When php.net cannot be reached, an older cached answer is used instead.
+ *
+ * @internal
  */
 final readonly class ReleaseIndex
 {

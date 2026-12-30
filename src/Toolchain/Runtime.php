@@ -8,6 +8,8 @@ namespace Src\Toolchain;
  * A managed static PHP build: its CLI binary and its micro runtime for standalone binaries.
  *
  * Neither reads a php.ini file or scans a directory for one; their settings are only those that SKERNEL gives them.
+ *
+ * @internal
  */
 final readonly class Runtime
 {

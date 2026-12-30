@@ -30,6 +30,8 @@ use function sprintf;
  * PHP of the branch that SuperKernel requires; a Composer found in PATH runs on whatever PHP it was installed with.
  * Composer checks the PHP version but not the `ext-*` requirements, because SKERNEL builds the managed PHP of a project
  * with the extensions that its installation requires.
+ *
+ * @internal
  */
 #[AttributeCommand(name: 'composer', description: 'Run Composer in the project with SKERNEL\'s Composer and PHP')]
 final class ComposerCommand extends Command implements PassesOnArguments

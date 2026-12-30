@@ -6,6 +6,8 @@ namespace SKERNEL\Generator\Constants;
 
 /**
  * How a generator child process ended, as recorded in its report.
+ *
+ * @internal
  */
 enum ReportStatus: string
 {
