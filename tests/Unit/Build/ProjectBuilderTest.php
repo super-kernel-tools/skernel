@@ -101,7 +101,7 @@ final class ProjectBuilderTest extends TestCase
             'Unable to obtain a definition for container entry "' . $id . '".',
             0,
             new InvalidArgumentException(
-                'Unable to create annotated definer SuperKernel\Di\Definer\ProviderDefiner with the available'
+                'Unable to create definer SuperKernel\Di\Definer\ProviderDefiner with the available'
                 . ' bootstrap dependencies.',
                 0,
                 new InvalidArgumentException(
@@ -259,7 +259,7 @@ final class ProjectBuilderTest extends TestCase
         self::assertSame(
             "container\n"
             . "Provider App\\Clock is declared by both App\\ClockProvider and App\\OtherClockProvider.\n"
-            . 'Unable to create annotated definer SuperKernel\\Di\\Definer\\ProviderDefiner with the available'
+            . 'Unable to create definer SuperKernel\\Di\\Definer\\ProviderDefiner with the available'
             . " bootstrap dependencies.\n"
             . "Unable to obtain a definition for container entry \"Psr\\EventDispatcher\\EventDispatcherInterface\".\n",
             $output->fetch(),
