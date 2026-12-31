@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1cf7a6d1324611df137321b4fcebe39c",
+    "content-hash": "3de009502279a2c5252d0b7c806f129b",
     "packages": [
         {
             "name": "composer/semver",
@@ -569,12 +569,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/di.git",
-                "reference": "c0dcdfe08483e6af605ff3f98324251ff6ac4d56"
+                "reference": "e637a6b40fd21e652dd5f8e1e44f177d086cafe9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/di/zipball/c0dcdfe08483e6af605ff3f98324251ff6ac4d56",
-                "reference": "c0dcdfe08483e6af605ff3f98324251ff6ac4d56",
+                "url": "https://api.github.com/repos/super-kernel/di/zipball/e637a6b40fd21e652dd5f8e1e44f177d086cafe9",
+                "reference": "e637a6b40fd21e652dd5f8e1e44f177d086cafe9",
                 "shasum": ""
             },
             "require": {
@@ -609,8 +609,8 @@
                 "issues": "https://github.com/super-kernel/di/issues",
                 "source": "https://github.com/super-kernel/di/tree/main"
             },
-            "time": "2026-12-30T06:56:59+00:00",
-            "published-time": "2026-12-30T06:57:04+00:00"
+            "time": "2026-12-31T01:51:28+00:00",
+            "published-time": "2026-12-31T01:51:33+00:00"
         },
         {
             "name": "super-kernel/event",
@@ -707,12 +707,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/exception-dispatcher.git",
-                "reference": "fd983e5ad0807d774221ca8da98b590a20d450a0"
+                "reference": "161942d679e6b3ee940880b2d2a8e6a640c6c3cf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/exception-dispatcher/zipball/fd983e5ad0807d774221ca8da98b590a20d450a0",
-                "reference": "fd983e5ad0807d774221ca8da98b590a20d450a0",
+                "url": "https://api.github.com/repos/super-kernel/exception-dispatcher/zipball/161942d679e6b3ee940880b2d2a8e6a640c6c3cf",
+                "reference": "161942d679e6b3ee940880b2d2a8e6a640c6c3cf",
                 "shasum": ""
             },
             "require": {
@@ -743,8 +743,8 @@
                 "issues": "https://github.com/super-kernel/exception-dispatcher/issues",
                 "source": "https://github.com/super-kernel/exception-dispatcher/tree/main"
             },
-            "time": "2026-12-30T06:57:41+00:00",
-            "published-time": "2026-12-30T06:57:45+00:00"
+            "time": "2026-12-31T01:52:10+00:00",
+            "published-time": "2026-12-31T01:52:15+00:00"
         },
         {
             "name": "super-kernel/framework",
@@ -5448,6 +5448,51 @@
             "time": "2024-10-20T05:08:20+00:00"
         },
         {
+            "name": "super-kernel/testing",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/super-kernel/testing.git",
+                "reference": "3551cc0d5d92db12d4e5798391483a4470aba248"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/super-kernel/testing/zipball/3551cc0d5d92db12d4e5798391483a4470aba248",
+                "reference": "3551cc0d5d92db12d4e5798391483a4470aba248",
+                "shasum": ""
+            },
+            "require": {
+                "ext-reflection": "*",
+                "php": ">=8.4.27 <8.5",
+                "super-kernel/annotator": "self.version",
+                "super-kernel/contract": "self.version",
+                "super-kernel/di": "self.version"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.95.27",
+                "phpunit/phpunit": "^13.4.5",
+                "super-kernel/attribute": "self.version"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SuperKernel\\Testing\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Containers built from chosen classes, for testing SuperKernel applications and packages.",
+            "support": {
+                "issues": "https://github.com/super-kernel/testing/issues",
+                "source": "https://github.com/super-kernel/testing/tree/main"
+            },
+            "time": "2026-12-31T01:34:11+00:00",
+            "published-time": "2026-12-31T01:49:29+00:00"
+        },
+        {
             "name": "symfony/event-dispatcher",
             "version": "v8.1.5",
             "source": {
@@ -6149,7 +6194,8 @@
         "super-kernel/exception-dispatcher": 20,
         "super-kernel/framework": 20,
         "super-kernel/logger": 20,
-        "super-kernel/metadata": 20
+        "super-kernel/metadata": 20,
+        "super-kernel/testing": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
