@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Toolchain;
 
+use Src\Toolchain\Exception\DownloadFailedException;
 use Src\Toolchain\Exception\DownloadNotFoundException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -68,10 +69,12 @@ final class Download
     /**
      * Reads a URL. An HTTP request that receives no response or a server error is tried again, after one second and
      * then after two, up to three attempts in all, and the output says so; an answer such as a missing file is final.
+     * A failure names the status of the last answer, and carries the answer for a caller that knows the host.
      *
      * @throws DownloadNotFoundException When the server answers that the URL does not exist, or a local file is
      *                                   missing
-     * @throws RuntimeException          When the URL cannot be read or the proxy variable is invalid
+     * @throws DownloadFailedException   When the URL cannot be read
+     * @throws RuntimeException          When the proxy variable is invalid
      */
     public static function contents(string $url, OutputInterface $output): string
     {
@@ -89,20 +92,21 @@ final class Download
                 return $contents;
             }
 
-            $status = self::status(http_get_last_response_headers());
+            $answer = $http ? HttpAnswer::from(http_get_last_response_headers() ?? [], $url) : null;
+            $status = $answer?->status;
             $path = (string) parse_url($url, PHP_URL_PATH);
 
             if ($http ? 404 === $status || 410 === $status : !file_exists($path)) {
-                throw new DownloadNotFoundException(sprintf('Unable to download %s.', $url));
+                throw new DownloadNotFoundException($url, $answer);
             }
 
             if (!$http || self::ATTEMPTS <= $attempt || (null !== $status && 500 > $status)) {
-                throw new RuntimeException(sprintf('Unable to download %s%s.', $url, HttpProxy::through($url)));
+                throw new DownloadFailedException($url, $answer);
             }
 
             $output->writeln(sprintf(
                 '<comment>%s %s%s; trying again (%d of %d).</comment>',
-                OutputFormatter::escape((string) parse_url($url, PHP_URL_HOST)),
+                OutputFormatter::escape($answer?->host ?? (string) parse_url($url, PHP_URL_HOST)),
                 null === $status ? 'did not answer' : 'answered with status ' . $status,
                 OutputFormatter::escape(HttpProxy::through($url)),
                 $attempt + 1,
@@ -236,13 +240,20 @@ final class Download
     ): void
     {
         $started = hrtime(true);
+        $scheme = parse_url($url, PHP_URL_SCHEME);
+        http_clear_last_response_headers();
         // The connection comes before the temporary file, which a signal could not remove while the server is silent.
         $source = @fopen($url, 'rb', false, stream_context_create([
             'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
         ]));
 
         if (false === $source) {
-            throw new RuntimeException(sprintf('Unable to download %s%s.', $url, HttpProxy::through($url)));
+            throw new DownloadFailedException(
+                $url,
+                'http' === $scheme || 'https' === $scheme
+                    ? HttpAnswer::from(http_get_last_response_headers() ?? [], $url)
+                    : null,
+            );
         }
 
         $length = self::length(stream_get_meta_data($source)['wrapper_data'] ?? null);
@@ -390,24 +401,6 @@ final class Download
                 $length / 1e6,
             ));
         }
-    }
-
-    /**
-     * @param list<string>|null $headers The response headers of every response that a request followed, in order
-     *
-     * @return int|null The status code of the last response, or null when none was received
-     */
-    private static function status(?array $headers): ?int
-    {
-        $status = null;
-
-        foreach ($headers ?? [] as $header) {
-            if (1 === preg_match('~\AHTTP/\S+\s+(\d{3})~', $header, $match)) {
-                $status = (int) $match[1];
-            }
-        }
-
-        return $status;
     }
 
     /**

@@ -5,24 +5,31 @@ declare(strict_types=1);
 namespace Src\Update;
 
 use Src\Toolchain\Download;
+use Src\Toolchain\Exception\DownloadFailedException;
+use Src\Toolchain\HttpAnswer;
 use Src\Toolchain\Platform;
 use Src\Update\Exception\PackagedBinaryException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function ceil;
 use function chmod;
 use function dirname;
 use function fileperms;
+use function gmdate;
 use function is_array;
 use function is_file;
 use function is_string;
 use function is_writable;
 use function json_decode;
+use function max;
+use function preg_match;
 use function rename;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
 use function substr;
+use function time;
 use function unlink;
 
 /**
@@ -42,6 +49,11 @@ final class SelfUpdater
 
     private const string DIGEST_PREFIX = 'sha256:';
 
+    /** @param string|null $latestRelease The API address of the latest release, which only tests change */
+    public function __construct(private readonly ?string $latestRelease = null)
+    {
+    }
+
     /**
      * @param string $version The version of the running binary
      *
@@ -58,9 +70,17 @@ final class SelfUpdater
         $output->writeln('Checking for the latest SKERNEL release.');
 
         try {
-            $release = json_decode(Download::contents(self::LATEST_RELEASE, $output), true);
+            $release = json_decode(Download::contents($this->latestRelease ?? self::LATEST_RELEASE, $output), true);
         } catch (RuntimeException $exception) {
-            throw new RuntimeException('Unable to read the latest SKERNEL release from GitHub.', 0, $exception);
+            $limit = $exception instanceof DownloadFailedException && null !== $exception->answer
+                ? self::limit($exception->answer)
+                : null;
+
+            throw new RuntimeException(
+                'Unable to read the latest SKERNEL release from GitHub' . (null === $limit ? '.' : ': ' . $limit),
+                0,
+                $exception,
+            );
         }
 
         return $this->install($binary, $version, is_array($release) ? $release : [], $output);
@@ -133,5 +153,48 @@ final class SelfUpdater
         }
 
         return $tag;
+    }
+
+    /**
+     * Explains a rate limit of GitHub's API from the headers of its answer: the primary limit, which says how many
+     * requests an hour it allows and when they are available again, or a secondary one, which says how long to wait.
+     *
+     * @return string|null The explanation, or null for an answer that is no rate limit
+     */
+    private static function limit(HttpAnswer $answer): ?string
+    {
+        if (403 !== $answer->status && 429 !== $answer->status) {
+            return null;
+        }
+
+        $limit = $answer->header('x-ratelimit-limit');
+        $reset = $answer->header('x-ratelimit-reset');
+
+        if (
+            '0' === $answer->header('x-ratelimit-remaining')
+            && 1 === preg_match('~\A\d+\z~', (string) $limit)
+            && 1 === preg_match('~\A\d+\z~', (string) $reset)
+        ) {
+            $minutes = max(1, (int) ceil(((int) $reset - time()) / 60));
+
+            return sprintf(
+                'its API allows %d requests an hour from this address, and they are used up until %s UTC, in %s; try'
+                . ' again then.',
+                (int) $limit,
+                gmdate('H:i', (int) $reset),
+                1 === $minutes ? '1 minute' : $minutes . ' minutes',
+            );
+        }
+
+        $wait = $answer->header('retry-after');
+
+        if (1 === preg_match('~\A\d+\z~', (string) $wait)) {
+            return sprintf(
+                'its API asks to wait %s before the next request.',
+                '1' === $wait ? '1 second' : (int) $wait . ' seconds',
+            );
+        }
+
+        return null;
     }
 }

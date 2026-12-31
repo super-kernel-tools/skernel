@@ -25,6 +25,9 @@ final class CurlTransfer
     /** When the last header or data arrived, in seconds of hrtime() */
     public float $arrived;
 
+    /** @var list<string> The header lines of every response so far, in order */
+    public array $headers = [];
+
     /** Why a callback stopped the transfer, or null while it was not stopped */
     public ?string $failure = null;
 

@@ -2,7 +2,8 @@
 # Lets an earlier release of SKERNEL replace itself with self-update on this machine and checks that it became the
 # latest release. FROM names the earlier release, by default the newest one published before the latest; PLATFORM is
 # the binary's platform, such as linux-x86_64. It reads only public releases; GH_TOKEN, when set, authorizes its own
-# reads of the release API, never SKERNEL's.
+# reads of the release API, never SKERNEL's. When self-update fails, it prints the API limit that SKERNEL's read without
+# a token counts against, the one of this runner's address, and fails.
 set -eu
 
 api=https://api.github.com/repos/super-kernel-tools/skernel
@@ -33,6 +34,23 @@ sha256() {
     else
         shasum -a 256 "$1" | cut -d ' ' -f 1
     fi
+}
+
+# Runs self-update and prints what it writes to STDOUT; when it fails, prints the API limit of this runner's address
+# without a token, which a read of rate_limit does not count against, and fails.
+self_update() {
+    if ! output=$(skernel self-update); then
+        [ -z "$output" ] || echo "$output"
+        if limit=$(curl --fail --silent --show-error --location --retry 3 https://api.github.com/rate_limit); then
+            echo "$limit" | jq --raw-output --arg address "this runner's address" '.resources.core
+                | "The unauthenticated API limit of \($address): \(.remaining) of \(.limit) left until "
+                + "\(.reset | strftime("%H:%M")) UTC."' >&2
+        else
+            echo "Unable to read the API limit of this runner's address." >&2
+        fi
+        fail 'self-update failed.'
+    fi
+    echo "$output"
 }
 
 # The digest that the release API reports for the platform's binary of a release.
@@ -78,16 +96,14 @@ found=$(
 
 [ "$(skernel --version)" = "SKERNEL $from" ] || fail "The binary of $from reports $(skernel --version)."
 
-output=$(skernel self-update)
-echo "$output"
+self_update
 echo "$output" | grep -qxF "SKERNEL updated to $latest." || fail "self-update did not report the update to $latest."
 
 [ "$(skernel --version)" = "SKERNEL $latest" ] || fail "After self-update, $binary reports $(skernel --version)."
 [ "sha256:$(sha256 "$binary")" = "$latest_digest" ] || fail "After self-update, $binary does not have the digest $latest_digest."
 [ -x "$binary" ] || fail "After self-update, $binary is not executable."
 
-output=$(skernel self-update)
-echo "$output"
+self_update
 echo "$output" | grep -qxF 'SKERNEL is up to date.' || fail 'A second self-update did not find SKERNEL up to date.'
 [ "sha256:$(sha256 "$binary")" = "$latest_digest" ] || fail 'A second self-update changed the binary.'
 

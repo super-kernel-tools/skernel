@@ -254,7 +254,7 @@ final class CurlDownloadTest extends TestCase
             self::fail('A missing file must stop the download.');
         } catch (RuntimeException $exception) {
             self::assertSame(
-                'Unable to download http://' . $this->address . '/missing?3.',
+                'Unable to download http://' . $this->address . '/missing?3: 127.0.0.1 answered with status 404.',
                 $exception->getMessage(),
             );
         }
@@ -273,7 +273,8 @@ final class CurlDownloadTest extends TestCase
             self::fail('A server error must stop the download.');
         } catch (RuntimeException $exception) {
             self::assertSame(
-                'Unable to download http://' . $this->address . '/unavailable?1.',
+                'Unable to download http://' . $this->address . '/unavailable?1: 127.0.0.1 answered with status'
+                . ' 503.',
                 $exception->getMessage(),
             );
         }

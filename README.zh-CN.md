@@ -296,11 +296,11 @@ The parts store offers no prebuilt parts of snmp for PHP 8.4.29 on linux-x86_64;
 The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the project takes 6.2.8; building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-零件仓库没有这个 PHP 版本和配方的零件时（例如零件仓库还没有构建的 PHP 新版本），或者零件仓库无法访问时，SKERNEL 同样会构建运行时，后一种情况还会指出失败的请求：
+零件仓库没有这个 PHP 版本和配方的零件时（例如零件仓库还没有构建的 PHP 新版本），或者零件仓库无法访问时，SKERNEL 同样会构建运行时，后一种情况还会指出失败的请求，以及收到回应时最后一次回应的状态码：
 
 ```text
 The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe bcc2e7643de92f12; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
-The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
 把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取索引，也不下载 PHP 的零件。只有在没有 `xz` 的 Linux 上，它才会从零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像获取 Zig 的 `.tar.gz`，而两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
@@ -344,7 +344,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 
-服务器须在 20 秒内接受连接并开始回应。查询版本索引、列表或摘要的请求没有收到响应或收到服务器错误时，会在 1 秒和 2 秒后各再试一次，并给出提示；缺少文件之类的明确回答不再重试。下载连续 60 秒没有收到数据，或在服务器声明的长度之前中断时，命令停止并说明已收到多少，再次运行即可重试。
+服务器须在 20 秒内接受连接并开始回应。查询版本索引、列表或摘要的请求没有收到响应或收到服务器错误时，会在 1 秒和 2 秒后各再试一次，并给出提示；缺少文件之类的明确回答不再重试。收到回应后仍失败的下载，会写明发出最后一次回应的主机及其状态码，例如 `api.github.com answered with status 403`。下载连续 60 秒没有收到数据，或在服务器声明的长度之前中断时，命令停止并说明已收到多少，再次运行即可重试。
 
 ## 命令
 
@@ -462,7 +462,12 @@ SKERNEL was installed from its .deb package, so self-update replaces nothing. Up
 
 对于 `.rpm` 安装包，提示中给出的是 `.rpm` 和 `dnf`；对于 Homebrew，给出的是 `brew upgrade skernel`。
 
-从源码运行、无法读取最新 Release 或其中没有当前平台可校验的二进制、无法替换二进制时，会在 STDERR 上打印一条简短的提示，退出码为 1。
+从源码运行、无法读取最新 Release 或其中没有当前平台可校验的二进制、无法替换二进制时，会在 STDERR 上打印一条简短的提示，退出码为 1。不带令牌时，GitHub 的 API 每个地址每小时允许 60 次请求，一台机器自己几乎不会用完，但许多机器共用的地址可能用完；SKERNEL 不发送令牌，GitHub 限制这次读取时，提示会转述 GitHub 回应中的内容：每小时限额已用完、到何时（UTC）恢复、还需多少分钟，并请届时再试；短时限制则写明 GitHub 要求等待多久：
+
+```text
+Unable to read the latest SKERNEL release from GitHub: its API allows 60 requests an hour from this address, and they are used up until 09:12 UTC, in 23 minutes; try again then.
+Unable to download https://api.github.com/repos/super-kernel-tools/skernel/releases/latest: api.github.com answered with status 403.
+```
 
 ### build
 

@@ -28,6 +28,7 @@ use const PHP_BINARY;
  * that it writes, as a mirror of the parts store or another HTTPS host stands in for the network.
  *
  * It answers one request per connection, with the file below its root that the path names or 404, and logs each path.
+ * A file `<path>.head` beside it gives the answer's status line and headers instead, with the file, if any, as its body.
  */
 final class TlsFileServer
 {
@@ -54,7 +55,11 @@ final class TlsFileServer
             file_put_contents($log, $path . "\n", FILE_APPEND);
             $file = $root . $path;
 
-            if (!str_contains($path, '..') && is_file($file)) {
+            if (!str_contains($path, '..') && is_file($file . '.head')) {
+                $body = is_file($file) ? (string) file_get_contents($file) : '';
+                fwrite($client, rtrim((string) file_get_contents($file . '.head')) . "\r\nContent-Length: " . strlen($body)
+                    . "\r\nConnection: close\r\n\r\n" . $body);
+            } elseif (!str_contains($path, '..') && is_file($file)) {
                 $headers = "HTTP/1.1 200 OK\r\nContent-Length: " . filesize($file) . "\r\nConnection: close\r\n\r\n";
                 fwrite($client, $headers);
                 fwrite($client, (string) file_get_contents($file));
