@@ -17,7 +17,7 @@ use Src\Toolchain\PhpReleases;
 use Src\Toolchain\ReleaseIndex;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -142,7 +142,8 @@ final class NewCommandTest extends ToolchainTestCase
             new PhpReleases(new ReleaseIndex(new DailyCache(new Home()))),
             new RuntimeProvider(
                 new Home(),
-                new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
+                new StaticPhpCli(new Home(), new ZigRelease(new Home())),
+                new ZigRelease(new Home()),
                 new ExtensionVersions(new DailyCache(new Home())),
                 $this->partsStore(),
             ),

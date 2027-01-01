@@ -75,12 +75,13 @@ final readonly class RuntimeProvider
     public function __construct(
         private Home              $home,
         private StaticPhpCli      $staticPhpCli,
+        ZigRelease                $zig,
         private ExtensionVersions $extensionVersions,
         private PartsStore        $store,
     )
     {
-        $this->exporter = new PartsExporter($home, $staticPhpCli);
-        $this->parts = new PartsRuntime($home, $staticPhpCli, $extensionVersions, $this->exporter);
+        $this->exporter = new PartsExporter($home, $staticPhpCli, $zig);
+        $this->parts = new PartsRuntime($home, $zig, $staticPhpCli, $extensionVersions, $this->exporter);
         $this->releases = new PhpReleases(new ReleaseIndex(new DailyCache($home)));
     }
 

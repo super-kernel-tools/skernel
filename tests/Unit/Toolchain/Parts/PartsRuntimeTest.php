@@ -15,6 +15,7 @@ use Src\Toolchain\Parts\PartsRuntime;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\StaticPhpCli;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 use function dirname;
@@ -157,9 +158,10 @@ final class PartsRuntimeTest extends ToolchainTestCase
     {
         return new PartsRuntime(
             new Home(),
+            new ZigRelease(new Home()),
             $this->staticPhpCli,
             new ExtensionVersions(new DailyCache(new Home())),
-            new PartsExporter(new Home(), $this->staticPhpCli),
+            new PartsExporter(new Home(), $this->staticPhpCli, new ZigRelease(new Home())),
         );
     }
 
@@ -190,7 +192,11 @@ final class PartsRuntimeTest extends ToolchainTestCase
      */
     private function set(string $name, array $extensions, int $format = PartsExporter::FORMAT): void
     {
-        $parts = new PartsExporter(new Home(), $this->staticPhpCli)->directory('8.4.29', self::RECIPE);
+        $parts = new PartsExporter(
+            new Home(),
+            $this->staticPhpCli,
+            new ZigRelease(new Home()),
+        )->directory('8.4.29', self::RECIPE);
         $needs = [];
         $objects = [];
 
@@ -223,7 +229,7 @@ final class PartsRuntimeTest extends ToolchainTestCase
     /** A Zig whose link writes a PHP that reports swoole 6.2.4, no configuration, and every function */
     private function zigWritingPhp(): void
     {
-        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+        $this->executable($this->home . '/tools/zig/0.17.1/zig', 'case "$1" in '
             . 'version) echo 0.17.1;; '
             . 'cc) for last in "$@"; do :; done; '
             . 'printf \'#!/bin/sh\ncase "$3" in *PHP_CONFIG_FILE_PATH*) echo \047["",""]\047;; '

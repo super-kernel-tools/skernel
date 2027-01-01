@@ -9,6 +9,7 @@ use Src\Toolchain\Home;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\StaticPhpCli;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\ExecutableFinder;
@@ -100,7 +101,7 @@ final readonly class PartsExporter
         'zend opcache' => 'opcache',
     ];
 
-    public function __construct(private Home $home, private StaticPhpCli $staticPhpCli)
+    public function __construct(private Home $home, private StaticPhpCli $staticPhpCli, private ZigRelease $zig)
     {
     }
 
@@ -144,12 +145,14 @@ final readonly class PartsExporter
         }
 
         $sources = $job . '/source/php-src';
-        // A Linux build compiled with Zig, whose tools its commands run again; on macOS they are the system's.
+        // A Linux build compiled with Zig through the wrappers that static-php-cli expects in its package root, which
+        // its commands run again; on macOS they are the system's.
         $linuxTarget = $this->staticPhpCli->target();
-        $zig = null === $linuxTarget ? null : $this->staticPhpCli->zig($job, $output);
+        $zig = null === $linuxTarget ? null : $this->zig->install($output);
         $environment = null === $zig ? [] : [
             ...$zig->environment,
-            'PATH'       => dirname($zig->executable) . PATH_SEPARATOR . getenv('PATH'),
+            'PATH' => $this->home->directory() . '/pkgroot/' . Platform::current() . '/zig' . PATH_SEPARATOR
+                . dirname($zig->executable) . PATH_SEPARATOR . getenv('PATH'),
             'SPC_TARGET' => $linuxTarget,
         ];
         $commands = BuildCommands::read($job, $environment);

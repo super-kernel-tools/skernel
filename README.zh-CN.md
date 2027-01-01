@@ -224,7 +224,7 @@ SKERNEL 等待它运行的程序（例如 Composer、构建的各个进程或 `e
 
 SKERNEL 用自己构建的静态 PHP 来构建、运行和打包项目，而不是系统上的 PHP。`php` 设置把版本写成 `major.minor`（例如 `8.4`）时，选用 php.net 上该分支的最新发布；写成 `major.minor.patch`（例如 `8.4.27`）时精确使用该版本。不指定版本时，SKERNEL 选用满足根包 `require.php` 的最新受支持 PHP 版本。
 
-构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时校验并把它安装到自己的主目录中，Zig 的缓存也放在那里。按照 Zig 软件基金会对下载工具的要求，Zig 以随机顺序从[社区镜像](https://ziglang.org/download/community-mirrors/)下载，某个镜像太慢就换下一个，没有镜像能提供时才从 ziglang.org 下载。Zig 发布的是 `.tar.xz` 归档，Linux 上的 `tar` 只有装了 `xz` 才能解开；在没有 `xz` 的 Linux 上，SKERNEL 改从它的零件仓库下载同一版本的 `.tar.gz`，体积更大，并且只有内容与官方归档一致时才会解开。
+构建出的 PHP 包含项目安装所需的扩展，也就是根清单中、已安装时的开发依赖中，以及每个已安装包中的 `ext-*` 要求，另外再加上打包所需的 `phar` 和 `build` 所需的 `tokenizer`。SKERNEL 使用固定版本的 [static-php-cli](https://github.com/crazywhalecc/static-php-cli)，按平台、版本和扩展组合各构建一次，产出静态 PHP CLI 和用于独立二进制的 micro 运行时，之后重复使用。micro 运行时把 `PHP_SAPI` 报告为 `cli`，所以独立二进制可以启动要求 CLI 的功能，例如 Swoole 服务；SKERNEL 还给它打了补丁，使它在开启 Swoole 的文件钩子（`SWOOLE_HOOK_ALL` 包含它）时，仍能正确读取二进制内部的代码。在 Linux 上，两者都静态链接 musl，并按该架构的基线 CPU 编译，不依赖具体的 Linux 发行版；SKERNEL 用固定版本的 [Zig](https://ziglang.org) 构建它们；在每个平台上，Zig 还负责用零件链接 PHP，见下文。SKERNEL 首次使用 Zig 时自己把它安装到主目录中，Zig 的缓存也放在那里：它从零件仓库下载该版本的 `.tar.gz`（零件仓库把 Zig 的每个官方归档重新压缩后发布），不借助本机的任何程序就把它解开，并且只有内容与官方归档的固定摘要一致时才会安装。
 
 在同一个 SKERNEL 主目录中把同一个运行时再构建一次，得到的文件完全相同。构建在以这个运行时命名的目录中进行，把 php.net 上这个 PHP 版本的发布日记作构建时间，并把操作系统和架构记作构建它的系统，而不是机器的名字：对 PHP 8.4.29，`php -v` 显示 `built: Dec 17 2026 00:00:00`，`phpinfo()` 显示 `Build System => Linux x86_64`。php.net 没有列出这个版本的发布日时，构建记录它实际运行的时间。
 
@@ -283,7 +283,7 @@ Taking 10 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.3 MB) from the other 
 Downloading 20 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.7 MB) from github.com.
 ```
 
-在一台机器上第一次链接时，还会下载 50 到 57 MB 的 Zig（在没有 `xz` 的 Linux 上是 86 到 93 MB 的 `.tar.gz`），以及安装它的 static-php-cli，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
+在一台机器上第一次链接时，还会从零件仓库下载 86 到 93 MB 的 Zig，Zig 也会为这台机器做一次准备；之后的链接只需几秒。零件仓库按 SKERNEL 为 SuperKernel 项目选定的版本提供官方扩展、`swoole` 和 `redis`，它没有提供的扩展（例如 `snmp`）列在它自己的 README 中。它的零件能用于哪些运行时，与本机构建留下的一套零件相同；由于零件仓库把 `curl` 与 OpenLDAP 一起构建，用这些零件链接出的 `curl` 也支持 LDAP。每个归档的大小和 SHA-256 摘要都必须与索引一致，其中每个文件也必须与索引中的摘要一致，才会加入这套零件。这些摘要与零件发布在一起，所以它们证明下载完整，而不能证明来源。零件仓库提供了这些零件之后，下载或链接失败都会让命令停止：
 
 ```text
 The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
@@ -303,9 +303,9 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取索引，也不下载 PHP 的零件。只有在没有 `xz` 的 Linux 上，它才会从零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像获取 Zig 的 `.tar.gz`，而两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
+把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取索引，也不下载 PHP 的零件。Linux 上的构建和每次链接都需要 Zig，它仍以 `.tar.gz` 的形式来自零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像，而两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
 
-环境变量 `SKERNEL_PARTS_STORE` 可以指定零件仓库的一个镜像来代替仓库的 Releases，例如公司或某个地区自己运行的镜像。此时 SKERNEL 从镜像读取索引、下载零件，在没有 `xz` 的 Linux 上连 Zig 的 `.tar.gz` 也从镜像下载；下载提示中显示的是镜像的主机名：
+环境变量 `SKERNEL_PARTS_STORE` 可以指定零件仓库的一个镜像来代替仓库的 Releases，例如公司或某个地区自己运行的镜像。此时 SKERNEL 从镜像读取索引，并从镜像下载零件和 Zig 的 `.tar.gz`；下载提示中显示的是镜像的主机名：
 
 ```bash
 export SKERNEL_PARTS_STORE=https://mirror.example.com/skernel-parts/
@@ -322,8 +322,9 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 
 ```text
 ~/.skernel/
-├── cache/                       php.net and PECL release answers and Zig mirrors, refreshed daily
+├── cache/                       php.net and PECL release answers, refreshed daily
 │   └── zig/                     Zig's caches
+├── certificates/<digest>.pem    the Mozilla roots that SKERNEL carries, on a system without CA certificates
 ├── downloads/                   source archives, shared by every build
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
 ├── parts/<platform>/php-<version>/<recipe>/<set>/
@@ -331,16 +332,17 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 │   ├── core/  ext/  lib/        the objects and libraries of a build, or those that links downloaded
 │   ├── stubs/                   on macOS, stubs of the system's libraries
 │   └── license/                 the licenses of the libraries
-├── pkgroot/<platform>/          Zig and the other packages static-php-cli installs
+├── pkgroot/<platform>/          the packages static-php-cli installs, and Zig laid out for its builds
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
 │   ├── php                      the static PHP CLI
 │   ├── micro.sfx                the micro runtime
 │   └── manifest.json
 ├── tools/spc/<version>/         static-php-cli
+├── tools/zig/<version>/         Zig
 └── work/<job>/                  sources and build output of one build
 ```
 
-用预构建的零件链接运行时只需要联网。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制和 Zig 在运行前都会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在解开前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果以及 Zig 镜像列表都缓存一天，这些站点无法访问时沿用缓存的结果。
+用预构建的零件链接运行时只需要联网，除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验每一次下载；系统没有任何 CA 证书时，则按它自带的 Mozilla 根证书校验。在 macOS 上，SKERNEL 从一个文件读取系统的 CA 证书，通常是 `/etc/ssl/cert.pem`，而不读取钥匙串，所以组织只安装在钥匙串里的根证书不会被信任。请把这样的根证书加入那个文件（下载失败时的消息会写出它的路径），或者把 `SSL_CERT_FILE` 设为一个同时包含它和公共根证书的文件，因为这个文件会取代系统的证书。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`curl`、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制在运行前会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在 SKERNEL 安装它之前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果缓存一天，这些站点无法访问时沿用缓存的结果。
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 

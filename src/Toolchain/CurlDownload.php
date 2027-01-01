@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Src\Toolchain;
 
 use Src\Toolchain\Exception\DownloadFailedException;
+use Src\Toolchain\Exception\DownloadUntrustedException;
 use Symfony\Component\Console\Exception\RuntimeException;
 
 use function array_find_key;
 use function array_shift;
 use function count;
+use function curl_error;
 use function curl_init;
 use function curl_multi_add_handle;
 use function curl_multi_close;
@@ -27,16 +29,12 @@ use function filesize;
 use function fopen;
 use function fwrite;
 use function get_defined_constants;
-use function getenv;
 use function hash_equals;
 use function hash_file;
 use function hrtime;
-use function ini_get;
-use function is_dir;
 use function is_file;
 use function max;
 use function min;
-use function openssl_get_cert_locations;
 use function parse_url;
 use function pcntl_async_signals;
 use function pcntl_signal;
@@ -45,6 +43,7 @@ use function preg_match;
 use function rename;
 use function spl_object_id;
 use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function strlen;
 use function strtolower;
@@ -56,6 +55,7 @@ use const CURL_HTTP_VERSION_2TLS;
 use const CURL_VERSION_HTTP2;
 use const CURLAUTH_BASIC;
 use const CURLE_OK;
+use const CURLE_SSL_CACERT;
 use const CURLMOPT_PIPELINING;
 use const CURLOPT_CAINFO;
 use const CURLOPT_CAPATH;
@@ -89,8 +89,8 @@ use const SIGTERM;
  * once it has the expected length and SHA-256 digest.
  *
  * curl takes nothing from the environment by itself: the proxy is the one that HttpProxy chooses for each file, and
- * the certificates are those that PHP's stream wrappers trust, so a download through curl and one through the
- * wrappers reach the same servers through the same proxy and accept the same certificates.
+ * the certificates are those that TrustedCertificates chooses, as for Download's stream wrappers, so a download through
+ * curl and one through the wrappers reach the same servers through the same proxy and accept the same certificates.
  *
  * Every option is checked as it is set, because curl keeps its default for an option that it refuses, and its default
  * writes the answer to the output. HTTP/2 is asked for only where the linked libcurl speaks it.
@@ -120,23 +120,14 @@ final class CurlDownload
      */
     public static function files(array $files, DownloadProgress $progress, int $stallSeconds): void
     {
-        $locations = openssl_get_cert_locations();
-        $certificates = (string) ini_get('openssl.cafile');
-        $directory = (string) ini_get('openssl.capath');
-
-        // As OpenSSL does for the wrappers without either setting, the variables come first, and what is missing is
-        // left out rather than refused.
-        if ('' === $certificates && '' === $directory) {
-            $certificates = (string) (getenv($locations['default_cert_file_env']) ?: $locations['default_cert_file']);
-            $directory = (string) (getenv($locations['default_cert_dir_env']) ?: $locations['default_cert_dir']);
-        }
-
+        // curl trusts what the stream wrappers of Download trust, not the store of the libcurl that it was built with.
+        $certificates = TrustedCertificates::resolve();
         // The keys are curl's numeric options, which a spread would renumber, so the arrays are joined with +.
-        $trust = (is_file($certificates) ? [
-            CURLOPT_CAINFO => $certificates,
-        ] : []) + (is_dir($directory) ? [
-            CURLOPT_CAPATH => $directory,
-        ] : []);
+        $trust = (null === $certificates->file ? [] : [
+            CURLOPT_CAINFO => $certificates->file,
+        ]) + (null === $certificates->directory ? [] : [
+            CURLOPT_CAPATH => $certificates->directory,
+        ]);
         $version = curl_version();
         // A libcurl without HTTP/2 refuses to be asked for it, and multiplexes nothing.
         $http2 = false !== $version && 0 !== ($version['features'] & CURL_VERSION_HTTP2);
@@ -318,6 +309,13 @@ final class CurlDownload
 
                     if (null !== $transfer->failure) {
                         $failure = new RuntimeException($transfer->failure);
+                    } elseif (
+                        // libcurl's CURLE_PEER_FAILED_VERIFICATION, which PHP names by its former name, also reports a
+                        // certificate for another host, which no other CA certificates would let through.
+                        CURLE_SSL_CACERT === $done['result']
+                        && str_contains(curl_error($transfer->handle), 'SSL certificate ')
+                    ) {
+                        $failure = new DownloadUntrustedException($url, $certificates);
                     } elseif (CURLE_OK !== $done['result'] && !$transfer->answered) {
                         $failure = new DownloadFailedException($url, HttpAnswer::from($transfer->headers, $url));
                     } elseif (CURLE_OK !== $done['result']) {

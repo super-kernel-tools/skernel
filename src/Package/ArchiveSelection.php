@@ -13,6 +13,7 @@ use Src\Filesystem\Directory;
 use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
+use Src\Toolchain\TrustedCertificates;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
@@ -67,6 +68,7 @@ final class ArchiveSelection
     {
         Directory::create($archiveDirectory);
         $written = '';
+        $environment = TrustedCertificates::resolve()->environment();
         // The archive keeps Composer's own name: a name given with --file would join the excludes, unanchored, where a
         // developer's own composer archive excludes only its default names. Plugins load as for the installation, but
         // the project's archive scripts do not run: packaging only reads which files the archive holds.
@@ -78,7 +80,7 @@ final class ArchiveSelection
             '--no-scripts',
             '--no-interaction',
             AnsiOption::matching($output),
-        ], $directory, null, null, null), static function (string $type, string $buffer) use (&$written): void {
+        ], $directory, $environment, null, null), static function (string $type, string $buffer) use (&$written): void {
             $written .= $buffer;
         }, sprintf('the Composer binary %s', $composer[0]));
 

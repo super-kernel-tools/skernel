@@ -11,6 +11,7 @@ use Src\Toolchain\Home;
 use Src\Toolchain\Parts\MakeRecorder;
 use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Runtime;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 use function dirname;
@@ -246,7 +247,11 @@ final class PartsExporterTest extends ToolchainTestCase
             file_put_contents($this->home . '/' . $program . '.order', implode(' ', $objects));
         }
 
-        $directory = new PartsExporter(new Home(), $this->staticPhpCli('echo "│ swoole │  │"'))->export(
+        $directory = new PartsExporter(
+            new Home(),
+            $this->staticPhpCli('echo "│ swoole │  │"'),
+            new ZigRelease(new Home()),
+        )->export(
             $this->job,
             'recipe',
             new Runtime('8.4.27', $this->home . '/bin/php', $this->home . '/micro.sfx'),

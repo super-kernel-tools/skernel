@@ -18,7 +18,7 @@ use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\NullOutput;
 
 use function array_column;
@@ -272,7 +272,8 @@ final class BootstrapTest extends TestCase
             // Provision the managed runtime with the running PHP so that the build neither downloads nor compiles.
             $runtime = new RuntimeProvider(
                 new Home(),
-                new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
+                new StaticPhpCli(new Home(), new ZigRelease(new Home())),
+                new ZigRelease(new Home()),
                 new ExtensionVersions(new DailyCache(new Home())),
                 new PartsStore(new Home()),
             )->directory(

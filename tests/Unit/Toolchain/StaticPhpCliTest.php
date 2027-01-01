@@ -10,6 +10,7 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 use function mkdir;
+use function readlink;
 use function strlen;
 use function substr;
 
@@ -37,6 +38,9 @@ final class StaticPhpCliTest extends ToolchainTestCase
             'download --for-extensions=phar --no-ansi|' . self::target() . '|' . $packages . '|' . $job . "/source\n",
             $output->fetch(),
         );
+        // static-php-cli finds the Zig that SKERNEL installed in its package root, with its wrappers.
+        self::assertSame($this->home . '/tools/zig/0.17.1/zig', readlink($packages . '/zig/zig'));
+        self::assertFileExists($packages . '/zig/zig-cc');
     }
 
     public function testInstallsPkgConfigThroughStaticPhpCliBeforeTheFirstRun(): void

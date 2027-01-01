@@ -9,6 +9,7 @@ use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
 use Src\Project\JsonFile;
 use Src\Project\Project;
+use Src\Toolchain\TrustedCertificates;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -55,6 +56,7 @@ final class ComposerAutoloader
             $project->directory,
             $output,
             sprintf('the Composer binary %s', $composer[0]),
+            TrustedCertificates::resolve()->environment(),
         );
 
         if (0 !== $status) {

@@ -6,6 +6,7 @@ namespace Src\Toolchain;
 
 use Src\Toolchain\Exception\DownloadFailedException;
 use Src\Toolchain\Exception\DownloadNotFoundException;
+use Src\Toolchain\Exception\DownloadUntrustedException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -49,7 +50,8 @@ use const SIGTERM;
 
 /**
  * Downloads over HTTPS through the proxy the environment names, following redirects, and publishes verified files by
- * atomic rename. The output shows what it waits for, so that a slow or broken network never looks like a hang.
+ * atomic rename. The output shows what it waits for, so that a slow or broken network never looks like a hang. Every
+ * request trusts the CA certificates that TrustedCertificates chooses.
  *
  * @internal
  */
@@ -71,25 +73,37 @@ final class Download
      * then after two, up to three attempts in all, and the output says so; an answer such as a missing file is final.
      * A failure names the status of the last answer, and carries the answer for a caller that knows the host.
      *
-     * @throws DownloadNotFoundException When the server answers that the URL does not exist, or a local file is
-     *                                   missing
-     * @throws DownloadFailedException   When the URL cannot be read
-     * @throws RuntimeException          When the proxy variable is invalid
+     * @throws DownloadNotFoundException  When the server answers that the URL does not exist, or a local file is
+     *                                    missing
+     * @throws DownloadUntrustedException When the trusted CA certificates do not verify the server's certificate
+     * @throws DownloadFailedException    When the URL cannot be read
+     * @throws RuntimeException           When the proxy variable is invalid, or the carried CA certificates cannot be
+     *                                    written into the SKERNEL home
      */
     public static function contents(string $url, OutputInterface $output): string
     {
+        $certificates = TrustedCertificates::resolve();
         $context = stream_context_create([
             'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
+            'ssl'  => $certificates->context(),
         ]);
         $scheme = parse_url($url, PHP_URL_SCHEME);
         $http = 'http' === $scheme || 'https' === $scheme;
 
         for ($attempt = 1; ; ++$attempt) {
             http_clear_last_response_headers();
-            $contents = @file_get_contents($url, false, $context);
+            [$contents, $untrusted] = StreamWarnings::watch(static fn(): string|false => file_get_contents(
+                $url,
+                false,
+                $context,
+            ));
 
             if (false !== $contents) {
                 return $contents;
+            }
+
+            if ($untrusted) {
+                throw new DownloadUntrustedException($url, $certificates);
             }
 
             $answer = $http ? HttpAnswer::from(http_get_last_response_headers() ?? [], $url) : null;
@@ -242,10 +256,17 @@ final class Download
         $started = hrtime(true);
         $scheme = parse_url($url, PHP_URL_SCHEME);
         http_clear_last_response_headers();
-        // The connection comes before the temporary file, which a signal could not remove while the server is silent.
-        $source = @fopen($url, 'rb', false, stream_context_create([
+        $certificates = TrustedCertificates::resolve();
+        $context = stream_context_create([
             'http' => self::HTTP_OPTIONS + HttpProxy::options($url),
-        ]));
+            'ssl'  => $certificates->context(),
+        ]);
+        // The connection comes before the temporary file, which a signal could not remove while the server is silent.
+        [$source, $untrusted] = StreamWarnings::watch(static fn(): mixed => fopen($url, 'rb', false, $context));
+
+        if (false === $source && $untrusted) {
+            throw new DownloadUntrustedException($url, $certificates);
+        }
 
         if (false === $source) {
             throw new DownloadFailedException(

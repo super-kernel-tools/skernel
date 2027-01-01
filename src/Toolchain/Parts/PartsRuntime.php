@@ -15,6 +15,7 @@ use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeDirectory;
 use Src\Toolchain\StaticPhpCli;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -39,7 +40,9 @@ use function uniqid;
  * each that the runtime's directory names: the one selected for it, or one that the installation accepts, see
  * PartsSet::serves(), and when it holds every part that the link reads, which a set of the parts store may not. Of the
  * sets that serve, the one with the fewest extensions is linked. The runtime has the required extensions and those
- * they need, and it is checked as a build is before it is published.
+ * they need, and it is checked as a build is before it is published. A link needs only the Zig that SKERNEL installs,
+ * see ZigRelease; static-php-cli is named in the manifest as the toolchain of the recipe, but neither downloaded nor
+ * run.
  *
  * @internal
  */
@@ -47,6 +50,7 @@ final readonly class PartsRuntime
 {
     public function __construct(
         private Home              $home,
+        private ZigRelease        $zig,
         private StaticPhpCli      $staticPhpCli,
         private ExtensionVersions $extensionVersions,
         private PartsExporter     $exporter,
@@ -134,7 +138,7 @@ final readonly class PartsRuntime
         Directory::create($staged);
 
         try {
-            $zig = $this->staticPhpCli->zig($job, $output);
+            $zig = $this->zig->install($output);
 
             if (!is_dir($zig->environment['ZIG_GLOBAL_CACHE_DIR'] ?? '')) {
                 $output->writeln(

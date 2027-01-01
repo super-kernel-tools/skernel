@@ -27,11 +27,10 @@ use function trim;
  * Runs the pinned static-php-cli release, whose self-contained binary StaticPhpCliBinary installs on first use.
  *
  * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. On Linux it
- * builds statically linked musl binaries for the architecture's baseline CPU with the pinned Zig release, see
- * ZigRelease, which it installs before the first run, so no system toolchain has to be installed with sudo. The same
- * Zig links PHP from parts on every platform, and is installed there when a link needs it. static-php-cli also
- * installs its own pkg-config, as its doctor command would; SKERNEL never runs that command, which may try to install
- * system packages with sudo.
+ * builds statically linked musl binaries for the architecture's baseline CPU with the pinned Zig release that SKERNEL
+ * installs, see ZigRelease, laid out in its package root as it expects, see StaticPhpCliZig, so no system toolchain
+ * has to be installed with sudo. static-php-cli also installs its own pkg-config, as its doctor command would; SKERNEL
+ * never runs that command, which may try to install system packages with sudo.
  *
  * @internal
  */
@@ -39,12 +38,9 @@ final readonly class StaticPhpCli
 {
     private StaticPhpCliBinary $binary;
 
-    private ZigRelease $zig;
-
-    public function __construct(private Home $home, ZigMirrors $zigMirrors)
+    public function __construct(private Home $home, private ZigRelease $zig)
     {
         $this->binary = new StaticPhpCliBinary($home);
-        $this->zig = new ZigRelease($home, $zigMirrors);
     }
 
     public function version(): string
@@ -113,29 +109,6 @@ final readonly class StaticPhpCli
     }
 
     /**
-     * Installs static-php-cli and, through it, the pinned Zig, unless both are installed already.
-     *
-     * Only a build on Linux and a link from parts use Zig, so on another platform it is installed for a link only.
-     *
-     * @throws RuntimeException When the platform is unsupported, or static-php-cli or Zig cannot be installed
-     * @throws StoppedException When SIGINT or SIGTERM stopped the installation of Zig
-     */
-    public function zig(string $job, OutputInterface $output): Zig
-    {
-        $home = $this->home->directory();
-        $platform = Platform::current();
-        $executable = $this->binary->install($output);
-
-        return $this->zig->install($executable, sprintf(
-            'static-php-cli %s',
-            $this->binary->version(),
-        ), $platform, $job, [
-            'DOWNLOAD_PATH' => $home . '/downloads',
-            'PKG_ROOT_PATH' => $home . '/pkgroot/' . $platform,
-        ], $output);
-    }
-
-    /**
      * Runs a static-php-cli command in a job directory, which also holds its sources and build output.
      *
      * @param non-empty-list<string> $arguments
@@ -153,7 +126,10 @@ final readonly class StaticPhpCli
         $platform = Platform::current();
         $target = $this->target();
         $description = sprintf('static-php-cli %s', $this->binary->version());
+        // static-php-cli downloads the sources with the system's curl, which needs the carried CA certificates where
+        // the system has none.
         $environment = [
+            ...TrustedCertificates::resolve()->environment(),
             'BUILD_ROOT_PATH' => $job . '/buildroot',
             'DOWNLOAD_PATH'   => $home . '/downloads',
             'PKG_ROOT_PATH'   => $home . '/pkgroot/' . $platform,
@@ -163,9 +139,11 @@ final readonly class StaticPhpCli
 
         if (null !== $target) {
             // A Linux build compiles with Zig, which keeps its caches in the home.
+            $zig = $this->zig->install($output);
+            StaticPhpCliZig::write($zig, $environment['PKG_ROOT_PATH'] . '/zig');
             $environment = [
                 ...$environment,
-                ...$this->zig($job, $output)->environment,
+                ...$zig->environment,
                 'SPC_TARGET' => $target,
             ];
         }
