@@ -16,7 +16,7 @@ use Src\Toolchain\PhpReleases;
 use Src\Toolchain\ReleaseIndex;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -191,7 +191,8 @@ final class ComposerLocatorTest extends ToolchainTestCase
     {
         return new RuntimeProvider(
             new Home(),
-            new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
+            new StaticPhpCli(new Home(), new ZigRelease(new Home())),
+            new ZigRelease(new Home()),
             new ExtensionVersions(new DailyCache(new Home())),
             $this->partsStore(),
         );

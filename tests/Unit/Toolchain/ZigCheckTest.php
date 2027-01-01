@@ -8,14 +8,13 @@ use Src\Toolchain\Zig;
 use Src\Toolchain\ZigCheck;
 
 use function chmod;
-use function unlink;
 
 /**
- * Checks Zig stand-ins, one of them in a directory whose name a shell would take apart.
+ * Checks Zig stand-ins, one of them with a name that a shell would take apart.
  */
 final class ZigCheckTest extends ToolchainTestCase
 {
-    public function testPassesAZigOfThePinnedVersionWithEveryFileThatStaticPhpCliRequires(): void
+    public function testPassesAZigThatReportsThePinnedVersion(): void
     {
         self::assertTrue(ZigCheck::passes($this->zig('zig', 'echo 0.17.1'), '0.17.1'));
     }
@@ -43,32 +42,10 @@ final class ZigCheckTest extends ToolchainTestCase
         self::assertFalse(ZigCheck::passes($zig, '0.17.1'));
     }
 
-    public function testRefusesAZigWithoutAWrapperOfStaticPhpCli(): void
-    {
-        $zig = $this->zig('zig', 'echo 0.17.1');
-        self::assertTrue(unlink($this->home . '/zig/zig-objcopy'));
-
-        self::assertFalse(ZigCheck::passes($zig, '0.17.1'));
-    }
-
-    /** Installs a Zig stand-in below the home, with the wrappers of static-php-cli beside it */
+    /** Installs a Zig stand-in below the home */
     private function zig(string $name, string $script): Zig
     {
         $this->executable($this->home . '/zig/' . $name, $script);
-
-        foreach ([
-            'zig',
-            'zig-cc',
-            'zig-c++',
-            'zig-ar',
-            'zig-ld.lld',
-            'zig-ranlib',
-            'zig-objcopy',
-        ] as $file) {
-            if ($name !== $file) {
-                $this->executable($this->home . '/zig/' . $file, 'exit 0');
-            }
-        }
 
         return new Zig($this->home . '/zig/' . $name, []);
     }

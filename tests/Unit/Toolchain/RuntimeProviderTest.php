@@ -19,7 +19,7 @@ use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -64,6 +64,16 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertNotSame($directory, $provider->directory('8.4.27', new ExtensionRequirements([
             'phar',
         ]), new NullOutput()));
+    }
+
+    /**
+     * The parts store's release of PHP 8.4.29 is `php-8.4.29-bcc2e7643de92f12`: who installs Zig is no part of the
+     * recipe, so the release and every runtime built before serve on.
+     */
+    public function testKeepsTheRecipeOfTheToolchainWhoseSetsTheStorePublished(): void
+    {
+        self::assertSame('2.8.5 zig-0.17.1', new StaticPhpCli(new Home(), new ZigRelease(new Home()))->toolchain());
+        self::assertSame('bcc2e7643de92f12', $this->provider()->recipe());
     }
 
     public function testReusesAPublishedRuntimeWithoutRunningStaticPhpCli(): void
@@ -201,7 +211,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $this->build('6.2.4');
         $provider = $this->provider();
         $this->partsOfPhar($provider);
-        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+        $this->executable($this->home . '/tools/zig/0.17.1/zig', 'case "$1" in '
             . 'version) echo 0.17.1;; '
             . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
         $output = new BufferedOutput();
@@ -217,6 +227,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
         );
         self::assertFileExists($runtime->php);
         self::assertFileDoesNotExist($this->home . '/spc.log');
+        // A link needs Zig alone, not its layout for static-php-cli.
+        self::assertDirectoryDoesNotExist($this->home . '/pkgroot/' . Platform::current() . '/zig');
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -225,7 +237,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $this->build('6.2.4');
         $provider = $this->provider();
         $this->partsOfPhar($provider);
-        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+        $this->executable($this->home . '/tools/zig/0.17.1/zig', 'case "$1" in '
             . 'version) echo 0.17.1;; '
             . 'cc) echo "error: unable to find a part" >&2; exit 1;; esac');
         $output = new BufferedOutput();
@@ -709,7 +721,7 @@ final class RuntimeProviderTest extends ToolchainTestCase
     /** A Zig whose link writes a PHP that reads no configuration */
     private function zigWritingPhp(): void
     {
-        $this->executable($this->home . '/pkgroot/' . Platform::current() . '/zig/zig', 'case "$1" in '
+        $this->executable($this->home . '/tools/zig/0.17.1/zig', 'case "$1" in '
             . 'version) echo 0.17.1;; '
             . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
     }
@@ -719,7 +731,8 @@ final class RuntimeProviderTest extends ToolchainTestCase
     {
         return new RuntimeProvider(
             new Home(),
-            new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
+            new StaticPhpCli(new Home(), new ZigRelease(new Home())),
+            new ZigRelease(new Home()),
             new ExtensionVersions(new DailyCache(new Home())),
             $store ?? $this->partsStore(),
         );

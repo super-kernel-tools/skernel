@@ -8,12 +8,10 @@ use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Tests\Support\PartsSetStandIn;
 use Src\Tests\Support\PartsStoreStandIn;
-use Src\Toolchain\DailyCache;
 use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsStore;
-use Src\Toolchain\Platform;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 
 use function chmod;
 use function dirname;
@@ -61,21 +59,9 @@ abstract class ToolchainTestCase extends TestCase
     /** Installs a static-php-cli script and a Zig that needs no download */
     protected function staticPhpCli(string $script): StaticPhpCli
     {
-        $staticPhpCli = new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home())));
-        $packages = $this->home . '/pkgroot/' . Platform::current();
+        $staticPhpCli = new StaticPhpCli(new Home(), new ZigRelease(new Home()));
         $this->executable($this->home . '/tools/spc/' . $staticPhpCli->version() . '/spc', $script);
-        $this->executable($packages . '/zig/zig', 'echo 0.17.1');
-
-        foreach ([
-            'zig-cc',
-            'zig-c++',
-            'zig-ar',
-            'zig-ld.lld',
-            'zig-ranlib',
-            'zig-objcopy',
-        ] as $wrapper) {
-            $this->executable($packages . '/zig/' . $wrapper, 'exit 0');
-        }
+        $this->executable($this->home . '/tools/zig/0.17.1/zig', 'echo 0.17.1');
 
         return $staticPhpCli;
     }

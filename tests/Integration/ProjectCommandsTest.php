@@ -20,7 +20,7 @@ use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\Platform;
 use Src\Toolchain\RuntimeProvider;
 use Src\Toolchain\StaticPhpCli;
-use Src\Toolchain\ZigMirrors;
+use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process;
 
@@ -163,7 +163,8 @@ final class ProjectCommandsTest extends TestCase
         try {
             $runtime = new RuntimeProvider(
                 new Home(),
-                new StaticPhpCli(new Home(), new ZigMirrors(new DailyCache(new Home()))),
+                new StaticPhpCli(new Home(), new ZigRelease(new Home())),
+                new ZigRelease(new Home()),
                 new ExtensionVersions(new DailyCache(new Home())),
                 new PartsStore(new Home()),
             )->directory($this->version, new ExtensionRequirements([
