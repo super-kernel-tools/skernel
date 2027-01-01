@@ -14,6 +14,7 @@ use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Parts\PartsRuntime;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -160,7 +161,7 @@ final class PartsRuntimeTest extends ToolchainTestCase
             new Home(),
             new ZigRelease(new Home()),
             $this->staticPhpCli,
-            new ExtensionVersions(new DailyCache(new Home())),
+            new ExtensionVersions(new DailyCache(new Home()), new SourceStore(new Home())),
             new PartsExporter(new Home(), $this->staticPhpCli, new ZigRelease(new Home())),
         );
     }

@@ -12,6 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 use function is_array;
 use function is_string;
+use function preg_match;
 use function sprintf;
 use function substr_count;
 
@@ -99,5 +100,36 @@ final readonly class PhpReleases
         $day = DateTimeImmutable::createFromFormat('!j M Y', $date, new DateTimeZone('UTC'));
 
         return false === $day ? null : $day->getTimestamp();
+    }
+
+    /**
+     * The SHA-256 digest that php.net publishes for a source archive of a release, against which SKERNEL checks that
+     * archive from any host.
+     *
+     * @param string $version An exact version such as 8.4.27
+     * @param string $file    The archive, such as php-8.4.27.tar.gz
+     *
+     * @return string|null Null when php.net lists no such archive of the release, or no digest of it
+     *
+     * @throws RuntimeException When php.net cannot be read and nothing is cached
+     */
+    public function digest(string $version, string $file, OutputInterface $output): ?string
+    {
+        $release = $this->index->get($version, 'index.php?json&version=' . $version, $output);
+        $archives = is_array(
+            $release,
+        ) && $version === ($release['version'] ?? null) ? $release['source'] ?? null : null;
+
+        foreach (is_array($archives) ? $archives : [] as $archive) {
+            $sha256 = is_array(
+                $archive,
+            ) && $file === ($archive['filename'] ?? null) ? $archive['sha256'] ?? null : null;
+
+            if (is_string($sha256) && 1 === preg_match('~\A[0-9a-f]{64}\z~', $sha256)) {
+                return $sha256;
+            }
+        }
+
+        return null;
     }
 }

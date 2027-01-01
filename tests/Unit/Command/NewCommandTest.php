@@ -16,6 +16,7 @@ use Src\Toolchain\Home;
 use Src\Toolchain\PhpReleases;
 use Src\Toolchain\ReleaseIndex;
 use Src\Toolchain\RuntimeProvider;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Application;
@@ -144,8 +145,9 @@ final class NewCommandTest extends ToolchainTestCase
                 new Home(),
                 new StaticPhpCli(new Home(), new ZigRelease(new Home())),
                 new ZigRelease(new Home()),
-                new ExtensionVersions(new DailyCache(new Home())),
+                new ExtensionVersions(new DailyCache(new Home()), new SourceStore(new Home())),
                 $this->partsStore(),
+                new SourceStore(new Home()),
             ),
         )));
         $command->setName('new');

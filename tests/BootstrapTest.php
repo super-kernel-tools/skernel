@@ -17,6 +17,7 @@ use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\RuntimeProvider;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\NullOutput;
@@ -274,8 +275,9 @@ final class BootstrapTest extends TestCase
                 new Home(),
                 new StaticPhpCli(new Home(), new ZigRelease(new Home())),
                 new ZigRelease(new Home()),
-                new ExtensionVersions(new DailyCache(new Home())),
+                new ExtensionVersions(new DailyCache(new Home()), new SourceStore(new Home())),
                 new PartsStore(new Home()),
+                new SourceStore(new Home()),
             )->directory(
                 $version,
                 Extensions::required(new ProjectLocator()->locate($root)),
