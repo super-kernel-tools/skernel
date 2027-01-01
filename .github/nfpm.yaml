@@ -1,9 +1,9 @@
 # The .deb and .rpm packages of a released binary, built by .github/scripts/build-packages.sh from a directory that
 # holds the binary as skernel, its INSTALLER mark, the LICENSE, and the completion scripts that the binary prints for
-# bash, zsh, and fish. The binary lives in a directory of its own with the
-# mark beside it, which tells self-update that a package manager installed it, and /usr/bin links to it. The binary is
-# static, so the packages depend on nothing and run no scripts. The script sets SKERNEL_PACKAGE_VERSION, the release's
-# SemVer version, and SKERNEL_PACKAGE_ARCH, amd64 or arm64, which nFPM names x86_64 or aarch64 in an .rpm.
+# bash, zsh, and fish. The binary lives in a directory of its own with the mark beside it, which tells self-update that
+# a package manager installed it, and /usr/bin links to it. The binary is static, so the packages depend on nothing and
+# run no scripts. The script sets SKERNEL_PACKAGE_VERSION, the release's SemVer version, and SKERNEL_PACKAGE_ARCH, amd64
+# or arm64, which nFPM names x86_64 or aarch64 in an .rpm.
 # Each completion script goes where its shell loads a command's completion on demand, by the command's name. Debian's
 # zsh reads the directory vendor-completions where Fedora's reads site-functions.
 name: skernel
