@@ -342,7 +342,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 └── work/<job>/                  sources and build output of one build
 ```
 
-用预构建的零件链接运行时只需要联网，除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验每一次下载；系统没有任何 CA 证书时，则按它自带的 Mozilla 根证书校验。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`curl`、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制在运行前会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在 SKERNEL 安装它之前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果缓存一天，这些站点无法访问时沿用缓存的结果。
+用预构建的零件链接运行时只需要联网，除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验每一次下载；系统没有任何 CA 证书时，则按它自带的 Mozilla 根证书校验。在 macOS 上，SKERNEL 从一个文件读取系统的 CA 证书，通常是 `/etc/ssl/cert.pem`，而不读取钥匙串，所以组织只安装在钥匙串里的根证书不会被信任。请把这样的根证书加入那个文件（下载失败时的消息会写出它的路径），或者把 `SSL_CERT_FILE` 设为一个同时包含它和公共根证书的文件，因为这个文件会取代系统的证书。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`curl`、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制在运行前会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在 SKERNEL 安装它之前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果缓存一天，这些站点无法访问时沿用缓存的结果。
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 
