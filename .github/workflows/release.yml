@@ -16,7 +16,6 @@ on:
       - .github/scripts/**
       - .github/workflows/release.yml
       - bin/**
-      - generator/**
       - src/**
       - composer.json
       - composer.lock

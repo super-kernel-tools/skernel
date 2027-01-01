@@ -13,7 +13,6 @@
     </testsuites>
     <source>
         <include>
-            <directory>generator/src</directory>
             <directory>src</directory>
         </include>
     </source>

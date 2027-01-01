@@ -9,6 +9,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 use Src\Filesystem\Directory;
+use Src\Process\EntryScript;
 use Src\Toolchain\Home;
 use Symfony\Component\Console\Exception\RuntimeException;
 
@@ -26,36 +27,75 @@ use function str_starts_with;
 use function strlen;
 use function substr;
 use function uniqid;
+use function var_export;
 
 use const SORT_STRING;
 
 /**
- * Locates the generator that a project's child process runs: SKERNEL's own `generator/` directory from source, or a
- * copy extracted to the SKERNEL home from a PHAR, because another process cannot read a standalone binary's PHAR.
+ * Locates the entry of the generator that a project's child process runs: generated code beside SKERNEL's own
+ * `src/Generator/` from source, or a copy extracted to the SKERNEL home from a PHAR, because another process cannot
+ * read a standalone binary's PHAR.
  *
  * @internal
  */
 final readonly class GeneratorLocator
 {
+    /**
+     * The child process's entry, generated like every other entry of SKERNEL's; `%s` is the PHP expression of the
+     * directory that holds the generator's classes. It loads every generator class from there before the project's
+     * autoloader could offer another copy of them, so a target that is itself SKERNEL cannot substitute its own.
+     */
+    private const string ENTRY = <<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        $directory = %s;
+
+        spl_autoload_register(static function (string $class) use ($directory): void {
+            if (str_starts_with($class, 'SKERNEL\\Generator\\')) {
+                require $directory . '/' . str_replace('\\', '/', substr($class, 18)) . '.php';
+            }
+        }, true, true);
+
+        foreach (
+            new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            ) as $file
+        ) {
+            $relative = substr($file->getPathname(), strlen($directory) + 1, -4);
+            class_exists('SKERNEL\\Generator\\' . str_replace('/', '\\', $relative));
+        }
+
+        exit(SKERNEL\Generator\Entry\ChildProcess::run($argv));
+
+        PHP;
+
     public function __construct(private Home $home)
     {
     }
 
     /**
-     * @return string The directory that holds `generate.php`
+     * From source, the entry is written to a temporary file that the caller removes once the child has ended; from a
+     * PHAR, it is the `generate.php` of the extracted copy, which stays.
      *
-     * @throws RuntimeException When the generator cannot be extracted from the PHAR
+     * @throws RuntimeException When the entry cannot be written, or the generator cannot be extracted from the PHAR
      */
-    public function directory(): string
+    public function entry(): EntryScript
     {
-        $source = dirname(__DIR__, 2) . '/generator';
+        $source = dirname(__DIR__) . '/Generator';
 
-        return str_starts_with($source, 'phar://') ? $this->extract($source) : $source;
+        if (str_starts_with($source, 'phar://')) {
+            return new EntryScript($this->extract($source) . '/generate.php');
+        }
+
+        return EntryScript::write(sprintf(self::ENTRY, var_export($source, true)));
     }
 
     /**
-     * Copies the generator to `generator/<sha256 of its files>/` below the SKERNEL home, assembled in a job below
-     * `work/` and published by atomic rename, and reuses a copy with the same digest.
+     * Copies the generator's classes to `src/` of `generator/<sha256>/` below the SKERNEL home, beside the entry
+     * `generate.php` written for that directory, assembled in a job below `work/` and published by atomic rename. The
+     * digest covers the paths and contents of the classes and of the entry, and a copy with the same digest is reused.
      *
      * @return string The extracted directory
      *
@@ -63,7 +103,9 @@ final readonly class GeneratorLocator
      */
     public function extract(string $source): string
     {
-        $files = [];
+        $files = [
+            'generate.php' => sprintf(self::ENTRY, "__DIR__ . '/src'"),
+        ];
 
         /** @var SplFileInfo $entry */
         foreach (new RecursiveIteratorIterator(
@@ -76,7 +118,7 @@ final readonly class GeneratorLocator
                     throw new RuntimeException(sprintf('Unable to read %s.', $entry->getPathname()));
                 }
 
-                $files[substr($entry->getPathname(), strlen($source) + 1)] = $contents;
+                $files['src/' . substr($entry->getPathname(), strlen($source) + 1)] = $contents;
             }
         }
 

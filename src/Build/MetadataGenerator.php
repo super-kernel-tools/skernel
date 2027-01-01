@@ -55,10 +55,7 @@ final readonly class MetadataGenerator
         OutputInterface $output,
     ): Report
     {
-        $command = [
-            ...Executable::command($php, 'PHP'),
-            $this->generatorLocator->directory() . '/generate.php',
-        ];
+        $command = Executable::command($php, 'PHP');
         $request = tempnam(sys_get_temp_dir(), 'skernel-request-');
         $reportPath = tempnam(sys_get_temp_dir(), 'skernel-report-');
         $fatalClasses = [];
@@ -67,7 +64,11 @@ final readonly class MetadataGenerator
             throw new RuntimeException('Unable to create the temporary files of the build.');
         }
 
+        $entry = null;
+
         try {
+            $entry = $this->generatorLocator->entry();
+
             while (true) {
                 new Request(
                     $project->directory,
@@ -83,6 +84,7 @@ final readonly class MetadataGenerator
                 $status = ProcessRunner::run(
                     [
                         ...$command,
+                        $entry->path,
                         $request,
                         $reportPath,
                     ],
@@ -122,6 +124,7 @@ final readonly class MetadataGenerator
         } catch (GeneratorException $exception) {
             throw new RuntimeException($exception->getMessage(), 0, $exception);
         } finally {
+            $entry?->remove();
             @unlink($request);
             @unlink($reportPath);
         }
