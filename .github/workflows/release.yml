@@ -11,6 +11,7 @@ on:
       - '[0-9]+.[0-9]+.[0-9]+*'
   pull_request:
     paths:
+      - .github/completion/**
       - .github/homebrew/**
       - .github/nfpm.yaml
       - .github/scripts/**
@@ -141,13 +142,16 @@ jobs:
         if: runner.os == 'Linux'
         run: .github/scripts/build-packages.sh "$BINARY"
 
-      # apt installs the .deb on the runner and dnf the .rpm in a Fedora container, each checked and removed again.
+      # apt installs the .deb on the runner and dnf the .rpm in a Fedora container, each checked and removed again. Each
+      # has bash-completion first, so that the check also completes skernel in bash.
       - name: Check the packages
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get install --yes --no-install-recommends bash-completion
           sudo env VERSION="$VERSION" .github/scripts/check-package.sh "$BINARY.deb"
           docker run --rm --volume "$PWD:/check" --workdir /check --env VERSION registry.fedoraproject.org/fedora:45 \
-            .github/scripts/check-package.sh "$BINARY.rpm"
+            sh -c 'dnf install --assumeyes bash-completion && exec .github/scripts/check-package.sh "$1"' \
+            sh "$BINARY.rpm"
 
       - uses: actions/upload-artifact@v7
         with:

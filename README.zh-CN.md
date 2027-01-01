@@ -27,7 +27,7 @@ SKERNEL 是一个不需要 PHP 的独立二进制，分三步安装：
    skernel --version
    ```
 
-3. 启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [Shell 补全](#shell-补全)：
+3. 启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [Shell 补全](#shell-补全)。安装包和 Homebrew 会自行安装补全，所以这一步只适用于独立二进制：
 
    ```bash
    echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
@@ -35,7 +35,7 @@ SKERNEL 是一个不需要 PHP 的独立二进制，分三步安装：
 
 ### apt 与 dnf 安装包
 
-每个发布还为 `linux-x86_64` 和 `linux-aarch64` 提供 SKERNEL 的 `.deb` 和 `.rpm` 安装包，命名方式与二进制相同，例如 `skernel-linux-x86_64.deb`，由系统的包管理器负责安装、升级和卸载。二进制是静态链接的，所以安装包不依赖任何其他包，也不运行任何脚本。它把二进制安装为 `/usr/libexec/skernel/skernel`，让 `/usr/bin/skernel` 链接到它，并在旁边放一个名为 `INSTALLER` 的文件，告诉 [`self-update`](#self-update) 是哪个包管理器安装了 SKERNEL。SKERNEL 仍以你的用户身份运行，下载和构建的所有内容仍放在你的主目录下它自己的主目录 `~/.skernel` 中，详见[受管 PHP](#受管-php)。
+每个发布还为 `linux-x86_64` 和 `linux-aarch64` 提供 SKERNEL 的 `.deb` 和 `.rpm` 安装包，命名方式与二进制相同，例如 `skernel-linux-x86_64.deb`，由系统的包管理器负责安装、升级和卸载。二进制是静态链接的，所以安装包不依赖任何其他包，也不运行任何脚本。它把二进制安装为 `/usr/libexec/skernel/skernel`，让 `/usr/bin/skernel` 链接到它，并在旁边放一个名为 `INSTALLER` 的文件，告诉 [`self-update`](#self-update) 是哪个包管理器安装了 SKERNEL。它还把 bash、zsh 和 fish 的补全脚本安装到各个 shell 加载它们的位置，这样在新的 shell 中按 Tab 就能补全 SKERNEL，详见 [Shell 补全](#shell-补全)。SKERNEL 仍以你的用户身份运行，下载和构建的所有内容仍放在你的主目录下它自己的主目录 `~/.skernel` 中，详见[受管 PHP](#受管-php)。
 
 在 Debian 或 Ubuntu 上：
 
@@ -62,7 +62,7 @@ brew install super-kernel-tools/tap/skernel
 brew upgrade skernel
 ```
 
-该 formula 安装发布为当前机器平台提供的二进制，并按其 SHA-256 摘要校验；二进制放在 keg 的 `libexec` 中，旁边是 `INSTALLER` 文件，并链接到 Homebrew 的 `bin`。每个发布在发布时更新该 formula。`brew uninstall skernel` 将其卸载；与安装包一样，`~/.skernel` 和其他位置的独立 SKERNEL 都会保留。
+该 formula 安装发布为当前机器平台提供的二进制，并按其 SHA-256 摘要校验；二进制放在 keg 的 `libexec` 中，旁边是 `INSTALLER` 文件，并链接到 Homebrew 的 `bin`。它还把 bash、zsh 和 fish 的补全脚本安装到 Homebrew 的补全目录中，详见 [Shell 补全](#shell-补全)。每个发布在发布时更新该 formula。`brew uninstall skernel` 将其卸载；与安装包一样，`~/.skernel` 和其他位置的独立 SKERNEL 都会保留。
 
 ### 校验下载
 
@@ -76,7 +76,13 @@ gh attestation verify skernel-linux-x86_64.deb -R super-kernel-tools/skernel
 
 ### Shell 补全
 
-SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。把对应的一行加入所用 shell 的配置文件，并打开新的 shell 后，补全即可使用。
+SKERNEL 可以在 bash、zsh 和 fish 中补全命令及其选项。
+
+通过 `.deb` 或 `.rpm` 安装包安装时，无需添加任何内容，新的 shell 中补全即可使用。安装包把每个 shell 的脚本安装到该 shell 加载它的位置：`/usr/share/bash-completion/completions/skernel`；zsh 存放软件包补全的目录中的 `_skernel`，`.deb` 为 `/usr/share/zsh/vendor-completions`，`.rpm` 为 `/usr/share/zsh/site-functions`；以及 `/usr/share/fish/vendor_completions.d/skernel.fish`。bash 需要 `bash-completion` 软件包，zsh 需要运行 `compinit`，大多数 zsh 配置都会运行它。
+
+通过 Homebrew 安装时，formula 把同样的脚本安装到 Homebrew 的补全目录中。用 Homebrew 安装的 fish 直接读取它们；bash、zsh 以及以其他方式安装的 fish，需要按 Homebrew 的 [Shell Completion](https://docs.brew.sh/Shell-Completion) 指南设置好 shell 后才会读取。
+
+使用独立二进制时，把对应的一行加入所用 shell 的配置文件，然后打开新的 shell。
 
 bash 加入 `~/.bashrc`，脚本需要 `bash-completion` 软件包：
 
@@ -98,7 +104,7 @@ eval "$(skernel completion fish)"
 
 按 Tab 只补全 SKERNEL 自己知道的内容：它的命令、命令的选项，以及 SKERNEL 为某个选项或参数定义的取值，例如 `completion` 的 shell、`help` 的命令名和 `list --format` 的格式。命令转交给其他程序的参数不会得到任何补全，也就是 `composer`、`exec`、`php`、`run`、`start`、`test` 以及项目声明的命令的参数；`--` 之后的内容同样如此。项目声明的命令也不会出现在补全中，因为找到它们需要读取项目的配置文件：补全不读取文件、不启动程序，也不使用网络。
 
-每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新。`skernel completion --help` 还说明了如何把脚本安装成文件。
+有了这些行，每个新的 shell 都会向 SKERNEL 获取脚本，因此 `self-update` 之后补全仍保持最新；安装包和 Homebrew 每次升级时都会安装新的脚本。`skernel completion --help` 还说明了如何把脚本安装成文件。
 
 ## 控制台
 

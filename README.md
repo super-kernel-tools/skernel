@@ -27,7 +27,7 @@ SKERNEL is a single binary that needs no PHP. Install it in three steps:
    skernel --version
    ```
 
-3. Enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; [Shell completion](#shell-completion) gives the lines for zsh and fish:
+3. Enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; [Shell completion](#shell-completion) gives the lines for zsh and fish. A package or Homebrew installs completion itself, so this step is only for the standalone binary:
 
    ```bash
    echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
@@ -35,7 +35,7 @@ SKERNEL is a single binary that needs no PHP. Install it in three steps:
 
 ### Packages for apt and dnf
 
-Each release also offers SKERNEL as a `.deb` and an `.rpm` package for `linux-x86_64` and `linux-aarch64`, named like the binaries, such as `skernel-linux-x86_64.deb`, so that the system's package manager installs, upgrades, and removes it. A package depends on nothing, because the binary is static, and runs no scripts. It installs the binary as `/usr/libexec/skernel/skernel`, links `/usr/bin/skernel` to it, and puts a file named `INSTALLER` beside it, which tells [`self-update`](#self-update) which package manager installed SKERNEL. SKERNEL still runs as your user and keeps everything it downloads and builds in its home directory under yours, `~/.skernel`, as described under [Managed PHP](#managed-php).
+Each release also offers SKERNEL as a `.deb` and an `.rpm` package for `linux-x86_64` and `linux-aarch64`, named like the binaries, such as `skernel-linux-x86_64.deb`, so that the system's package manager installs, upgrades, and removes it. A package depends on nothing, because the binary is static, and runs no scripts. It installs the binary as `/usr/libexec/skernel/skernel`, links `/usr/bin/skernel` to it, and puts a file named `INSTALLER` beside it, which tells [`self-update`](#self-update) which package manager installed SKERNEL. It also installs the completion scripts for bash, zsh, and fish where each shell loads them, so that Tab completes SKERNEL in a new shell, as [Shell completion](#shell-completion) describes. SKERNEL still runs as your user and keeps everything it downloads and builds in its home directory under yours, `~/.skernel`, as described under [Managed PHP](#managed-php).
 
 On Debian or Ubuntu:
 
@@ -62,7 +62,7 @@ brew install super-kernel-tools/tap/skernel
 brew upgrade skernel
 ```
 
-The formula installs the binary that the release publishes for the machine's platform, checked against its SHA-256 digest, into the keg's `libexec` with the `INSTALLER` file beside it, and links it into Homebrew's `bin`. Each release updates the formula when it is published. `brew uninstall skernel` removes it; as with the packages, `~/.skernel` and a standalone SKERNEL elsewhere stay.
+The formula installs the binary that the release publishes for the machine's platform, checked against its SHA-256 digest, into the keg's `libexec` with the `INSTALLER` file beside it, and links it into Homebrew's `bin`. It also installs the completion scripts for bash, zsh, and fish into Homebrew's completion directories, as [Shell completion](#shell-completion) describes. Each release updates the formula when it is published. `brew uninstall skernel` removes it; as with the packages, `~/.skernel` and a standalone SKERNEL elsewhere stay.
 
 ### Verifying a download
 
@@ -76,7 +76,13 @@ The check fails for a file that the workflow did not build or that changed since
 
 ### Shell completion
 
-SKERNEL completes its commands and their options in bash, zsh, and fish. Completion works once the line for your shell is in its configuration file and a new shell has started.
+SKERNEL completes its commands and their options in bash, zsh, and fish.
+
+With a `.deb` or `.rpm` package, completion works in a new shell with nothing to add. The package installs each shell's script where that shell loads it: `/usr/share/bash-completion/completions/skernel`, `_skernel` in zsh's directory for packaged completions, which is `/usr/share/zsh/vendor-completions` for the `.deb` and `/usr/share/zsh/site-functions` for the `.rpm`, and `/usr/share/fish/vendor_completions.d/skernel.fish`. bash needs the `bash-completion` package, and zsh needs `compinit` to run, as most zsh configurations do.
+
+With Homebrew, the formula installs the same scripts into Homebrew's completion directories. A fish installed with Homebrew reads them as they are; bash, zsh, and a fish installed otherwise read them once the shell is set up as Homebrew's [Shell Completion](https://docs.brew.sh/Shell-Completion) guide describes.
+
+With the standalone binary, add the line for your shell to its configuration file and start a new shell.
 
 In bash, add it to `~/.bashrc`; the script needs the `bash-completion` package:
 
@@ -98,7 +104,7 @@ eval "$(skernel completion fish)"
 
 Tab completes what SKERNEL knows itself: its commands, their options, and the values that SKERNEL defines for an option or an argument, such as the shells of `completion`, the commands of `help`, and the formats of `list --format`. It offers nothing for the arguments that a command passes on to another program, which are those of `composer`, `exec`, `php`, `run`, `start`, `test`, and the commands that a project declares, and nothing after `--`. Nor does it offer the commands that a project declares, since finding them means reading the project's configuration file: completing reads no file, starts no program, and uses no network.
 
-Every new shell asks SKERNEL for the script, so completion stays current after `self-update`. `skernel completion --help` also describes installing the script as a file.
+With these lines, every new shell asks SKERNEL for the script, so completion stays current after `self-update`; a package or Homebrew installs the new scripts with each upgrade. `skernel completion --help` also describes installing the script as a file.
 
 ## Console
 
