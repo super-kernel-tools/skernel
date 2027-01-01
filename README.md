@@ -247,7 +247,7 @@ The managed PHP reads no `php.ini` file and scans no directory for one, whatever
 
 A value is a string on one line, an integer, or `true` or `false`, which become `1` and `0`, and PHP reads it as it reads `-d name=value`, so `"E_ALL & ~E_DEPRECATED"` sets `error_reporting` as on the command line. The extensions come from the `ext-*` requirements and are built in, so `extension` and `zend_extension` are refused. A PHAR that `package.phar` writes carries no settings and runs with those of the PHP that starts it. A PHP process that the application starts through `PHP_BINARY` gets PHP's defaults, as with `php -d`, unless the application passes the settings on.
 
-When the installation limits the version of `ext-swoole` or `ext-redis`, through a requirement or a conflict, SKERNEL builds the latest stable PECL release that it accepts. Any other extension is built at the version static-php-cli selects, and a build that ends up with an extension version the installation does not accept fails instead of being used.
+When the installation limits the version of `ext-swoole` or `ext-redis`, through a requirement or a conflict, SKERNEL builds the latest stable PECL release that it accepts among those that the parts store keeps, and says so when PECL already lists a newer one that the store does not keep yet. Any other extension is built at the version of SKERNEL's source manifest, such as `zip` 1.22.8, or at the version static-php-cli selects where the manifest pins none of its sources, and a build that ends up with an extension version the installation does not accept fails instead of being used.
 
 static-php-cli builds an extension with only the libraries that it cannot do without, which leaves two extensions short of what a developer expects of them, so SKERNEL asks for the rest. `mbstring` has its regular expression functions, `mb_ereg` and the others. `gd` reads and writes JPEG and WebP beside PNG, GIF, and BMP, and draws text with FreeType; AVIF is not included. A build whose `mbstring` or `gd` lacks one of these fails instead of being used.
 
@@ -266,7 +266,7 @@ Zig prepares itself for this machine once, which takes up to a minute.
 When a set cannot link the runtime, SKERNEL says why and goes on as if there were no parts:
 
 ```text
-The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/bcc2e7643de92f12/e294ed588299c85e does not match its digest.
+The parts of this machine could not link PHP 8.4.29: The part ext/swoole/0123-swoole.o in ~/.skernel/parts/linux-x86_64/php-8.4.29/f3947991010e8765/e294ed588299c85e does not match its digest.
 ```
 
 Keeping the parts needs `nm` and `strip`, which come with the C compiler that a build needs: binutils on Linux and the command line tools on a Mac. Without them, or when the objects cannot be read, the built runtime is used all the same, and SKERNEL says why no parts were kept:
@@ -292,7 +292,7 @@ Downloading 20 prebuilt parts of PHP 8.4.29 for linux-x86_64 (6.7 MB) from githu
 The first link on a machine also downloads Zig from the parts store, 86 to 93 MB, and Zig prepares itself for the machine once; later links take seconds. The store offers the official extensions, `swoole`, and `redis`, at the versions that SKERNEL selects for a SuperKernel project, and its own README lists what it leaves out, such as `snmp`. Its parts serve a runtime as a set that a build kept serves one, and `curl` from them speaks LDAP, because the store builds it beside OpenLDAP. Each archive has to match the size and the SHA-256 digest that the index names, and each file in it the digest of the index, before it joins the set. The digests are published beside the parts, so they prove an intact download, not its origin. Once the store offers the parts, a failure to download or link them stops the command:
 
 ```text
-The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
+The prebuilt parts cannot provide PHP 8.4.29: The download of https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-f3947991010e8765/linux-x86_64-ext-swoole-0123456789abcdef.tar.gz does not match its expected checksum. Set "prebuilt" to false in skernel.json to build it on this machine.
 ```
 
 When the store offers no parts of a required extension, or not the version that the runtime takes, SKERNEL builds the runtime and keeps its parts:
@@ -305,13 +305,13 @@ The prebuilt parts of PHP 8.4.29 for linux-x86_64 have swoole 6.2.7, where the p
 It builds as well when the store has no parts of the PHP version and recipe, such as a PHP release that the store has not built yet, and when the store cannot be reached, naming the request that failed and the status of its last answer, if one arrived:
 
 ```text
-The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe bcc2e7643de92f12; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
-The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
+The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the recipe f3947991010e8765; building PHP 8.4.30 for linux-x86_64 with static-php-cli.
+The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-f3947991010e8765/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index and downloads no parts of PHP. Zig, which a build on Linux and every link need, still comes as `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and neither can alter Zig, which is checked against the pinned digest of the official archive's content.
+With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index and downloads no parts of PHP. Zig, which a build on Linux and every link need, still comes as `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and so do the sources of a build, each checked against the digest SKERNEL pins; neither can alter Zig, which is checked against the pinned digest of the official archive's content.
 
-The `SKERNEL_PARTS_STORE` environment variable names a mirror of the parts store, such as one that a company or a region runs, in place of the store's releases. SKERNEL then reads the indexes and downloads the parts and Zig's `.tar.gz` from the mirror, and the download lines name the mirror's host:
+The `SKERNEL_PARTS_STORE` environment variable names a mirror of the parts store, such as one that a company or a region runs, in place of the store's releases. SKERNEL then reads the indexes and downloads the parts, Zig's `.tar.gz`, and the sources of builds from the mirror, and the download lines name the mirror's host:
 
 ```bash
 export SKERNEL_PARTS_STORE=https://mirror.example.com/skernel-parts/
@@ -322,33 +322,33 @@ skernel new app
 Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirror.example.com.
 ```
 
-A mirror holds a directory for each release tag of the store with all of that release's files, as the releases do, such as `<address>/php-8.4.29-bcc2e7643de92f12/linux-x86_64.json` and `<address>/zig-0.17.1/`; SKERNEL adds the trailing slash when the address lacks it. Fill the mirror from the store's releases, for example with `gh release download php-8.4.29-bcc2e7643de92f12 -R super-kernel-tools/parts -D php-8.4.29-bcc2e7643de92f12` in its directory. Only an `https://` address is accepted; an empty variable means the store itself, and any other value stops the command with `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.`. Trust a mirror as you trust the store: its index decides the digests that SKERNEL checks the parts against, so a mirror that alters an index can alter the parts. Zig is still checked against its pinned digest.
+A mirror holds a directory for each release tag of the store with all of that release's files, as the releases do, such as `<address>/php-8.4.29-f3947991010e8765/linux-x86_64.json` and `<address>/zig-0.17.1/`, and for builds `<address>/sources-c10d28299c059537/`, the sources of SKERNEL's source manifest, with `<address>/sources-php-src/` and `<address>/sources-pecl/`, the sources of PHP and of its PECL extensions; SKERNEL adds the trailing slash when the address lacks it. Fill the mirror from the store's releases, for example with `gh release download php-8.4.29-f3947991010e8765 -R super-kernel-tools/parts -D php-8.4.29-f3947991010e8765` in its directory, and the sources' directories the same way. Only an `https://` address is accepted; an empty variable means the store itself, and any other value stops the command with `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.`. Trust a mirror as you trust the store: its index decides the digests that SKERNEL checks the parts against, so a mirror that alters an index can alter the parts, and likewise the PECL extensions in `sources-pecl`. Zig and the sources of SKERNEL's source manifest are still checked against their pinned digests, and the source of PHP against the digest that php.net publishes.
 
 Everything SKERNEL downloads and builds lives in its home directory, `~/.skernel`, or the directory given by the `SKERNEL_HOME` environment variable, which a relative path names against the directory that SKERNEL starts in; the steps and programs that SKERNEL starts get that directory as an absolute path:
 
 ```text
 ~/.skernel/
-├── cache/                       php.net and PECL release answers, refreshed daily
+├── cache/                       php.net, PECL, and parts store release answers, refreshed daily
 │   └── zig/                     Zig's caches
 ├── certificates/<digest>.pem    the Mozilla roots that SKERNEL carries, on a system without CA certificates
-├── downloads/                   source archives, shared by every build
 ├── generator/<digest>/          the generator a standalone SKERNEL extracts for builds
 ├── parts/<platform>/php-<version>/<recipe>/<set>/
 │   ├── index.json               what each part is and what it needs
 │   ├── core/  ext/  lib/        the objects and libraries of a build, or those that links downloaded
 │   ├── stubs/                   on macOS, stubs of the system's libraries
 │   └── license/                 the licenses of the libraries
-├── pkgroot/<platform>/          the packages static-php-cli installs, and Zig laid out for its builds
+├── pkgroot/<platform>/          static-php-cli's pkg-config, and Zig laid out for its builds
 ├── runtimes/<platform>/php-<version>/<extension-hash>/
 │   ├── php                      the static PHP CLI
 │   ├── micro.sfx                the micro runtime
 │   └── manifest.json
+├── sources/<digest>.tar.gz      the verified sources of builds
 ├── tools/spc/<version>/         static-php-cli
 ├── tools/zig/<version>/         Zig
 └── work/<job>/                  sources and build output of one build
 ```
 
-Linking a runtime from prebuilt parts needs only network access, and no program besides SKERNEL. SKERNEL verifies every download against the CA certificates of php.ini, of `SSL_CERT_FILE` or `SSL_CERT_DIR`, or of the system, and on a system without any, against the Mozilla roots that it carries. On macOS, SKERNEL reads the system's CA certificates from a file, usually `/etc/ssl/cert.pem`, and not from the keychain, so a root that an organization installs only in the keychain is not trusted. Add such a root to that file, which the message of a failed download names, or set `SSL_CERT_FILE` to a file that holds it together with the public roots, since that file replaces the system's certificates. Building a runtime needs network access and the build tools that static-php-cli requires, such as a C compiler, `curl`, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, static-php-cli's output on STDERR names what is missing, and the job's directory is kept for inspection. The static-php-cli binary is verified against its pinned SHA-256 digest before it runs, and Zig's `.tar.gz` from the parts store against the pinned digest of the official archive's content before SKERNEL installs it, so neither a mirror nor the store can alter or replace Zig. php.net and PECL answers are cached for a day and reused when those sites cannot be reached.
+Linking a runtime from prebuilt parts needs only network access, and no program besides SKERNEL. SKERNEL verifies every download against the CA certificates of php.ini, of `SSL_CERT_FILE` or `SSL_CERT_DIR`, or of the system, and on a system without any, against the Mozilla roots that it carries. On macOS, SKERNEL reads the system's CA certificates from a file, usually `/etc/ssl/cert.pem`, and not from the keychain, so a root that an organization installs only in the keychain is not trusted. Add such a root to that file, which the message of a failed download names, or set `SSL_CERT_FILE` to a file that holds it together with the public roots, since that file replaces the system's certificates. Building a runtime needs network access and the build tools that static-php-cli requires, such as a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. A build downloads its sources from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and stops when neither can give them; the source of PHP comes from php.net where the store does not keep it yet. SKERNEL never installs system packages; when a build fails, static-php-cli's output on STDERR names what is missing, and the job's directory is kept for inspection. The static-php-cli binary is verified against its pinned SHA-256 digest before it runs, and Zig's `.tar.gz` from the parts store against the pinned digest of the official archive's content before SKERNEL installs it, so neither a mirror nor the store can alter or replace Zig. php.net and PECL answers are cached for a day and reused when those sites cannot be reached.
 
 Downloads go through the proxy that the environment names, as with curl: `https_proxy` or `HTTPS_PROXY` for HTTPS, `http_proxy` or `HTTP_PROXY` for HTTP, and `no_proxy` or `NO_PROXY` for the comma-separated hosts, with their subdomains, that bypass it. static-php-cli and Composer, which SKERNEL runs, read the same variables. When a server cannot be reached through a proxy, the message names the proxy, without its credentials.
 
