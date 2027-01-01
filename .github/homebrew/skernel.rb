@@ -28,12 +28,16 @@ class Skernel < Formula
     end
   end
 
-  # The binary keeps a directory of its own, with the mark that tells self-update to leave upgrades to Homebrew.
+  # The binary keeps a directory of its own, with the mark that tells self-update to leave upgrades to Homebrew. The
+  # completion scripts are the ones that it prints. zsh loads _skernel as the body of a function of that name at the
+  # first Tab, when the script only registers its own function, so the line appended to it completes that Tab too.
   def install
     libexec.install File.basename(stable.url) => "skernel"
     (libexec/"skernel").chmod 0755
     (libexec/"INSTALLER").write "homebrew\n"
     bin.install_symlink libexec/"skernel"
+    generate_completions_from_executable(libexec/"skernel", "completion")
+    (zsh_completion/"_skernel").append_lines '@ZSH_AUTOLOAD@'
   end
 
   test do

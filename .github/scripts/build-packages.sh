@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the .deb and the .rpm package of the Linux binary that its argument names, beside it as
-# skernel-<platform>.deb and skernel-<platform>.rpm, from the root of a clone. nFPM builds them; NFPM_VERSION and
+# skernel-<platform>.deb and skernel-<platform>.rpm, from the root of a clone. The binary must run on the machine,
+# since it prints the completion scripts that the packages install. nFPM builds them; NFPM_VERSION and
 # NFPM_DIGEST pin its release for the runner's architecture. VERSION, when set, is the release's SemVer version, which
 # nFPM writes as the packages' version, such as 1.0.0~rc.23 for 1.0.0-rc.23; a pull request's packages are 0.0.0~dev.
 set -eu
@@ -45,6 +46,27 @@ tar -xzf "$archive" -C "$work" nfpm
 mkdir "$work/files"
 cp "$binary" "$work/files/skernel"
 cp "$root/LICENSE" "$work/files/LICENSE"
+
+# The binary prints each completion script as skernel, the name that the scripts complete. Printing one reads and writes
+# no file, so the empty home that the binary gets here must stay empty.
+home=$work/home
+mkdir "$home"
+for shell in bash zsh fish; do
+    HOME=$home SKERNEL_HOME=$home/.skernel "$work/files/skernel" completion "$shell" >"$work/files/completion.$shell"
+    if [ ! -s "$work/files/completion.$shell" ]; then
+        echo "::error::skernel completion $shell printed nothing."
+        exit 1
+    fi
+done
+if [ -n "$(ls -A "$home")" ]; then
+    echo "::error::skernel completion wrote into its home: $(ls -A "$home")"
+    exit 1
+fi
+
+# zsh loads the file _skernel as the body of a function of that name at the first Tab. The script only registers its
+# own function then, so the line appended to it also completes that first Tab, and does nothing in a script sourced
+# with eval.
+cat "$root/.github/completion/zsh-autoload.zsh" >>"$work/files/completion.zsh"
 
 for packager in deb rpm; do
     printf '%s\n' "$packager" >"$work/files/INSTALLER"

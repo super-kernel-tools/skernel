@@ -1,8 +1,11 @@
 # The .deb and .rpm packages of a released binary, built by .github/scripts/build-packages.sh from a directory that
-# holds the binary as skernel, its INSTALLER mark, and the LICENSE. The binary lives in a directory of its own with the
+# holds the binary as skernel, its INSTALLER mark, the LICENSE, and the completion scripts that the binary prints for
+# bash, zsh, and fish. The binary lives in a directory of its own with the
 # mark beside it, which tells self-update that a package manager installed it, and /usr/bin links to it. The binary is
 # static, so the packages depend on nothing and run no scripts. The script sets SKERNEL_PACKAGE_VERSION, the release's
 # SemVer version, and SKERNEL_PACKAGE_ARCH, amd64 or arm64, which nFPM names x86_64 or aarch64 in an .rpm.
+# Each completion script goes where its shell loads a command's completion on demand, by the command's name. Debian's
+# zsh reads the directory vendor-completions where Fedora's reads site-functions.
 name: skernel
 arch: ${SKERNEL_PACKAGE_ARCH}
 platform: linux
@@ -30,6 +33,24 @@ contents:
   - src: ../libexec/skernel/skernel
     dst: /usr/bin/skernel
     type: symlink
+  - src: ./completion.bash
+    dst: /usr/share/bash-completion/completions/skernel
+    file_info:
+      mode: 0644
+  - src: ./completion.zsh
+    dst: /usr/share/zsh/vendor-completions/_skernel
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./completion.zsh
+    dst: /usr/share/zsh/site-functions/_skernel
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: ./completion.fish
+    dst: /usr/share/fish/vendor_completions.d/skernel.fish
+    file_info:
+      mode: 0644
   - src: ./LICENSE
     dst: /usr/share/doc/skernel/copyright
     packager: deb
