@@ -845,12 +845,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/super-kernel/metadata.git",
-                "reference": "112dd226e515d647e00caf28ffc4cb1fdcc6bb80"
+                "reference": "dcceea4e9c234554afc8cc3842cc7d93b1835736"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/super-kernel/metadata/zipball/112dd226e515d647e00caf28ffc4cb1fdcc6bb80",
-                "reference": "112dd226e515d647e00caf28ffc4cb1fdcc6bb80",
+                "url": "https://api.github.com/repos/super-kernel/metadata/zipball/dcceea4e9c234554afc8cc3842cc7d93b1835736",
+                "reference": "dcceea4e9c234554afc8cc3842cc7d93b1835736",
                 "shasum": ""
             },
             "require": {
@@ -878,8 +878,8 @@
                 "issues": "https://github.com/super-kernel/metadata/issues",
                 "source": "https://github.com/super-kernel/metadata/tree/main"
             },
-            "time": "2027-01-01T08:50:27+00:00",
-            "published-time": "2027-01-01T08:50:31+00:00"
+            "time": "2027-01-01T10:24:33+00:00",
+            "published-time": "2027-01-01T10:24:38+00:00"
         },
         {
             "name": "super-kernel/reflector",
