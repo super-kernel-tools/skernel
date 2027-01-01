@@ -29,8 +29,10 @@ final class CompletionCommand extends Command
         $this->setDefinition($command->getDefinition());
         $this->setHelp(<<<'HELP'
             The <info>completion</info> command prints the script that completes SKERNEL's commands
-            and their options in bash, zsh, and fish. With skernel in your PATH, add the
-            line for your shell to its configuration file and start a new shell.
+            and their options in bash, zsh, and fish. A .deb or .rpm package and Homebrew
+            install these scripts already, so nothing needs to be added. With the
+            standalone binary in your PATH, add the line for your shell to its
+            configuration file and start a new shell.
 
             For bash, in ~/.bashrc; the script needs the bash-completion package:
 
