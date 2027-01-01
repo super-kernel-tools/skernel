@@ -7,6 +7,7 @@ namespace Src\Package;
 use Src\Process\AnsiOption;
 use Src\Process\Exception\StoppedException;
 use Src\Process\ProcessRunner;
+use Src\Toolchain\TrustedCertificates;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -48,6 +49,7 @@ final readonly class DependencyInstaller
         $command[] = AnsiOption::matching($output);
 
         return ProcessRunner::run($command, $directory, $output, sprintf('the Composer binary %s', $composer[0]), [
+            ...TrustedCertificates::resolve()->environment(),
             'COMPOSER_MIRROR_PATH_REPOS' => '1',
         ]);
     }

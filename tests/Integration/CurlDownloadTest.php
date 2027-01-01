@@ -462,7 +462,9 @@ final class CurlDownloadTest extends TestCase
         ], $this->directory . '/tls/other-ca.pem', $this->directory . '/tls/ca.pem'));
         self::assertStringEqualsFile($this->directory . '/target-1', 'runtime');
         self::assertSame(
-            'Unable to download https://localhost:' . $port . '/part?2.',
+            'Unable to download https://localhost:' . $port . '/part?2: its certificate cannot be verified with the CA '
+            . 'certificates in ' . $this->directory . '/tls/other-ca.pem. Set SSL_CERT_FILE to a file of the CA '
+            . 'certificates to trust.',
             $this->downloadTrusting([
                 $this->part($port, 2),
             ], $this->directory . '/tls/ca.pem', $this->directory . '/tls/other-ca.pem'),
@@ -493,7 +495,9 @@ final class CurlDownloadTest extends TestCase
         $port = $this->tls('localhost');
 
         self::assertSame(
-            'Unable to download https://localhost:' . $port . '/part?1.',
+            'Unable to download https://localhost:' . $port . '/part?1: its certificate cannot be verified with the CA '
+            . 'certificates in ' . $this->directory . '/tls/other-ca.pem. Set SSL_CERT_FILE to a file of the CA '
+            . 'certificates to trust.',
             $this->downloadTrusting([
                 $this->part($port, 1),
             ], $this->directory . '/tls/other-ca.pem'),

@@ -12,6 +12,7 @@
         "ext-phar": "*",
         "ext-tokenizer": "*",
         "ext-zlib": "*",
+        "composer/ca-bundle": "^1.6.2",
         "composer/semver": "^3.6.0",
         "psr/log": "^3.0.2",
         "super-kernel/annotator": "dev-main",

@@ -153,7 +153,10 @@ final readonly class StaticPhpCli
         $platform = Platform::current();
         $target = $this->target();
         $description = sprintf('static-php-cli %s', $this->binary->version());
+        // static-php-cli downloads the sources with the system's curl, which needs the carried CA certificates where
+        // the system has none.
         $environment = [
+            ...TrustedCertificates::resolve()->environment(),
             'BUILD_ROOT_PATH' => $job . '/buildroot',
             'DOWNLOAD_PATH'   => $home . '/downloads',
             'PKG_ROOT_PATH'   => $home . '/pkgroot/' . $platform,

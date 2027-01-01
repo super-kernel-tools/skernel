@@ -9,6 +9,7 @@ use Src\Composer\ComposerLocator;
 use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Src\Project\AbsolutePath;
+use Src\Toolchain\TrustedCertificates;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -118,7 +119,7 @@ final class NewCommand extends Command
             '--no-progress',
             '--ignore-platform-reqs',
             AnsiOption::matching($errorOutput),
-        ], $current, null, null, null);
+        ], $current, TrustedCertificates::resolve()->environment(), null, null);
         $forward = null;
 
         if (Process::isTtySupported()) {
