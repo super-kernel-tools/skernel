@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Command;
 
 use Src\Configuration\ConfigurationLoader;
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Process\ProcessRunner;
 use Src\Project\ProjectLocator;
 use Src\Toolchain\ManagedPhp;
@@ -29,7 +30,7 @@ use const STDIN;
  * @internal
  */
 #[AttributeCommand(name: 'php', description: 'Run the project\'s managed PHP with the given arguments')]
-final class PhpCommand extends Command implements PassesOnArguments
+final class PhpCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
     use SignalStop;

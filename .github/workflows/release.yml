@@ -15,8 +15,6 @@ on:
       - .github/nfpm.yaml
       - .github/scripts/**
       - .github/workflows/release.yml
-      - bin/**
-      - generator/**
       - src/**
       - composer.json
       - composer.lock

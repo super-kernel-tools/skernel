@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Command;
 
 use Src\Configuration\ConfigurationLoader;
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Project\ProjectLocator;
 use Src\Run\StepRunner;
 use Symfony\Component\Console\Command\Command;
@@ -22,7 +23,7 @@ use function sprintf;
  *
  * @internal
  */
-abstract class LifecycleCommand extends Command implements PassesOnArguments
+abstract class LifecycleCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
 

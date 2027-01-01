@@ -8,7 +8,7 @@ use Exception;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Src\Command\CompleteCommand;
-use Src\Command\PassesOnArguments;
+use Src\Contract\PassesOnArgumentsInterface;
 use SuperKernel\Contract\ApplicationInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -193,7 +193,7 @@ final class CompleteCommandTest extends TestCase
     /** A command that passes its arguments on and would suggest words for them, recording whether it was asked */
     private function passingCommand(): Command
     {
-        return new class('passes') extends Command implements PassesOnArguments {
+        return new class('passes') extends Command implements PassesOnArgumentsInterface {
             public bool $asked = false;
 
             public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void

@@ -8,8 +8,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
+use Src\Process\Skernel;
 use Src\Tests\Support\BuildApiStandIn;
 use Src\Tests\Support\ManagedPhpStandIn;
+use Src\Tests\Support\SkernelShell;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -48,7 +50,6 @@ use function touch;
 use function unlink;
 use function usleep;
 
-use const PHP_BINARY;
 use const PHP_MAJOR_VERSION;
 use const PHP_MINOR_VERSION;
 use const PHP_RELEASE_VERSION;
@@ -127,8 +128,11 @@ final class ProjectCommandsTest extends TestCase
 
     private string $version;
 
+    private Skernel $skernel;
+
     protected function setUp(): void
     {
+        $this->skernel = Skernel::prepare();
         $directory = tempnam(sys_get_temp_dir(), 'skernel-commands-test-');
         self::assertIsString($directory);
         self::assertTrue(unlink($directory) && mkdir($directory, 0o700));
@@ -177,6 +181,7 @@ final class ProjectCommandsTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->skernel->remove();
         Directory::remove($this->directory);
     }
 
@@ -296,8 +301,7 @@ final class ProjectCommandsTest extends TestCase
         ] as $arguments) {
             exec(
                 'cd ' . escapeshellarg($this->directory) . ' && PATH=' . escapeshellarg($this->path())
-                . ' SKERNEL_HOME=home ' . escapeshellarg(PHP_BINARY) . ' '
-                . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php') . ' -d project ' . $arguments
+                . ' SKERNEL_HOME=home ' . SkernelShell::line($this->skernel) . ' -d project ' . $arguments
                 . ' 2>/dev/null',
                 $output,
                 $status,
@@ -485,8 +489,7 @@ final class ProjectCommandsTest extends TestCase
     public function testRunWithoutWatchingIgnoresChanges(): void
     {
         $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 2) . '/bin/bootstrap.php',
+            ...$this->skernel->command,
             'run',
             '-d',
             $this->project,
@@ -1111,8 +1114,7 @@ final class ProjectCommandsTest extends TestCase
     private function background(string ...$arguments): Process
     {
         return new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 2) . '/bin/bootstrap.php',
+            ...$this->skernel->command,
             ...$arguments,
         ], null, [
             'SKERNEL_HOME' => $this->directory . '/home',
@@ -1126,8 +1128,7 @@ final class ProjectCommandsTest extends TestCase
         exec(
             'PATH=' . escapeshellarg($this->path())
             . ' SKERNEL_HOME=' . escapeshellarg($this->directory . '/home') . ' '
-            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php')
-            . ' ' . $arguments . ' ' . $redirection,
+            . SkernelShell::line($this->skernel) . ' ' . $arguments . ' ' . $redirection,
             $output,
             $status,
         );

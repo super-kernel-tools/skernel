@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Command;
 
 use Src\Configuration\ConfigurationLoader;
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Process\ProcessRunner;
 use Src\Project\JsonFile;
 use Src\Project\Project;
@@ -44,7 +45,7 @@ use function str_starts_with;
  * @internal
  */
 #[AttributeCommand(name: 'exec', description: 'Run a program of the project\'s dependencies on the managed PHP')]
-final class ExecCommand extends Command implements PassesOnArguments
+final class ExecCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
     use SignalStop;

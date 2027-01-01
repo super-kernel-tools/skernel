@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds SKERNEL with SKERNEL, from the root of a clone, into the binary that its argument names. Stage 0, the released
-# SKERNEL that STAGE0_VERSION and STAGE0_DIGEST pin for PLATFORM, only lends its managed PHP and its Composer: with them
-# the sources install their dependencies and package themselves, with their own generator and recipe, into stage 1.
+# SKERNEL that STAGE0_VERSION and STAGE0_DIGEST pin for PLATFORM, serves the sources only as it serves any project: its
+# Composer installs their dependencies on its managed PHP, and `skernel run` builds them and runs them from source, so
+# that they package themselves, with their own generator and recipe, into stage 1.
 # Stage 1 packages the same sources once more into stage 2, the binary that is checked and published. A packaging is
 # not reproducible to the byte, so stages are compared by checking the binary, not by their bytes. VERSION, when set,
 # is the version that the binary reports.
@@ -62,7 +63,7 @@ fi
 stage 'Install the dependencies with stage 0' "$stage0" -n composer -- install --no-dev --no-progress
 
 package_to "$stages/skernel-stage1"
-stage 'Package stage 1 on the PHP of stage 0' "$stage0" php bin/bootstrap.php package
+stage 'Package stage 1 from source with stage 0' "$stage0" run -- package
 "$stages/skernel-stage1" --version
 
 package_to "$binary"

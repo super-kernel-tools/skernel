@@ -10,8 +10,10 @@ use PHPUnit\Framework\TestCase;
 use RecursiveIteratorIterator;
 use Src\Filesystem\Directory;
 use Src\Package\MicroSettings;
+use Src\Process\Skernel;
 use Src\Tests\Support\BuildApiStandIn;
 use Src\Tests\Support\ManagedPhpStandIn;
+use Src\Tests\Support\SkernelShell;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -117,8 +119,11 @@ final class PackageCommandTest extends TestCase
 
     private string $version;
 
+    private Skernel $skernel;
+
     protected function setUp(): void
     {
+        $this->skernel = Skernel::prepare();
         $directory = tempnam(sys_get_temp_dir(), 'skernel-package-test-');
         self::assertIsString($directory);
         self::assertTrue(unlink($directory) && mkdir($directory, 0o700));
@@ -185,6 +190,7 @@ final class PackageCommandTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->skernel->remove();
         Directory::remove($this->directory);
     }
 
@@ -522,8 +528,7 @@ final class PackageCommandTest extends TestCase
             'PATH=' . escapeshellarg($this->directory . '/bin:/usr/bin:/bin')
             . ' HOME=' . escapeshellarg($this->directory)
             . ' SKERNEL_HOME=' . escapeshellarg($this->directory . '/home') . ' '
-            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php')
-            . ' package -d ' . escapeshellarg($this->project) . ' 2>/dev/null',
+            . SkernelShell::line($this->skernel) . ' package -d ' . escapeshellarg($this->project) . ' 2>/dev/null',
             $output,
             $status,
         );
@@ -567,8 +572,7 @@ final class PackageCommandTest extends TestCase
     private function package(?int &$status, string $redirection = '2>/dev/null'): array
     {
         $command = 'SKERNEL_HOME=' . escapeshellarg($this->directory . '/home') . ' '
-            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php')
-            . ' package -d ' . escapeshellarg($this->project) . ' ' . $redirection;
+            . SkernelShell::line($this->skernel) . ' package -d ' . escapeshellarg($this->project) . ' ' . $redirection;
 
         exec($command, $output, $status);
 

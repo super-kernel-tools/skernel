@@ -536,20 +536,20 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 环境要求
 
-- PHP `>=8.4.27 <8.5`，并带有 `curl`、`filter`、`openssl`、`pcntl`、`phar`、`tokenizer` 和 `zlib` 扩展，仅在从源码运行 SKERNEL 时需要；安装时由 Composer 检查所需的 PHP 扩展。
+- 已安装的 SKERNEL，仅在从源码运行 SKERNEL 时需要：它用带有克隆中 `composer.json` 所要求扩展的受管 PHP 运行该克隆，因此机器本身不需要 PHP，也不需要 Composer。
 - 首次需要某个受管 PHP 时需要联网；不用预构建的零件链接而在本机构建时，还需要 static-php-cli 的构建工具，详见[受管 PHP](#受管-php)。
 
 ## 从源码运行
 
-要开发 SKERNEL 本身，请从本仓库的克隆中运行它。每次从源码启动时，SKERNEL 都会像 `build` 为项目所做的那样（但不使用 Composer），先在自己的 `vendor/.cache` 中生成自己的构建产物，所以对 SKERNEL 源码的修改在下次启动时生效；同一个克隆的两次启动在其中一次生成期间会互相等待。SKERNEL 的每个类都是内部的，标有 `@internal`：SKERNEL 是工具而不是库，它的类都不是供其他代码使用的契约。SKERNEL 可以在任意目录中启动，处理当前目录中的项目，或 `-d` 指定的目录中的项目：
+要开发 SKERNEL 本身，请用已安装的 SKERNEL 从本仓库的克隆中运行它，与运行任何项目一样：`skernel run` 先构建该克隆，重新生成它的自动加载器和构建产物，所以对 SKERNEL 源码的修改在下次运行时生效，然后用该克隆的受管 PHP 从源码运行它。SKERNEL 的每个类都是内部的，标有 `@internal`：SKERNEL 是工具而不是库，它的类都不是供其他代码使用的契约。`--` 之后的内容都交给从源码运行的 SKERNEL，它处理当前目录中的项目，或它自己的 `-d` 指定的目录中的项目：
 
 ```bash
 git clone https://github.com/super-kernel-tools/skernel.git
 cd skernel
-composer install --no-dev
-php bin/bootstrap.php list
-php bin/bootstrap.php build -d ../my-app
-php bin/bootstrap.php package -d ../my-app
+skernel -n composer -- install --no-dev
+skernel run -- list
+skernel run -- build -d ../my-app
+skernel run -- package -d ../my-app
 ```
 
 ## 许可证

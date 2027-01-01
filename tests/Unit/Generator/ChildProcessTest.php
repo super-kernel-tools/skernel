@@ -8,9 +8,10 @@ use JsonException;
 use SKERNEL\Generator\Constants\ReportStatus;
 use SKERNEL\Generator\Exchange\Report;
 use SKERNEL\Generator\Exchange\Request;
+use Src\Build\GeneratorLocator;
+use Src\Toolchain\Home;
 use Symfony\Component\Process\Process;
 
-use function dirname;
 use function sprintf;
 use function var_export;
 
@@ -68,13 +69,19 @@ final class ChildProcessTest extends GeneratorTestCase
 
     public function testRejectsAWrongInvocation(): void
     {
-        $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 3) . '/generator/generate.php',
-        ]);
+        $entry = new GeneratorLocator(new Home())->entry();
 
-        self::assertSame(64, $process->run());
-        self::assertStringContainsString('Usage: generate.php', $process->getErrorOutput());
+        try {
+            $process = new Process([
+                PHP_BINARY,
+                $entry->path,
+            ]);
+
+            self::assertSame(64, $process->run());
+            self::assertStringContainsString('Usage: generate.php', $process->getErrorOutput());
+        } finally {
+            $entry->remove();
+        }
     }
 
     private function generate(): Report
@@ -82,14 +89,21 @@ final class ChildProcessTest extends GeneratorTestCase
         $request = $this->directory . '/request.json';
         $reportPath = $this->directory . '/report.json';
         new Request($this->directory, $this->directory . '/vendor', '1.0.0')->write($request);
-        $process = new Process([
-            PHP_BINARY,
-            dirname(__DIR__, 3) . '/generator/generate.php',
-            $request,
-            $reportPath,
-        ], $this->directory);
+        $entry = new GeneratorLocator(new Home())->entry();
 
-        $process->run();
+        try {
+            $process = new Process([
+                PHP_BINARY,
+                $entry->path,
+                $request,
+                $reportPath,
+            ], $this->directory);
+
+            $process->run();
+        } finally {
+            $entry->remove();
+        }
+
         $report = Report::read($reportPath);
         self::assertNotNull($report, $process->getErrorOutput());
         self::assertSame('', $process->getErrorOutput());

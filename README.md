@@ -536,20 +536,20 @@ The newest tag is always the [latest release](https://github.com/super-kernel-to
 
 ## Requirements
 
-- PHP `>=8.4.27 <8.5` with the `curl`, `filter`, `openssl`, `pcntl`, `phar`, `tokenizer`, and `zlib` extensions, only to run SKERNEL from source; Composer checks the required PHP extensions during installation.
+- An installed SKERNEL, only to run SKERNEL from source: it runs the clone on a managed PHP with the extensions that the clone's `composer.json` requires, so the machine needs no PHP and no Composer of its own.
 - Network access the first time a managed PHP is needed, and static-php-cli's build tools when it is built on the machine instead of linked from prebuilt parts, as described under [Managed PHP](#managed-php).
 
 ## Running from source
 
-To work on SKERNEL itself, run it from a clone of this repository. Every start from source first generates SKERNEL's own build artifacts in its `vendor/.cache`, the way `build` does for a project but without Composer, so a change to SKERNEL's sources takes effect at the next start; two starts from the same clone wait for each other while one of them generates. Every class of SKERNEL is internal, marked `@internal`: SKERNEL is a tool, not a library, and none of its classes is a contract for other code. SKERNEL can be started from any directory and works on the project in the current directory, or in the one given with `-d`:
+To work on SKERNEL itself, run it from a clone of this repository with an installed SKERNEL, as any project runs: `skernel run` builds the clone, which regenerates its autoloader and its build artifacts, so a change to SKERNEL's sources takes effect at the next run, and then runs it from source with the clone's managed PHP. Every class of SKERNEL is internal, marked `@internal`: SKERNEL is a tool, not a library, and none of its classes is a contract for other code. Everything after `--` goes to the SKERNEL from source, which works on the project in the current directory, or in the one that its own `-d` names:
 
 ```bash
 git clone https://github.com/super-kernel-tools/skernel.git
 cd skernel
-composer install --no-dev
-php bin/bootstrap.php list
-php bin/bootstrap.php build -d ../my-app
-php bin/bootstrap.php package -d ../my-app
+skernel -n composer -- install --no-dev
+skernel run -- list
+skernel run -- build -d ../my-app
+skernel run -- package -d ../my-app
 ```
 
 ## License

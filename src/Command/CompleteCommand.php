@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Command;
 
+use Src\Contract\PassesOnArgumentsInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\CompleteCommand as ConsoleCompleteCommand;
 use Symfony\Component\Console\Command\LazyCommand;
@@ -107,7 +108,7 @@ final class CompleteCommand extends Command
             $command = $command->getCommand();
         }
 
-        if (!$command instanceof PassesOnArguments) {
+        if (!$command instanceof PassesOnArgumentsInterface) {
             return false;
         }
 
