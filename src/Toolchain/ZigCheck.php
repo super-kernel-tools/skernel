@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Src\Toolchain;
 
+use Symfony\Component\Process\Exception\ExceptionInterface;
+use Symfony\Component\Process\Process;
+
 use function array_any;
 use function dirname;
-use function escapeshellarg;
-use function exec;
 use function is_file;
+use function strtok;
+use function trim;
 
 /**
  * Checks that an installed Zig is the pinned release and holds every file that static-php-cli requires of it.
+ *
+ * Zig runs as a process of its own with an argument list, so that the check needs no shell.
  *
  * @internal
  */
@@ -28,6 +33,9 @@ final class ZigCheck
         'zig-objcopy',
     ];
 
+    /** Seconds that Zig has to report its version */
+    private const int TIMEOUT = 60;
+
     /**
      * Whether static-php-cli finds the Zig installed and the Zig reports the version.
      */
@@ -39,8 +47,17 @@ final class ZigCheck
             return false;
         }
 
-        exec(escapeshellarg($zig->executable) . ' version 2>/dev/null', $output, $status);
+        $process = new Process([
+            $zig->executable,
+            'version',
+        ], null, null, null, self::TIMEOUT);
 
-        return 0 === $status && $version === ($output[0] ?? null);
+        try {
+            $process->run();
+        } catch (ExceptionInterface) {
+            return false;
+        }
+
+        return $process->isSuccessful() && $version === trim((string) strtok($process->getOutput(), "\n"));
     }
 }
