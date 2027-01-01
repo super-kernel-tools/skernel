@@ -7,8 +7,10 @@ namespace Src\Tests;
 use JsonException;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
+use Src\Process\Skernel;
 use Src\Project\ProjectLocator;
 use Src\Tests\Support\ManagedPhpStandIn;
+use Src\Tests\Support\SkernelShell;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\Extensions;
 use Src\Toolchain\ExtensionVersions;
@@ -23,6 +25,7 @@ use function array_column;
 use function array_diff;
 use function array_filter;
 use function chmod;
+use function count;
 use function dirname;
 use function end;
 use function escapeshellarg;
@@ -41,6 +44,7 @@ use function tempnam;
 use function time;
 use function touch;
 use function unlink;
+use function var_export;
 
 use const JSON_THROW_ON_ERROR;
 use const PHP_BINARY;
@@ -48,6 +52,9 @@ use const PHP_MAJOR_VERSION;
 use const PHP_MINOR_VERSION;
 use const PHP_RELEASE_VERSION;
 
+/**
+ * Starts SKERNEL from source as its steps and tests do, with the source entry that Skernel::prepare() generates.
+ */
 final class BootstrapTest extends TestCase
 {
     private const string LOGO = <<<'LOGO'
@@ -74,6 +81,35 @@ final class BootstrapTest extends TestCase
         'start',
         'test',
     ];
+
+    private Skernel $skernel;
+
+    protected function setUp(): void
+    {
+        $this->skernel = Skernel::prepare();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->skernel->remove();
+    }
+
+    public function testSourceEntryIsATemporaryScriptThatRemoveDeletes(): void
+    {
+        [$php, $entry] = $this->skernel->command;
+
+        self::assertSame(PHP_BINARY, $php);
+        self::assertSame(2, count($this->skernel->command));
+        self::assertFileExists($entry);
+        self::assertStringContainsString(
+            'SKERNEL\\Generator\\Entry\\SelfBuild::run(' . var_export(dirname(__DIR__), true) . ');',
+            (string) file_get_contents($entry),
+        );
+
+        $this->skernel->remove();
+
+        self::assertFileDoesNotExist($entry);
+    }
 
     /** @throws JsonException When the root manifest is not valid JSON */
     public function testVersionReportsSKERNELWithTheRootPackageVersion(): void
@@ -160,8 +196,8 @@ final class BootstrapTest extends TestCase
         foreach ($commands as $command) {
             self::assertStringStartsWith('The <info>' . $command['name'] . '</info> command ', $command['help']);
             self::assertStringContainsString("\n  <info>skernel " . $command['name'], $command['help']);
-            // The path of the running program is another one on every machine.
-            self::assertStringNotContainsString('bootstrap.php', $command['help']);
+            // The path of the running program is another one on every start.
+            self::assertStringNotContainsString($this->skernel->command[1], $command['help']);
         }
     }
 
@@ -312,8 +348,7 @@ final class BootstrapTest extends TestCase
         string $environment = '',
     ): array
     {
-        $bootstrap = escapeshellarg(dirname(__DIR__) . '/bin/bootstrap.php');
-        $command = escapeshellarg(PHP_BINARY) . ' ' . $bootstrap . ' ' . $arguments . ' ' . $redirection;
+        $command = SkernelShell::line($this->skernel) . ' ' . $arguments . ' ' . $redirection;
 
         exec(('' === $environment ? '' : $environment . ' ') . $command, $output, $status);
 

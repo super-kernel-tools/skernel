@@ -7,6 +7,8 @@ namespace Src\Tests\Integration;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
+use Src\Process\Skernel;
+use Src\Tests\Support\SkernelShell;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -38,10 +40,8 @@ use function time;
 use function touch;
 use function unlink;
 
-use const PHP_BINARY;
-
 /**
- * Runs `composer` through bin/bootstrap.php with stand-in Composers that record how they were started.
+ * Runs `composer` through SKERNEL from source with stand-in Composers that record how they were started.
  */
 #[RequiresOperatingSystemFamily('Linux')]
 final class ComposerCommandTest extends TestCase
@@ -54,8 +54,11 @@ final class ComposerCommandTest extends TestCase
 
     private string $project;
 
+    private Skernel $skernel;
+
     protected function setUp(): void
     {
+        $this->skernel = Skernel::prepare();
         $directory = tempnam(sys_get_temp_dir(), 'skernel-composer-test-');
         self::assertIsString($directory);
         self::assertTrue(unlink($directory) && mkdir($directory, 0o700));
@@ -69,6 +72,7 @@ final class ComposerCommandTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->skernel->remove();
         Directory::remove($this->directory);
     }
 
@@ -258,8 +262,9 @@ final class ComposerCommandTest extends TestCase
         exec(
             $environment . ' PATH=' . escapeshellarg($this->directory . '/path:' . getenv('PATH'))
             . ' SKERNEL_HOME=' . escapeshellarg($this->directory . '/home') . ' '
-            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/bootstrap.php')
-            . ' ' . $arguments . ' 2>' . escapeshellarg($this->directory . '/stderr') . ' </dev/null',
+            . SkernelShell::line(
+                $this->skernel,
+            ) . ' ' . $arguments . ' 2>' . escapeshellarg($this->directory . '/stderr') . ' </dev/null',
             $output,
             $status,
         );

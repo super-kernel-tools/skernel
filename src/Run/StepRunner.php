@@ -66,29 +66,39 @@ final readonly class StepRunner
      */
     public function runAround(array $steps, string $place, string $directory, OutputInterface $output): void
     {
-        foreach ($steps as $step) {
-            $status = ProcessRunner::wait(
-                new Process([
-                    ...Skernel::command(),
-                    AnsiOption::matching($output),
-                    '--no-interaction',
-                    ...$step->words,
-                ], $directory, null, null, null),
-                static function (string $type, string $buffer) use ($output): void {
-                    $output->write($buffer, false, OutputInterface::OUTPUT_RAW);
-                },
-                sprintf('SKERNEL for the step "%s"', $step),
-                self::STOP_TIMEOUT,
-            );
+        if ([] === $steps) {
+            return;
+        }
 
-            if (0 !== $status) {
-                throw new RuntimeException(sprintf(
-                    'The %s step "%s" failed with exit status %d.',
-                    $place,
-                    $step,
-                    $status,
-                ));
+        $skernel = Skernel::prepare();
+
+        try {
+            foreach ($steps as $step) {
+                $status = ProcessRunner::wait(
+                    new Process([
+                        ...$skernel->command,
+                        AnsiOption::matching($output),
+                        '--no-interaction',
+                        ...$step->words,
+                    ], $directory, null, null, null),
+                    static function (string $type, string $buffer) use ($output): void {
+                        $output->write($buffer, false, OutputInterface::OUTPUT_RAW);
+                    },
+                    sprintf('SKERNEL for the step "%s"', $step),
+                    self::STOP_TIMEOUT,
+                );
+
+                if (0 !== $status) {
+                    throw new RuntimeException(sprintf(
+                        'The %s step "%s" failed with exit status %d.',
+                        $place,
+                        $step,
+                        $status,
+                    ));
+                }
             }
+        } finally {
+            $skernel->remove();
         }
     }
 
@@ -100,7 +110,8 @@ final readonly class StepRunner
      *
      * @return int The exit status of the first step that failed, or of the last one
      *
-     * @throws RuntimeException When a step of a command that does not watch cannot be started
+     * @throws RuntimeException When a step of a command that does not watch cannot be started, or SKERNEL's source
+     *                          entry cannot be written
      */
     public function run(
         Project            $project,
@@ -132,20 +143,26 @@ final readonly class StepRunner
             });
         }
 
-        if (!$command->watch) {
-            foreach ($steps as $step) {
-                $process = $this->start($step, $options, $project->directory, $output, $errorOutput);
-                $status = $this->wait($process, $stopping);
+        $skernel = Skernel::prepare();
 
-                if (0 !== $status || $stopping) {
-                    return $status;
+        try {
+            if (!$command->watch) {
+                foreach ($steps as $step) {
+                    $process = $this->start($skernel, $step, $options, $project->directory, $output, $errorOutput);
+                    $status = $this->wait($process, $stopping);
+
+                    if (0 !== $status || $stopping) {
+                        return $status;
+                    }
                 }
+
+                return 0;
             }
 
-            return 0;
+            return $this->watch($skernel, $project, $command, $steps, $options, $stopping, $output, $errorOutput);
+        } finally {
+            $skernel->remove();
         }
-
-        return $this->watch($project, $command, $steps, $options, $stopping, $output, $errorOutput);
     }
 
     /**
@@ -157,6 +174,7 @@ final readonly class StepRunner
      * @return int The exit status of the step that ran when the command was stopped
      */
     private function watch(
+        Skernel            $skernel,
         Project            $project,
         CommandDeclaration $command,
         array              $steps,
@@ -167,7 +185,14 @@ final readonly class StepRunner
     ): int
     {
         $index = 0;
-        $process = $this->startOrReport($steps[$index], $options, $project->directory, $output, $errorOutput);
+        $process = $this->startOrReport(
+            $skernel,
+            $steps[$index],
+            $options,
+            $project->directory,
+            $output,
+            $errorOutput,
+        );
         $snapshot = ProjectFiles::snapshot($project, $command->watchFiles);
         $checked = hrtime(true);
         $waiting = null === $process;
@@ -184,6 +209,7 @@ final readonly class StepRunner
 
                 if (0 === $status && $index < count($steps) - 1) {
                     $process = $this->startOrReport(
+                        $skernel,
                         $steps[++$index],
                         $options,
                         $project->directory,
@@ -211,6 +237,7 @@ final readonly class StepRunner
                     $process?->stop(self::STOP_TIMEOUT);
                     $index = 0;
                     $process = $this->startOrReport(
+                        $skernel,
                         $steps[$index],
                         $options,
                         $project->directory,
@@ -231,6 +258,7 @@ final readonly class StepRunner
      * @param list<string> $options The options of SKERNEL that the step gets
      */
     private function startOrReport(
+        Skernel         $skernel,
         Step            $step,
         array           $options,
         string          $directory,
@@ -239,7 +267,7 @@ final readonly class StepRunner
     ): ?Process
     {
         try {
-            return $this->start($step, $options, $directory, $output, $errorOutput);
+            return $this->start($skernel, $step, $options, $directory, $output, $errorOutput);
         } catch (RuntimeException $exception) {
             $errorOutput->writeln(
                 '<error>' . OutputFormatter::escape($exception->getMessage()) . ' Waiting for a change.</error>',
@@ -257,6 +285,7 @@ final readonly class StepRunner
      * @throws RuntimeException When SKERNEL cannot be started for the step
      */
     private function start(
+        Skernel         $skernel,
         Step            $step,
         array           $options,
         string          $directory,
@@ -265,7 +294,7 @@ final readonly class StepRunner
     ): Process
     {
         $process = new Process([
-            ...Skernel::command(),
+            ...$skernel->command,
             ...$options,
             ...$step->words,
         ], $directory, null, null, null);
