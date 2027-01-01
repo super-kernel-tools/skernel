@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Command;
 
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Run\ProjectRunner;
 use SuperKernel\Command\Attribute\Command as AttributeCommand;
 use Symfony\Component\Console\Command\Command;
@@ -19,7 +20,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * @internal
  */
 #[AttributeCommand(name: 'run', description: 'Build the project and run it with the arguments of its application')]
-final class RunCommand extends Command implements PassesOnArguments
+final class RunCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
     use SignalStop;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Src\Command;
+namespace Src\Contract;
 
 /**
  * A command that passes its arguments on to another program, such as the application, Composer, or a program of the
@@ -13,6 +13,6 @@ namespace Src\Command;
  *
  * @internal
  */
-interface PassesOnArguments
+interface PassesOnArgumentsInterface
 {
 }

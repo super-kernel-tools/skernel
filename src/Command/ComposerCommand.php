@@ -7,6 +7,7 @@ namespace Src\Command;
 use Src\Composer\ComposerLocator;
 use Src\Composer\ManagedComposer;
 use Src\Configuration\ConfigurationLoader;
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Process\AnsiOption;
 use Src\Process\ProcessRunner;
 use Src\Project\ProjectLocator;
@@ -34,7 +35,7 @@ use function sprintf;
  * @internal
  */
 #[AttributeCommand(name: 'composer', description: 'Run Composer in the project with SKERNEL\'s Composer and PHP')]
-final class ComposerCommand extends Command implements PassesOnArguments
+final class ComposerCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
     use SignalStop;

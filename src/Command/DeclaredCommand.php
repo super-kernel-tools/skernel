@@ -6,6 +6,7 @@ namespace Src\Command;
 
 use Src\Configuration\CommandDeclaration;
 use Src\Configuration\Step;
+use Src\Contract\PassesOnArgumentsInterface;
 use Src\Project\Project;
 use Src\Run\StepRunner;
 use Symfony\Component\Console\Command\Command;
@@ -25,7 +26,7 @@ use function sprintf;
  *
  * @internal
  */
-final class DeclaredCommand extends Command implements PassesOnArguments
+final class DeclaredCommand extends Command implements PassesOnArgumentsInterface
 {
     use ProgramUsage;
 
