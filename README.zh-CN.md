@@ -309,6 +309,8 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-f3947991010e8765/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
+这样的构建仍从零件仓库取得 SKERNEL 主目录中没有保存的源码，零件仓库给不出这些源码时构建会停止。
+
 把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取预构建零件的索引，也不下载 PHP 的零件。Linux 上的构建和每次链接都需要 Zig，它仍以 `.tar.gz` 的形式来自零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像，构建所需的源码也是如此，并且各自按 SKERNEL 固定的摘要校验；两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
 
 环境变量 `SKERNEL_PARTS_STORE` 可以指定零件仓库的一个镜像来代替仓库的 Releases，例如公司或某个地区自己运行的镜像。此时 SKERNEL 从镜像读取索引，并从镜像下载零件、Zig 的 `.tar.gz` 和构建所需的源码；下载提示中显示的是镜像的主机名：
@@ -322,7 +324,7 @@ skernel new app
 Downloading 24 prebuilt parts of PHP 8.4.29 for linux-x86_64 (8.5 MB) from mirror.example.com.
 ```
 
-镜像与 Releases 的布局相同：仓库的每个发布标签对应一个目录，里面是该发布的全部文件，例如 `<address>/php-8.4.29-f3947991010e8765/linux-x86_64.json` 和 `<address>/zig-0.17.1/`，构建还需要 `<address>/sources-c10d28299c059537/`（SKERNEL 源码清单中的源码），以及 `<address>/sources-php-src/` 和 `<address>/sources-pecl/`（PHP 及其 PECL 扩展的源码）；地址末尾缺少斜杠时，SKERNEL 会自动补上。镜像的内容取自仓库的 Releases，例如在镜像目录中运行 `gh release download php-8.4.29-f3947991010e8765 -R super-kernel-tools/parts -D php-8.4.29-f3947991010e8765`，源码的目录也以同样方式填充。只接受 `https://` 地址；变量为空时表示仓库本身，其他任何值都会让命令以 `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.` 结束。请像信任零件仓库那样信任镜像：SKERNEL 依据镜像索引中的摘要校验零件，篡改了索引的镜像也就能篡改零件，`sources-pecl` 中的 PECL 扩展也是如此。Zig 和 SKERNEL 源码清单中的源码仍然按固定的摘要校验，PHP 的源码则按 php.net 公布的摘要校验。
+镜像与 Releases 的布局相同：仓库的每个发布标签对应一个目录，里面是该发布的全部文件，例如 `<address>/php-8.4.29-f3947991010e8765/linux-x86_64.json` 和 `<address>/zig-0.17.1/`，构建还需要 `<address>/sources-c10d28299c059537/` 和 `<address>/sources-php-src/`（SKERNEL 源码清单中的源码和 PHP 的源码），此外还有 `<address>/sources-pecl/`（PHP 的 PECL 扩展的源码）；地址末尾缺少斜杠时，SKERNEL 会自动补上。限定了 `swoole` 或 `redis` 版本的项目（`skernel new` 创建的每个项目都是如此）即使不构建也需要 `sources-pecl`：SKERNEL 每天最多读取一次它的索引来选出这个版本，用预构建的零件链接的运行时和 SKERNEL 主目录中已有的运行时也不例外，所以缺少它的镜像会让这样的项目的命令失败。镜像的内容取自仓库的 Releases，例如在镜像目录中运行 `gh release download php-8.4.29-f3947991010e8765 -R super-kernel-tools/parts -D php-8.4.29-f3947991010e8765`，源码的目录也以同样方式填充。只接受 `https://` 地址；变量为空时表示仓库本身，其他任何值都会让命令以 `SKERNEL_PARTS_STORE must be an https:// address, not '<value>'.` 结束。请像信任零件仓库那样信任镜像：SKERNEL 依据镜像索引中的摘要校验零件，篡改了索引的镜像也就能篡改零件，`sources-pecl` 中的 PECL 扩展也是如此。Zig 和 SKERNEL 源码清单中的源码仍然按固定的摘要校验，PHP 的源码则按 php.net 公布的摘要校验。
 
 SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中，或者环境变量 `SKERNEL_HOME` 指定的目录中；相对路径相对于 SKERNEL 启动时所在的目录，SKERNEL 启动的步骤和程序得到的是这个目录的绝对路径：
 
@@ -348,7 +350,7 @@ SKERNEL 下载和构建的所有内容都放在它的主目录 `~/.skernel` 中�
 └── work/<job>/                  sources and build output of one build
 ```
 
-用预构建的零件链接运行时只需要联网，除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验每一次下载；系统没有任何 CA 证书时，则按它自带的 Mozilla 根证书校验。在 macOS 上，SKERNEL 从一个文件读取系统的 CA 证书，通常是 `/etc/ssl/cert.pem`，而不读取钥匙串，所以组织只安装在钥匙串里的根证书不会被信任。请把这样的根证书加入那个文件（下载失败时的消息会写出它的路径），或者把 `SSL_CERT_FILE` 设为一个同时包含它和公共根证书的文件，因为这个文件会取代系统的证书。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。构建从零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像下载源码，两者都无法提供时构建会停止；零件仓库尚未保存的 PHP 源码则来自 php.net。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制在运行前会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在 SKERNEL 安装它之前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果缓存一天，这些站点无法访问时沿用缓存的结果。
+用预构建的零件链接运行时只需要联网，除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验每一次下载；系统没有任何 CA 证书时，则按它自带的 Mozilla 根证书校验。在 macOS 上，SKERNEL 从一个文件读取系统的 CA 证书，通常是 `/etc/ssl/cert.pem`，而不读取钥匙串，所以组织只安装在钥匙串里的根证书不会被信任。请把这样的根证书加入那个文件（下载失败时的消息会写出它的路径），或者把 `SSL_CERT_FILE` 设为一个同时包含它和公共根证书的文件，因为这个文件会取代系统的证书。构建运行时除了联网，还需要 static-php-cli 要求的构建工具，例如 C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 源码清单没有固定其源码的扩展（例如 `snmp`）仍由 static-php-cli 用 `curl` 从上游下载这些源码，需要克隆的源码则用 `git`，不做核对。构建从零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像下载源码，两者都无法提供时构建会停止；零件仓库尚未保存的 PHP 源码则来自 php.net。SKERNEL 从不安装系统软件包；构建失败时，static-php-cli 在 STDERR 上的输出会指出缺少什么，该次构建的目录会保留下来供检查。static-php-cli 的二进制在运行前会按固定的 SHA-256 摘要校验，零件仓库提供的 Zig `.tar.gz` 在 SKERNEL 安装它之前也会按官方归档内容的固定摘要校验，所以镜像和零件仓库都无法篡改或替换 Zig。php.net 和 PECL 的查询结果缓存一天，这些站点无法访问时沿用缓存的结果。
 
 下载时使用环境变量指定的代理，规则与 curl 相同：HTTPS 用 `https_proxy` 或 `HTTPS_PROXY`，HTTP 用 `http_proxy` 或 `HTTP_PROXY`；`no_proxy` 或 `NO_PROXY` 列出不走代理的主机（以逗号分隔，包括其子域名）。SKERNEL 调用的 static-php-cli 和 Composer 也读取这些变量。经由代理无法访问服务器时，提示中会写明代理地址，但不包含其凭据。
 
