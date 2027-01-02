@@ -56,7 +56,7 @@ use const PHP_RELEASE_VERSION;
 /**
  * Starts SKERNEL from source as its steps and tests do, with the source entry that Skernel::prepare() generates.
  */
-final class BootstrapTest extends TestCase
+final class SkernelBootstrapTest extends TestCase
 {
     private const string LOGO = <<<'LOGO'
            _____ __ __ __________  _   __________
