@@ -11,6 +11,7 @@ use Src\Toolchain\Parts\MakeRecorder;
 use Src\Toolchain\Parts\PartsExporter;
 use Src\Toolchain\Parts\PartsRuntime;
 use Src\Toolchain\Parts\PartsStore;
+use Src\Toolchain\Sources\SourceStore;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -39,9 +40,10 @@ use const PATH_SEPARATOR;
  * A missing runtime is linked from a set of parts on this machine, when one serves it, see PartsRuntime; a link that
  * fails is reported and passed over. Otherwise, when the project allows prebuilt parts and the parts store offers them,
  * it is linked from those parts, of which the machine downloads the ones it lacks, see PartsStore; or else it is built
- * with static-php-cli in a job below `work/` named after the runtime,
- * see BuildJob, and published to `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is
- * removed after success and kept for inspection after a failure. A rebuild records what the first build recorded:
+ * with static-php-cli in a job below `work/` named after the runtime, see BuildJob, from the sources that SKERNEL takes
+ * from the parts store and checks, see SourceStore and StaticPhpCliSources, and published to
+ * `runtimes/<platform>/php-<version>/<extension-hash>/` by atomic rename; the job is removed after success and kept
+ * for inspection after a failure. A rebuild records what the first build recorded:
  * the same paths, the day of the PHP release as its time, and the system instead of the machine's name. The build
  * completes the extensions that static-php-cli would otherwise build bare, see ExtensionFeatures, and its objects are
  * kept as a set of parts, see PartsExporter.
@@ -72,17 +74,21 @@ final readonly class RuntimeProvider
 
     private PhpReleases $releases;
 
+    private StaticPhpCliSources $staticPhpCliSources;
+
     public function __construct(
         private Home              $home,
         private StaticPhpCli      $staticPhpCli,
         ZigRelease                $zig,
         private ExtensionVersions $extensionVersions,
         private PartsStore        $store,
+        private SourceStore       $sources,
     )
     {
         $this->exporter = new PartsExporter($home, $staticPhpCli, $zig);
         $this->parts = new PartsRuntime($home, $zig, $staticPhpCli, $extensionVersions, $this->exporter);
         $this->releases = new PhpReleases(new ReleaseIndex(new DailyCache($home)));
+        $this->staticPhpCliSources = new StaticPhpCliSources($staticPhpCli, $sources);
     }
 
     /**
@@ -90,9 +96,10 @@ final readonly class RuntimeProvider
      * @param bool   $prebuilt Whether a missing runtime may be linked from prebuilt parts instead of being built here
      *
      * @throws RuntimeException When no accepted extension version can be selected, the prebuilt parts that the store
-     *                          offers cannot be downloaded or do not link the runtime, static-php-cli cannot download or build the runtime, it has an
-     *                          extension version the project does not accept, reads a php.ini, or lacks a feature
-     *                          of an extension, or it cannot be published
+     *                          offers cannot be downloaded or do not link the runtime, the parts store cannot give the
+     *                          sources of a build or a source is not the one that SKERNEL pins, static-php-cli cannot
+     *                          download or build the runtime, it has an extension version the project does not accept,
+     *                          reads a php.ini, or lacks a feature of an extension, or it cannot be published
      * @throws StoppedException When SIGINT or SIGTERM stopped a tool that provides the runtime
      */
     public function provide(
@@ -162,28 +169,27 @@ final readonly class RuntimeProvider
             ), 0, $exception);
         }
 
+        $this->extensionVersions->newer($extensions, $selected, $output);
         $features = new ExtensionFeatures($extensions);
         $libraries = implode(',', $features->libraries);
-        $sources = [];
-
-        foreach ($selected as $name => $release) {
-            $sources[] = '--custom-url=' . $name . ':' . $this->extensionVersions->archive($name, $release);
-        }
-
         $claim = new BuildJob($home . '/work', 'runtime-' . $version . '-' . basename($directory));
         $job = $claim->directory;
-        $status = $this->staticPhpCli->run([
-            'download',
-            '--with-php=' . implode('.', array_slice(explode('.', $version), 0, 2)),
-            '--for-extensions=' . $features->extensions(),
-            ...('' === $libraries ? [] : [
-                '--for-libs=' . $libraries,
-            ]),
-            '--custom-url=php-src:https://www.php.net/distributions/php-' . $version . '.tar.xz',
-            ...$sources,
-            '--without-suggestions',
-            '--retry=2',
-        ], $job, $output);
+
+        $status = 0;
+
+        // Every source that the manifest pins is locked already, so static-php-cli downloads only the others.
+        if ($this->staticPhpCliSources->prepare($job, $version, $extensions, $selected, $output)) {
+            $status = $this->staticPhpCli->run([
+                'download',
+                '--with-php=' . implode('.', array_slice(explode('.', $version), 0, 2)),
+                '--for-extensions=' . $features->extensions(),
+                ...('' === $libraries ? [] : [
+                    '--for-libs=' . $libraries,
+                ]),
+                '--without-suggestions',
+                '--retry=2',
+            ], $job, $output);
+        }
 
         if (0 !== $status) {
             throw new RuntimeException(sprintf(
@@ -241,6 +247,7 @@ final readonly class RuntimeProvider
             'extensions'         => $extensions->names,
             'extension-versions' => $extensionVersions,
             'static-php-cli'     => $this->staticPhpCli->version(),
+            'sources'            => 'sources-' . $this->sources->manifest->digest,
             'platform'           => $platform,
         ]);
 
@@ -300,9 +307,9 @@ final readonly class RuntimeProvider
 
     /**
      * Names the directory of a runtime: its platform, PHP version, and a hash of what else its binaries depend on,
-     * namely its extensions and their selected versions, the toolchain that builds it, and the options, features of
-     * extensions, and patches it is built with. The versions accepted of an extension with no selected version count
-     * too, so that a new requirement checks a new build.
+     * namely its extensions and their selected versions, the toolchain that builds it, the manifest of its sources, and
+     * the options, features of extensions, and patches it is built with. The versions accepted of an extension with no
+     * selected version count too, so that a new requirement checks a new build.
      *
      * @throws RuntimeException When the home directory cannot be located, the platform is unsupported, or no accepted
      *                          extension version can be selected
@@ -313,6 +320,7 @@ final readonly class RuntimeProvider
         $key = substr(hash('sha256', implode("\0", [
             implode(',', $extensions->names),
             $this->staticPhpCli->toolchain(),
+            'sources-' . $this->sources->manifest->digest,
             ...self::BUILD_OPTIONS,
             ...new ExtensionFeatures($extensions)->identity(),
             MicroOffsetPatch::identity(),
@@ -329,14 +337,15 @@ final readonly class RuntimeProvider
 
     /**
      * Names what the objects of a build depend on besides its extensions and their versions: the toolchain, the
-     * options, the patches, the features of every extension, and the format of a set of parts. Sets of parts with
-     * another recipe are never linked.
+     * manifest of the sources, the options, the patches, the features of every extension, and the format of a set of
+     * parts. Sets of parts with another recipe are never linked.
      */
     public function recipe(): string
     {
         return substr(hash('sha256', implode("\0", [
             'parts-' . PartsExporter::FORMAT,
             $this->staticPhpCli->toolchain(),
+            'sources-' . $this->sources->manifest->digest,
             ...self::BUILD_OPTIONS,
             ExtensionFeatures::recipe(),
             MicroOffsetPatch::identity(),

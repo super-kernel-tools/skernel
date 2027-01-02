@@ -26,11 +26,13 @@ use function trim;
 /**
  * Runs the pinned static-php-cli release, whose self-contained binary StaticPhpCliBinary installs on first use.
  *
- * Its downloads and packages live in the SKERNEL home; sources and build output stay in the caller's job. On Linux it
- * builds statically linked musl binaries for the architecture's baseline CPU with the pinned Zig release that SKERNEL
- * installs, see ZigRelease, laid out in its package root as it expects, see StaticPhpCliZig, so no system toolchain
- * has to be installed with sudo. static-php-cli also installs its own pkg-config, as its doctor command would; SKERNEL
- * never runs that command, which may try to install system packages with sudo.
+ * Its packages live in the SKERNEL home. The sources, which SKERNEL gives it in the job's downloads, see
+ * StaticPhpCliSources, and the build output stay in the caller's job. On Linux it builds statically linked musl
+ * binaries for the architecture's baseline CPU with the pinned Zig release that SKERNEL installs, see ZigRelease, laid
+ * out in its package root as it expects, see StaticPhpCliZig, so no system toolchain has to be installed with sudo.
+ * SKERNEL installs static-php-cli's own pkg-config from the parts store into that package root; where none is there,
+ * static-php-cli installs it itself, as its doctor command would. SKERNEL never runs that command, which may try to
+ * install system packages with sudo.
  *
  * @internal
  */
@@ -52,6 +54,18 @@ final readonly class StaticPhpCli
     public function toolchain(): string
     {
         return $this->binary->version() . ' zig-' . $this->zig->version();
+    }
+
+    /** The package root of static-php-cli for this platform, which holds its pkg-config and its layout of Zig */
+    public function packageRoot(): string
+    {
+        return $this->home->directory() . '/pkgroot/' . Platform::current();
+    }
+
+    /** The directory that static-php-cli takes the sources of a job from, with their lock file */
+    public function downloads(string $job): string
+    {
+        return $job . '/downloads';
     }
 
     /**
@@ -122,17 +136,16 @@ final readonly class StaticPhpCli
      */
     public function run(array $arguments, string $job, OutputInterface $output, array $environment = []): int
     {
-        $home = $this->home->directory();
         $platform = Platform::current();
         $target = $this->target();
         $description = sprintf('static-php-cli %s', $this->binary->version());
-        // static-php-cli downloads the sources with the system's curl, which needs the carried CA certificates where
-        // the system has none.
+        // static-php-cli downloads what SKERNEL does not give it with the system's curl, which needs the carried CA
+        // certificates where the system has none.
         $environment = [
             ...TrustedCertificates::resolve()->environment(),
             'BUILD_ROOT_PATH' => $job . '/buildroot',
-            'DOWNLOAD_PATH'   => $home . '/downloads',
-            'PKG_ROOT_PATH'   => $home . '/pkgroot/' . $platform,
+            'DOWNLOAD_PATH'   => $this->downloads($job),
+            'PKG_ROOT_PATH'   => $this->packageRoot(),
             'SOURCE_PATH'     => $job . '/source',
             ...$environment,
         ];

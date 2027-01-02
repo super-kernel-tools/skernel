@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use Src\Filesystem\Directory;
 use Src\Tests\Support\PartsSetStandIn;
 use Src\Tests\Support\PartsStoreStandIn;
+use Src\Tests\Support\SourceStoreStandIn;
 use Src\Toolchain\DailyCache;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
@@ -18,12 +19,15 @@ use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\Platform;
 use Src\Toolchain\Runtime;
 use Src\Toolchain\RuntimeProvider;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
+use function array_diff_key;
+use function array_keys;
 use function basename;
 use function dirname;
 use function fclose;
@@ -67,13 +71,13 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     /**
-     * The parts store's release of PHP 8.4.29 is `php-8.4.29-bcc2e7643de92f12`: who installs Zig is no part of the
-     * recipe, so the release and every runtime built before serve on.
+     * The recipe names the manifest of the sources, `sources-c10d28299c059537`, so the parts store's release of PHP
+     * 8.4.29 that a build from those sources yields is `php-8.4.29-f3947991010e8765`.
      */
-    public function testKeepsTheRecipeOfTheToolchainWhoseSetsTheStorePublished(): void
+    public function testKeepsTheRecipeOfTheToolchainAndTheSourcesThatTheStorePublished(): void
     {
         self::assertSame('2.8.5 zig-0.17.1', new StaticPhpCli(new Home(), new ZigRelease(new Home()))->toolchain());
-        self::assertSame('bcc2e7643de92f12', $this->provider()->recipe());
+        self::assertSame('f3947991010e8765', $this->provider(sources: new SourceStore(new Home()))->recipe());
     }
 
     public function testReusesAPublishedRuntimeWithoutRunningStaticPhpCli(): void
@@ -171,12 +175,23 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'snmp',
         ]), true, $output);
 
+        $printed = $output->fetch();
         self::assertStringStartsWith(
             'The parts store offers no prebuilt parts of snmp for PHP 8.4.27 on ' . Platform::current()
             . '; building PHP 8.4.27 for ' . Platform::current() . " with static-php-cli.\n",
-            $output->fetch(),
+            $printed,
         );
-        self::assertStringContainsString('build phar,snmp ', (string) file_get_contents($this->home . '/spc.log'));
+        // static-php-cli downloads only the sources that the manifest lacks, since the others are locked.
+        self::assertStringContainsString(
+            "static-php-cli downloads the sources of snmp, which SKERNEL's source manifest does not pin.\n",
+            $printed,
+        );
+        self::assertSame([
+            'download --with-php=8.4 --for-extensions=phar,snmp --without-suggestions --retry=2 --no-ansi',
+            "build phar,snmp --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
+            . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
+        ], $this->staticPhpCliLog());
         self::assertFileExists($runtime->php);
     }
 
@@ -265,7 +280,11 @@ final class RuntimeProviderTest extends ToolchainTestCase
             'phar',
         ]), false, $output);
 
-        self::assertStringStartsWith('The objects of this build are not kept as parts: ', $output->fetch());
+        self::assertStringStartsWith(
+            'Downloading 3 sources of PHP 8.4.27 for ' . Platform::current() . " (0.0 MB).\n"
+            . 'The objects of this build are not kept as parts: ',
+            $output->fetch(),
+        );
         self::assertFileExists($runtime->php);
         self::assertSame([], glob($this->home . '/work/*') ?: []);
     }
@@ -340,22 +359,116 @@ final class RuntimeProviderTest extends ToolchainTestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
-    public function testReadsNoMirrorWhenTheProjectForbidsPrebuiltParts(): void
+    public function testReadsNoMirrorWhenTheProjectForbidsPrebuiltPartsAndTheHomeKeepsTheSources(): void
     {
         $this->build('6.2.4');
-        // An address that SKERNEL refuses proves that it is never read.
-        putenv('SKERNEL_PARTS_STORE=http://mirror.example.com/skernel-parts/');
-        $provider = $this->provider(new PartsStore(new Home()));
         $extensions = new ExtensionRequirements([
             'phar',
         ]);
+        Directory::remove(dirname($this->provider()->provide('8.4.27', $extensions, false, new BufferedOutput())->php));
+        // An address that SKERNEL refuses proves that it is never read.
+        putenv('SKERNEL_PARTS_STORE=http://mirror.example.com/skernel-parts/');
+        $provider = $this->provider(
+            new PartsStore(new Home()),
+            new SourceStore(new Home(), null, $this->sourceStore()->manifest),
+        );
         $output = new BufferedOutput();
 
         $runtime = $provider->provide('8.4.27', $extensions, false, $output);
 
-        self::assertStringNotContainsString('prebuilt', $output->fetch());
-        self::assertFileExists($this->home . '/spc.log');
+        $printed = $output->fetch();
+        self::assertStringNotContainsString('prebuilt', $printed);
+        self::assertStringNotContainsString('Downloading', $printed);
         self::assertFileExists(dirname($runtime->php) . '/manifest.json');
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testGivesStaticPhpCliTheSourcesOfTheStoreInsteadOfLettingItDownloadThem(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        $output = new BufferedOutput();
+
+        $runtime = $provider->provide('8.4.27', new ExtensionRequirements([
+            'phar',
+        ]), false, $output);
+
+        self::assertStringStartsWith(
+            'Downloading 3 sources of PHP 8.4.27 for ' . Platform::current() . " (0.0 MB).\n",
+            $output->fetch(),
+        );
+        self::assertSame([
+            "build phar --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
+            . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
+            . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
+        ], $this->staticPhpCliLog());
+        $lock = json_decode((string) file_get_contents($this->home . '/lock.json'), true);
+        self::assertIsArray($lock);
+        self::assertSame([
+            'libxml2',
+            'zlib',
+            'php-src',
+        ], array_keys($lock));
+        self::assertSame([
+            'source_type' => 'archive',
+            'filename'    => 'php-8.4.27.tar.gz',
+            'move_path'   => null,
+            'lock_as'     => 1,
+        ], array_diff_key($lock['php-src'], [
+            'hash' => true,
+        ]));
+        $manifest = json_decode((string) file_get_contents(dirname($runtime->php) . '/manifest.json'), true);
+        self::assertSame(
+            'sources-' . $this->sourceStore()->manifest->digest,
+            is_array($manifest) ? $manifest['sources'] : null,
+        );
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testStopsABuildWhoseSourcesTheStoreCannotGive(): void
+    {
+        $this->build('6.2.4');
+        $provider = $this->provider();
+        Directory::remove($this->home . '/store/sources-' . $this->sourceStore()->manifest->digest);
+
+        try {
+            $provider->provide('8.4.27', new ExtensionRequirements([
+                'phar',
+            ]), false, new BufferedOutput());
+            self::fail('A build whose sources the store cannot give must stop.');
+        } catch (RuntimeException $exception) {
+            self::assertStringStartsWith(
+                'The parts store cannot give the sources of PHP 8.4.27: ',
+                $exception->getMessage(),
+            );
+            self::assertStringEndsWith(
+                ' A build takes its sources from the parts store or the mirror that SKERNEL_PARTS_STORE names.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertFileDoesNotExist($this->home . '/spc.log');
+        self::assertDirectoryDoesNotExist($this->home . '/runtimes');
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testSaysWhenPeclListsANewerAcceptedReleaseThanTheStoreHolds(): void
+    {
+        $this->build('6.2.4');
+        $extensions = $this->swoole([
+            '6.3.0',
+            '6.2.5',
+            '6.2.4',
+            '6.2.3',
+        ]);
+        $output = new BufferedOutput();
+
+        $this->provider()->provide('8.4.27', $extensions, false, $output);
+
+        self::assertStringStartsWith(
+            "swoole 6.2.5 is on PECL but not in the parts store yet; building 6.2.4.\n",
+            $output->fetch(),
+        );
     }
 
     public function testRefusesAMirrorThatIsNotHttpsWithItsOwnMessage(): void
@@ -413,9 +526,6 @@ final class RuntimeProviderTest extends ToolchainTestCase
         ]), false, new BufferedOutput());
 
         self::assertSame([
-            'download --with-php=8.4 --for-extensions=phar '
-            . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
-            . '--without-suggestions --retry=2 --no-ansi',
             "build phar --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
             . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
             . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
@@ -430,10 +540,6 @@ final class RuntimeProviderTest extends ToolchainTestCase
         $runtime = $this->provider()->provide('8.4.27', $this->swoole(), false, new BufferedOutput());
 
         self::assertSame([
-            'download --with-php=8.4 --for-extensions=swoole '
-            . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
-            . '--custom-url=swoole:https://pecl.php.net/get/swoole-6.2.4.tgz '
-            . '--without-suggestions --retry=2 --no-ansi',
             "build swoole --build-cli --build-micro --with-micro-fake-cli --with-config-file-path='' "
             . "--with-config-file-scan-dir='' --with-added-patch=<job>/micro-offset-patch.php "
             . '--with-added-patch=<job>/opcache-table-patch.php --no-ansi',
@@ -442,6 +548,16 @@ final class RuntimeProviderTest extends ToolchainTestCase
         self::assertSame([
             'swoole' => '6.2.4',
         ], is_array($manifest) ? $manifest['extension-versions'] : null);
+        // The store's archive of the selected release unpacks into PHP's sources, as static-php-cli places swoole.
+        $lock = json_decode((string) file_get_contents($this->home . '/lock.json'), true);
+        self::assertSame([
+            'source_type' => 'archive',
+            'filename'    => 'swoole-6.2.4.tgz',
+            'move_path'   => 'php-src/ext/swoole',
+            'lock_as'     => 1,
+        ], is_array($lock) ? array_diff_key($lock['swoole'], [
+            'hash' => true,
+        ]) : null);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -455,9 +571,6 @@ final class RuntimeProviderTest extends ToolchainTestCase
         ]), false, new BufferedOutput());
 
         self::assertSame([
-            'download --with-php=8.4 --for-extensions=gd,mbstring,phar,mbregex --for-libs=freetype,libjpeg,libwebp '
-            . '--custom-url=php-src:https://www.php.net/distributions/php-8.4.27.tar.xz '
-            . '--without-suggestions --retry=2 --no-ansi',
             'build gd,mbstring,phar,mbregex --with-libs=freetype,libjpeg,libwebp --build-cli --build-micro '
             . "--with-micro-fake-cli --with-config-file-path='' --with-config-file-scan-dir='' "
             . '--with-added-patch=<job>/micro-offset-patch.php '
@@ -575,20 +688,38 @@ final class RuntimeProviderTest extends ToolchainTestCase
         );
     }
 
-    /** Requires swoole with its PECL releases cached, so that nothing is downloaded */
-    private function swoole(): ExtensionRequirements
+    /**
+     * Requires swoole with its PECL releases cached, so that nothing is downloaded, of which the store holds 6.2.4 and
+     * 6.2.3.
+     *
+     * @param list<string> $releases The stable releases that PECL lists
+     */
+    private function swoole(array $releases = [
+        '6.3.0',
+        '6.2.4',
+        '6.2.3',
+    ]): ExtensionRequirements
     {
         @mkdir($this->home . '/cache', 0o700);
         self::assertNotFalse(file_put_contents($this->home . '/cache/pecl-releases.json', (string) json_encode([
             'swoole' => [
                 'checked' => time(),
-                'data'    => [
-                    '6.3.0',
-                    '6.2.4',
-                    '6.2.3',
-                ],
+                'data'    => $releases,
             ],
         ])));
+
+        foreach ([
+            '6.2.3',
+            '6.2.4',
+        ] as $release) {
+            SourceStoreStandIn::append(
+                $this->home . '/store',
+                'sources-pecl',
+                'swoole',
+                $release,
+                'swoole-' . $release . '.tgz',
+            );
+        }
 
         return new ExtensionRequirements([
             'swoole',
@@ -620,11 +751,25 @@ final class RuntimeProviderTest extends ToolchainTestCase
                     ...(null === $date ? [] : [
                         'date' => $date,
                     ]),
+                    'source' => [
+                        [
+                            'filename' => 'php-8.4.27.tar.gz',
+                            'name'     => 'PHP 8.4.27 (tar.gz)',
+                            'sha256'   => SourceStoreStandIn::append(
+                                $this->home . '/store',
+                                'sources-php-src',
+                                'php',
+                                '8.4.27',
+                                'php-8.4.27.tar.gz',
+                            ),
+                        ],
+                    ],
                 ],
             ],
         ])));
         $this->staticPhpCli(
             'echo "$*" >> ' . $this->home . "/spc.log\n"
+            . 'if [ "$1" = build ]; then cp "$DOWNLOAD_PATH/.lock.json" ' . $this->home . '/lock.json; fi' . "\n"
             . 'if [ "$1" = build ]; then printf "%s\n" "SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH-unset}" '
             . '"PHP_UNAME=$PHP_UNAME" "PHP_BUILD_SYSTEM=$PHP_BUILD_SYSTEM" "ZERO_AR_DATE=$ZERO_AR_DATE" '
             . '"BUILD_ROOT_PATH=$BUILD_ROOT_PATH" > ' . $this->home . '/build-env.log; fi' . "\n"
@@ -726,15 +871,21 @@ final class RuntimeProviderTest extends ToolchainTestCase
             . 'cc) for last in "$@"; do :; done; printf \'#!/bin/sh\necho \047["",""]\047\n\' > "$last";; esac');
     }
 
-    /** @param PartsStore|null $store The parts store, or null for the one below `store/` in the home */
-    private function provider(?PartsStore $store = null): RuntimeProvider
+    /**
+     * @param PartsStore|null  $store   The parts store, or null for the one below `store/` in the home
+     * @param SourceStore|null $sources The sources, or null for those below `store/` in the home
+     */
+    private function provider(?PartsStore $store = null, ?SourceStore $sources = null): RuntimeProvider
     {
+        $sources ??= $this->sourceStore();
+
         return new RuntimeProvider(
             new Home(),
             new StaticPhpCli(new Home(), new ZigRelease(new Home())),
             new ZigRelease(new Home()),
-            new ExtensionVersions(new DailyCache(new Home())),
+            new ExtensionVersions(new DailyCache(new Home()), $sources),
             $store ?? $this->partsStore(),
+            $sources,
         );
     }
 }

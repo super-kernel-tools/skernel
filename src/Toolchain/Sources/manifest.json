@@ -1,0 +1,708 @@
+{
+    "format": 1,
+    "extensions": {
+        "linux-aarch64": [
+            "bcmath",
+            "bz2",
+            "calendar",
+            "ctype",
+            "curl",
+            "dba",
+            "dom",
+            "exif",
+            "fileinfo",
+            "filter",
+            "ftp",
+            "gd",
+            "gettext",
+            "gmp",
+            "iconv",
+            "intl",
+            "ldap",
+            "libxml",
+            "mbstring",
+            "mysqli",
+            "mysqlnd",
+            "odbc",
+            "opcache",
+            "openssl",
+            "pcntl",
+            "pdo",
+            "pdo_mysql",
+            "pdo_odbc",
+            "pdo_pgsql",
+            "pdo_sqlite",
+            "pgsql",
+            "phar",
+            "posix",
+            "readline",
+            "redis",
+            "session",
+            "shmop",
+            "simplexml",
+            "soap",
+            "sockets",
+            "sodium",
+            "sqlite3",
+            "swoole",
+            "sysvmsg",
+            "sysvsem",
+            "sysvshm",
+            "tidy",
+            "tokenizer",
+            "xml",
+            "xmlreader",
+            "xmlwriter",
+            "xsl",
+            "zip",
+            "zlib"
+        ],
+        "linux-x86_64": [
+            "bcmath",
+            "bz2",
+            "calendar",
+            "ctype",
+            "curl",
+            "dba",
+            "dom",
+            "exif",
+            "fileinfo",
+            "filter",
+            "ftp",
+            "gd",
+            "gettext",
+            "gmp",
+            "iconv",
+            "intl",
+            "ldap",
+            "libxml",
+            "mbstring",
+            "mysqli",
+            "mysqlnd",
+            "odbc",
+            "opcache",
+            "openssl",
+            "pcntl",
+            "pdo",
+            "pdo_mysql",
+            "pdo_odbc",
+            "pdo_pgsql",
+            "pdo_sqlite",
+            "pgsql",
+            "phar",
+            "posix",
+            "readline",
+            "redis",
+            "session",
+            "shmop",
+            "simplexml",
+            "soap",
+            "sockets",
+            "sodium",
+            "sqlite3",
+            "swoole",
+            "sysvmsg",
+            "sysvsem",
+            "sysvshm",
+            "tidy",
+            "tokenizer",
+            "xml",
+            "xmlreader",
+            "xmlwriter",
+            "xsl",
+            "zip",
+            "zlib"
+        ],
+        "macos-aarch64": [
+            "bcmath",
+            "bz2",
+            "calendar",
+            "ctype",
+            "curl",
+            "dba",
+            "dom",
+            "exif",
+            "fileinfo",
+            "filter",
+            "ftp",
+            "gd",
+            "gettext",
+            "gmp",
+            "iconv",
+            "intl",
+            "ldap",
+            "libxml",
+            "mbstring",
+            "mysqli",
+            "mysqlnd",
+            "odbc",
+            "opcache",
+            "openssl",
+            "pcntl",
+            "pdo",
+            "pdo_mysql",
+            "pdo_odbc",
+            "pdo_pgsql",
+            "pdo_sqlite",
+            "pgsql",
+            "phar",
+            "posix",
+            "readline",
+            "redis",
+            "session",
+            "shmop",
+            "simplexml",
+            "soap",
+            "sockets",
+            "sodium",
+            "sqlite3",
+            "swoole",
+            "sysvmsg",
+            "sysvsem",
+            "sysvshm",
+            "tidy",
+            "tokenizer",
+            "xml",
+            "xmlreader",
+            "xmlwriter",
+            "xsl",
+            "zip",
+            "zlib"
+        ],
+        "macos-x86_64": [
+            "bcmath",
+            "bz2",
+            "calendar",
+            "ctype",
+            "curl",
+            "dba",
+            "dom",
+            "exif",
+            "fileinfo",
+            "filter",
+            "ftp",
+            "gd",
+            "gettext",
+            "iconv",
+            "intl",
+            "ldap",
+            "libxml",
+            "mbstring",
+            "mysqli",
+            "mysqlnd",
+            "odbc",
+            "opcache",
+            "openssl",
+            "pcntl",
+            "pdo",
+            "pdo_mysql",
+            "pdo_odbc",
+            "pdo_pgsql",
+            "pdo_sqlite",
+            "pgsql",
+            "phar",
+            "posix",
+            "readline",
+            "redis",
+            "session",
+            "shmop",
+            "simplexml",
+            "soap",
+            "sockets",
+            "sodium",
+            "sqlite3",
+            "swoole",
+            "sysvmsg",
+            "sysvsem",
+            "sysvshm",
+            "tidy",
+            "tokenizer",
+            "xml",
+            "xmlreader",
+            "xmlwriter",
+            "xsl",
+            "zip",
+            "zlib"
+        ]
+    },
+    "sources": {
+        "brotli": {
+            "version": "1.2.1",
+            "upstream": "https://api.github.com/repos/google/brotli/tarball/refs/tags/v1.2.1",
+            "upstream-sha256": "faa6efa5345f2a63076190f5f6e63454a881fa03696271775a30d59de7cd6e91",
+            "commit": "db24a98aed38a16de78cc05ca15cdd8dc2a0d92d",
+            "tar-sha256": "33901964d9be2caa6e8b3d1216755c88a006eb133a19ded80022e035040c8808",
+            "tar-bytes": 2938880,
+            "file": "brotli-1.2.1.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "bzip2": {
+            "version": "1.0.8",
+            "upstream": "https://dl.static-php.dev/static-php-cli/deps/bzip2/bzip2-1.0.8.tar.gz",
+            "upstream-sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+            "tar-sha256": "8ac89c7b39f8df7c10785a02b9224c5a8ae614ae712fb429c9cdc36bb4b4caf6",
+            "tar-bytes": 3143680,
+            "file": "bzip2-1.0.8.tar.gz",
+            "license": [
+                {
+                    "type": "text",
+                    "text": "This program, \"bzip2\", the associated library \"libbzip2\", and all documentation, are copyright (C) 1996-2010 Julian R Seward. All rights reserved. \n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n    1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n    2. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.\n    3. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.\n    4. The name of the author may not be used to endorse or promote products derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\nJulian Seward, jseward@bzip.org bzip2/libbzip2 version 1.0.6 of 6 September 2010\n\nPATENTS: To the best of my knowledge, bzip2 and libbzip2 do not use any patented algorithms. However, I do not have the resources to carry out a patent search. Therefore I cannot give any guarantee of the above statement."
+                }
+            ]
+        },
+        "curl": {
+            "version": "8.24.0",
+            "upstream": "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz",
+            "upstream-sha256": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
+            "tar-sha256": "7406b98f128d6c0e5fc88457c3f428c4dfbb8a1fbff6f1e4a3bcd106230421db",
+            "tar-bytes": 26204160,
+            "file": "curl-8.24.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "ext-zip": {
+            "version": "1.22.8",
+            "upstream": "https://pecl.php.net/get/zip-1.22.8.tgz",
+            "upstream-sha256": "9fab1f8653d40249bd433ad2c3ca02431f9a5ab06d50f988c8ec53fc6a846eef",
+            "tar-sha256": "3af29d13e222a63175e33b77cfdb5bb8f30866f7bea05e55084a07210bfced57",
+            "tar-bytes": 1535488,
+            "file": "ext-zip-1.22.8.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "frankenphp": {
+            "version": "1.14.3",
+            "upstream": "https://api.github.com/repos/php/frankenphp/tarball/v1.14.3",
+            "upstream-sha256": "dbaf9f697549175e8d0c909b0cca431e1bb384100d7e4b37d880e89559e7f422",
+            "commit": "bb45d1618a50efb977b65ba0a44ea16f79d50885",
+            "tar-sha256": "bc12b6d674b61a77c20d89784d628873dd6b375ac46c2b3f6e0a87fa8d6508f4",
+            "tar-bytes": 8581120,
+            "file": "frankenphp-1.14.3.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "freetype": {
+            "version": "2.15.0",
+            "upstream": "https://api.github.com/repos/freetype/freetype/tarball/refs/tags/VER-2-15-0",
+            "upstream-sha256": "144a7ca44e8ff1de2cdfd559a3ab9551668e98df42ccc0bef04f152f8b270b64",
+            "commit": "37515cf56ba3349656049edbed89ffc6f6466f2d",
+            "tar-sha256": "c1b849f86746a59e4c4bffd19f93a764cec70886f61dc18ad3346b51397b533d",
+            "tar-bytes": 12144640,
+            "file": "freetype-2.15.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE.TXT"
+                }
+            ]
+        },
+        "gettext": {
+            "version": "1.0",
+            "upstream": "https://ftp.gnu.org/pub/gnu/gettext/gettext-1.0.tar.xz",
+            "upstream-sha256": "71132a3fb71e68245b8f2ac4e9e97137d3e5c02f415636eb508ae607bc01add7",
+            "tar-sha256": "34d0a7e34d69ba64d38c58831d55dc0e4b746243ec0fa8604f76b75602721612",
+            "tar-bytes": 254423040,
+            "file": "gettext-1.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "gettext-runtime/intl/COPYING.LIB"
+                }
+            ]
+        },
+        "gmp": {
+            "version": "6.3.0",
+            "upstream": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+            "upstream-sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+            "tar-sha256": "c43feeac97e48b42a4c2491950ab9892dadcfbf132807088a0581c60ac5b63af",
+            "tar-bytes": 18759680,
+            "file": "gmp-6.3.0.tar.gz",
+            "license": [
+                {
+                    "type": "text",
+                    "text": "Since version 6, GMP is distributed under the dual licenses, GNU LGPL v3 and GNU GPL v2. These licenses make the library free to use, share, and improve, and allow you to pass on the result. The GNU licenses give freedoms, but also set firm restrictions on the use with non-free programs."
+                }
+            ]
+        },
+        "icu": {
+            "version": "77.1",
+            "upstream": "https://github.com/unicode-org/icu/releases/download/release-77-1/icu4c-77_1-src.tgz",
+            "upstream-sha256": "588e431f77327c39031ffbb8843c0e3bc122c211374485fa87dc5f3faff24061",
+            "tar-sha256": "36aaca6a8375591736aecea6c0ad96beba67fbe8f563304e617ecd5ba8a4affe",
+            "tar-bytes": 119869440,
+            "file": "icu-77.1.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "ldap": {
+            "version": "2.7.2",
+            "upstream": "https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-2.7.2.tgz",
+            "upstream-sha256": "aad731aa22118ff327b9b4ddfc4b6f18ef9476586205da88a532e90940b523d2",
+            "tar-sha256": "447c6c9a51147d88f4b1ae98997d839ad3c581025ad72389e9b9aaa7439906a7",
+            "tar-bytes": 30382080,
+            "file": "ldap-2.7.2.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "libcares": {
+            "version": "1.34.9",
+            "upstream": "https://github.com/c-ares/c-ares/releases/download/v1.34.9/c-ares-1.34.9.tar.gz",
+            "upstream-sha256": "9364b70a12eb59a06830fb488d9357f90100dff0d98b23ea3593a183d43e6f2f",
+            "tar-sha256": "a57f51bc0906907841ad5e97dcecf3f9df047236371af2eb8ab5f2763d4966c3",
+            "tar-bytes": 5836800,
+            "file": "libcares-1.34.9.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE.md"
+                }
+            ]
+        },
+        "libedit": {
+            "version": "20260512-3.1",
+            "upstream": "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz",
+            "upstream-sha256": "432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0",
+            "tar-sha256": "f6f4e5a311d14c29e9c7e13a4d188a698bc44e6533129a8c67af0654a0440977",
+            "tar-bytes": 2355200,
+            "file": "libedit-20260512-3.1.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "libiconv": {
+            "version": "1.19.1",
+            "upstream": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz",
+            "upstream-sha256": "9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab",
+            "tar-sha256": "c0b4bd05a56ee160ee5cbc2ae4a9ca3ac582fb4807bb771f425466df448a97a3",
+            "tar-bytes": 23347200,
+            "file": "libiconv-1.19.1.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING.LIB"
+                }
+            ]
+        },
+        "libjpeg": {
+            "version": "3.2.2",
+            "upstream": "https://api.github.com/repos/libjpeg-turbo/libjpeg-turbo/tarball/3.2.2",
+            "upstream-sha256": "c4851369373f711e04b2cba69ced386c8d88a657e5613fcda91c0cd3db103d88",
+            "commit": "1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+            "tar-sha256": "f15d9e58bf2bc6b5c4a87b86037c004001468496b2d33f20ecadaa0ca4b52143",
+            "tar-bytes": 9861120,
+            "file": "libjpeg-3.2.2.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE.md"
+                }
+            ]
+        },
+        "libpng": {
+            "version": "1.6.59",
+            "upstream": "https://api.github.com/repos/pnggroup/libpng/tarball/refs/tags/v1.6.59",
+            "upstream-sha256": "56de06e936077ac9282b0de7e4510a18245b8dfbc305fbf94c272258f7c4b0d4",
+            "commit": "cd952f49f95bb27154ae77dbb103032d95f6e580",
+            "tar-sha256": "4f904dc0f3f676290bbfdb96560eba7a0f3701239bd8ed027ed84aa455afbe78",
+            "tar-bytes": 6881280,
+            "file": "libpng-1.6.59.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "libsodium": {
+            "version": "1.0.23",
+            "upstream": "https://github.com/jedisct1/libsodium/releases/download/1.0.23-RELEASE/libsodium-1.0.23.tar.gz",
+            "upstream-sha256": "7a43b97568d3a6b6dbfe1ccef8f13a7a0a04d8ec06499c0353014d5bfe47adf4",
+            "tar-sha256": "938a5f39f8a8ff63390f021a993a737754f28704b465d697c0fe6568254b5fe0",
+            "tar-bytes": 11294720,
+            "file": "libsodium-1.0.23.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "libwebp": {
+            "version": "1.6.0",
+            "upstream": "https://api.github.com/repos/webmproject/libwebp/tarball/refs/tags/v1.6.0",
+            "upstream-sha256": "48c7b41fc22d53c5a8dd969fd0c5b302987a654df8c9f0e7e353c896703ff81c",
+            "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+            "tar-sha256": "af0822b608061cdf6c188c21cd5528726fdda84b8259ee7585398122952096f8",
+            "tar-bytes": 8355840,
+            "file": "libwebp-1.6.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "libxml2": {
+            "version": "2.15.4",
+            "upstream": "https://api.github.com/repos/GNOME/libxml2/tarball/refs/tags/v2.15.4",
+            "upstream-sha256": "e6a7327f851b2798f228f6a0cf8cceb67e5ff11f7b01c07430c8bdfb33edc01c",
+            "commit": "96498992efa48d52b0e8b83058bd88dbdaf153c1",
+            "tar-sha256": "9eb2a6c7efcca23c39078187037317520b86457d9fda982c7aca43e70c8d63e4",
+            "tar-bytes": 23418880,
+            "file": "libxml2-2.15.4.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "Copyright"
+                }
+            ]
+        },
+        "libxslt": {
+            "version": "1.1.45",
+            "upstream": "https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz",
+            "upstream-sha256": "9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e",
+            "tar-sha256": "c8448a868e320712dc944a1c57a48cc5d1d5967bed1f38d503b7bd6b50563e12",
+            "tar-bytes": 19886080,
+            "file": "libxslt-1.1.45.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "Copyright"
+                }
+            ]
+        },
+        "libzip": {
+            "version": "1.12.1",
+            "upstream": "https://github.com/nih-at/libzip/releases/download/v1.12.1/libzip-1.12.1.tar.xz",
+            "upstream-sha256": "c40062022a1963c80573d48f6070792297cecd7c6bffe3aefcac0d8b9bee8913",
+            "tar-sha256": "5e225d93a0d3f129edbe994d66202c985ca48a75c7dc041aaee60079a51cfa1e",
+            "tar-bytes": 7157760,
+            "file": "libzip-1.12.1.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "micro": {
+            "version": "fb6d497b6f4cf138ee3851a30c905d64b7b19aed",
+            "upstream": "https://codeload.github.com/static-php/phpmicro/tar.gz/fb6d497b6f4cf138ee3851a30c905d64b7b19aed",
+            "upstream-sha256": "810548718d9e54e8003f569b393399bdb4adf3a6bc59ef9af55b6f6931b34215",
+            "commit": "fb6d497b6f4cf138ee3851a30c905d64b7b19aed",
+            "tar-sha256": "052ac1cba3d1157de0750c0f25861ee3e08f12ce372a034c4d5a00057f0ee5a2",
+            "tar-bytes": 1474560,
+            "file": "micro-fb6d497b6f4c.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE"
+                }
+            ]
+        },
+        "ncurses": {
+            "version": "6.6",
+            "upstream": "https://ftp.gnu.org/pub/gnu/ncurses/ncurses-6.6.tar.gz",
+            "upstream-sha256": "355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11",
+            "tar-sha256": "a5228dbe18adee51a63c82ba232dcf61dd49f8b69d8a330972f99fa5a8dbd658",
+            "tar-bytes": 19610624,
+            "file": "ncurses-6.6.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "nghttp2": {
+            "version": "1.72.0",
+            "upstream": "https://github.com/nghttp2/nghttp2/releases/download/v1.72.0/nghttp2-1.72.0.tar.xz",
+            "upstream-sha256": "19c0d906518f5bdd83d15a682380c5feada51af719ba80060d0d8b770ee7ef6e",
+            "tar-sha256": "9013e76eb0d9653a319759e2b69faa3f76ab6c08d9486202259ca4fe5f24cef9",
+            "tar-bytes": 21596160,
+            "file": "nghttp2-1.72.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "onig": {
+            "version": "6.9.10",
+            "upstream": "https://github.com/kkos/oniguruma/releases/download/v6.9.10/onig-6.9.10.tar.gz",
+            "upstream-sha256": "2a5cfc5ae259e4e97f86b68dfffc152cdaffe94e2060b770cb827238d769fc05",
+            "tar-sha256": "8d025c51a96af2cfa42697ccb986cec75f922c9af90c33d3097629c6e2ee386d",
+            "tar-bytes": 4689920,
+            "file": "onig-6.9.10.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "openssl": {
+            "version": "3.5.10",
+            "upstream": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+            "upstream-sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03",
+            "tar-sha256": "3fe433d9b12fdbf3737813d94258d309a4246c0cf4eef41654f8927a096d6237",
+            "tar-bytes": 136151040,
+            "file": "openssl-3.5.10.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "LICENSE.txt"
+                }
+            ]
+        },
+        "postgresql": {
+            "version": "18.7",
+            "upstream": "https://api.github.com/repos/postgres/postgres/tarball/refs/tags/REL_18_7",
+            "upstream-sha256": "b67c45c4d1fed213e0bc61ea0c353c52e48c01020cc815c8f42e853a57aa813b",
+            "commit": "f5c41f6681c910b3f69951bf6fb97c6d74605d25",
+            "tar-sha256": "a222e61dd6a588d06c716acbc95f8ae4a05c58214b0a726d67955191733c6eca",
+            "tar-bytes": 151275520,
+            "file": "postgresql-18.7.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYRIGHT"
+                }
+            ]
+        },
+        "sqlite": {
+            "version": "3450200",
+            "upstream": "https://www.sqlite.org/2024/sqlite-autoconf-3450200.tar.gz",
+            "upstream-sha256": "bc9067442eedf3dd39989b5c5cfbfff37ae66cc9c99274e0c3052dc4d4a8f6ae",
+            "tar-sha256": "7e76a7a207931cb1a2394bf86ecddeaca0aa081075c9608f687f7397814b9493",
+            "tar-bytes": 12738560,
+            "file": "sqlite-3450200.tar.gz",
+            "license": [
+                {
+                    "type": "text",
+                    "text": "The author disclaims copyright to this source code.  In place of\na legal notice, here is a blessing:\n\n  *   May you do good and not evil.\n  *   May you find forgiveness for yourself and forgive others.\n  *   May you share freely, never taking more than you give."
+                }
+            ]
+        },
+        "tidy": {
+            "version": "5.8.0",
+            "upstream": "https://api.github.com/repos/htacg/tidy-html5/tarball/5.8.0",
+            "upstream-sha256": "85fe03682c870b1c83d4b22e9165333fd8adb5474ac469fba8da13e77a4caa33",
+            "commit": "1ca37471b48a3498f985509828cb3cf85ea129f8",
+            "tar-sha256": "92ac285c4e20f2eb9c90c7524e5823b2861cc98c93fd952eb9990634ff2753ca",
+            "tar-bytes": 6246400,
+            "file": "tidy-5.8.0.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "README/LICENSE.md"
+                }
+            ]
+        },
+        "unixodbc": {
+            "version": "2.3.12",
+            "upstream": "https://www.unixodbc.org/unixODBC-2.3.12.tar.gz",
+            "upstream-sha256": "f210501445ce21bf607ba51ef8c125e10e22dffdffec377646462df5f01915ec",
+            "tar-sha256": "ad3f63f43650e1fd62a8c63cf26741cb97e9bb749bffebad646ec9eb31d0a8f3",
+            "tar-bytes": 9410560,
+            "file": "unixodbc-2.3.12.tar.gz",
+            "license": [
+                {
+                    "type": "file",
+                    "path": "COPYING"
+                }
+            ]
+        },
+        "zlib": {
+            "version": "1.4",
+            "upstream": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+            "upstream-sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+            "tar-sha256": "2d4ada0995d1df98cb430f384c9aa928b1ff45cf3a0903fb09fe6b9efc7b7bd6",
+            "tar-bytes": 3840000,
+            "file": "zlib-1.4.tar.gz",
+            "license": [
+                {
+                    "type": "text",
+                    "text": "(C) 1995-2022 Jean-loup Gailly and Mark Adler\n\nThis software is provided 'as-is', without any express or implied\nwarranty.  In no event will the authors be held liable for any damages\narising from the use of this software.\n\nPermission is granted to anyone to use this software for any purpose,\nincluding commercial applications, and to alter it and redistribute it\nfreely, subject to the following restrictions:\n\n1. The origin of this software must not be misrepresented; you must not\n claim that you wrote the original software. If you use this software\n in a product, an acknowledgment in the product documentation would be\n appreciated but is not required.\n2. Altered source versions must be plainly marked as such, and must not be\n misrepresented as being the original software.\n3. This notice may not be removed or altered from any source distribution.\n\nJean-loup Gailly        Mark Adler\njloup@gzip.org          madler@alumni.caltech.edu"
+                }
+            ]
+        }
+    },
+    "tools": {
+        "pkg-config": {
+            "linux-aarch64": {
+                "version": "2026.2.17",
+                "upstream": "https://github.com/static-php/hosted/releases/download/2026.2.17/pkg-config-aarch64-linux-musl-1.2.5.txz",
+                "upstream-sha256": "8393329b62c79b9e50df0a8a068a67f1c525493fcd3940ac48e08fe9062ac71a",
+                "tar-sha256": "df924fead65e95815f69ddd78f61d4faea1da786f3079dffac7088ba155778e3",
+                "tar-bytes": 811008,
+                "file": "pkg-config-linux-aarch64-2026.2.17.tar.gz",
+                "extract": {
+                    "buildroot/bin/pkg-config": "bin/pkg-config"
+                }
+            },
+            "linux-x86_64": {
+                "version": "2026.2.17",
+                "upstream": "https://github.com/static-php/hosted/releases/download/2026.2.17/pkg-config-x86_64-linux-musl-1.2.5.txz",
+                "upstream-sha256": "b8e4225d72bb1e96d1b184bbd84ff13668f4b1d6c0594d09d0b10cd65cc0ae32",
+                "tar-sha256": "101681decbc5c7406937e0d25dba35b23506f3e0571291a3e08b1742037eb3b7",
+                "tar-bytes": 741376,
+                "file": "pkg-config-linux-x86_64-2026.2.17.tar.gz",
+                "extract": {
+                    "buildroot/bin/pkg-config": "bin/pkg-config"
+                }
+            },
+            "macos-aarch64": {
+                "version": "2026.2.17",
+                "upstream": "https://github.com/static-php/hosted/releases/download/2026.2.17/pkg-config-aarch64-darwin.txz",
+                "upstream-sha256": "7541c2f775e6a535acb47c8bab0a60d4c4c13eb62d09df334b21fecedd71a21e",
+                "tar-sha256": "43beeefe430b34ddb47b79e06447d927eddd5ceda4f03566b3ba869468dc4c6b",
+                "tar-bytes": 579584,
+                "file": "pkg-config-macos-aarch64-2026.2.17.tar.gz",
+                "extract": {
+                    "buildroot/bin/pkg-config": "bin/pkg-config"
+                }
+            },
+            "macos-x86_64": {
+                "version": "2026.2.17",
+                "upstream": "https://github.com/static-php/hosted/releases/download/2026.2.17/pkg-config-x86_64-darwin.txz",
+                "upstream-sha256": "06c2f33c89c113226b86fdcd559dfc3f3747b1c5bfc0fffab91a66e803456290",
+                "tar-sha256": "65dd908b4f5548f7974d7afc3bf2228fd23ecdaddc191252c78c42eee8fa892e",
+                "tar-bytes": 542720,
+                "file": "pkg-config-macos-x86_64-2026.2.17.tar.gz",
+                "extract": {
+                    "buildroot/bin/pkg-config": "bin/pkg-config"
+                }
+            }
+        }
+    }
+}

@@ -23,7 +23,8 @@ use const PHP_URL_SCHEME;
  *
  * A mirror holds one directory per release tag with all of that release's files, as the releases do. Only an https://
  * address is accepted, because the index that the store serves decides every digest that SKERNEL checks the parts
- * against. The address is read when it is first needed, so a build without prebuilt parts never reads it.
+ * against. The address is read when it is first needed: for an index, for Zig, or for a source of a build that the
+ * home lacks, so a build whose sources the home keeps never reads it.
  *
  * @internal
  */
@@ -57,5 +58,11 @@ final readonly class PartsStoreAddress
         }
 
         return str_ends_with($address, '/') ? $address : $address . '/';
+    }
+
+    /** Whether SKERNEL_PARTS_STORE names a mirror in place of the releases of the parts repository */
+    public function mirror(): bool
+    {
+        return '' !== (string) getenv('SKERNEL_PARTS_STORE');
     }
 }

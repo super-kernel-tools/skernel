@@ -17,6 +17,7 @@ use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsStore;
 use Src\Toolchain\RuntimeProvider;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 use Symfony\Component\Console\Output\NullOutput;
@@ -55,7 +56,7 @@ use const PHP_RELEASE_VERSION;
 /**
  * Starts SKERNEL from source as its steps and tests do, with the source entry that Skernel::prepare() generates.
  */
-final class BootstrapTest extends TestCase
+final class SkernelBootstrapTest extends TestCase
 {
     private const string LOGO = <<<'LOGO'
            _____ __ __ __________  _   __________
@@ -274,8 +275,9 @@ final class BootstrapTest extends TestCase
                 new Home(),
                 new StaticPhpCli(new Home(), new ZigRelease(new Home())),
                 new ZigRelease(new Home()),
-                new ExtensionVersions(new DailyCache(new Home())),
+                new ExtensionVersions(new DailyCache(new Home()), new SourceStore(new Home())),
                 new PartsStore(new Home()),
+                new SourceStore(new Home()),
             )->directory(
                 $version,
                 Extensions::required(new ProjectLocator()->locate($root)),

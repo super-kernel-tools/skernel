@@ -8,8 +8,10 @@ use PHPUnit\Framework\TestCase;
 use Src\Filesystem\Directory;
 use Src\Tests\Support\PartsSetStandIn;
 use Src\Tests\Support\PartsStoreStandIn;
+use Src\Tests\Support\SourceStoreStandIn;
 use Src\Toolchain\Home;
 use Src\Toolchain\Parts\PartsStore;
+use Src\Toolchain\Sources\SourceStore;
 use Src\Toolchain\StaticPhpCli;
 use Src\Toolchain\ZigRelease;
 
@@ -36,6 +38,8 @@ abstract class ToolchainTestCase extends TestCase
     private string|false $previousHome;
 
     private string|false $previousStore;
+
+    private ?SourceStore $sourceStore = null;
 
     protected function setUp(): void
     {
@@ -99,6 +103,29 @@ abstract class ToolchainTestCase extends TestCase
     protected function partsStore(): PartsStore
     {
         return new PartsStore(new Home(), 'file://' . $this->home . '/store/');
+    }
+
+    /**
+     * Reads the sources of the store below `store/` in the home instead of on the network, of a manifest that the first
+     * call publishes there: the sources zlib and libxml2, and pkg-config, for the extensions that most tests require.
+     */
+    protected function sourceStore(): SourceStore
+    {
+        return $this->sourceStore ??= new SourceStore(
+            new Home(),
+            'file://' . $this->home . '/store/',
+            SourceStoreStandIn::publish($this->home . '/store', [
+                'libxml2',
+                'zlib',
+            ], [
+                'gd',
+                'mbstring',
+                'phar',
+                'redis',
+                'swoole',
+                'tokenizer',
+            ]),
+        );
     }
 
     protected function executable(string $path, string $script): void
