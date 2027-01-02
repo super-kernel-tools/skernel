@@ -30,23 +30,16 @@ final readonly class PeclReleases
     /**
      * @return string|null The newest stable release on PECL that the project accepts, or null when there is none
      *
-     * @throws RuntimeException When PECL cannot be read and nothing is cached
+     * @throws RuntimeException When PECL cannot be read and nothing is cached, with Download's message
      */
     public function newest(string $name, ExtensionRequirements $extensions, OutputInterface $output): ?string
     {
         $releases = $this->cache->get('pecl-releases', $name, static function () use ($name, $output): array {
-            $url = sprintf(self::RELEASES, $name);
-
-            try {
-                $listing = Download::contents($url, $output);
-                preg_match_all('~<r><v>([^<]+)</v><s>stable</s></r>~', $listing, $matches);
-            } catch (RuntimeException $exception) {
-                throw new RuntimeException(
-                    sprintf('Unable to read the releases of %s from PECL.', $name),
-                    0,
-                    $exception,
-                );
-            }
+            preg_match_all(
+                '~<r><v>([^<]+)</v><s>stable</s></r>~',
+                Download::contents(sprintf(self::RELEASES, $name), $output),
+                $matches,
+            );
 
             return $matches[1];
         });

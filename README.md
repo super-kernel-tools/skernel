@@ -309,7 +309,7 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-f3947991010e8765/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index and downloads no parts of PHP. Zig, which a build on Linux and every link need, still comes as `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and so do the sources of a build, each checked against the digest SKERNEL pins; neither can alter Zig, which is checked against the pinned digest of the official archive's content.
+With `prebuilt` set to `false`, SKERNEL builds every runtime on the machine, or links it from the parts of an earlier build there, and reads no index of prebuilt parts and downloads no parts of PHP. Zig, which a build on Linux and every link need, still comes as `.tar.gz` from the parts store, or from the mirror that `SKERNEL_PARTS_STORE` names, and so do the sources of a build, each checked against the digest SKERNEL pins; neither can alter Zig, which is checked against the pinned digest of the official archive's content.
 
 The `SKERNEL_PARTS_STORE` environment variable names a mirror of the parts store, such as one that a company or a region runs, in place of the store's releases. SKERNEL then reads the indexes and downloads the parts, Zig's `.tar.gz`, and the sources of builds from the mirror, and the download lines name the mirror's host:
 

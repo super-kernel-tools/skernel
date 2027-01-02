@@ -6,6 +6,7 @@ namespace Src\Tests\Unit\Toolchain;
 
 use Src\Tests\Support\SourceStoreStandIn;
 use Src\Toolchain\DailyCache;
+use Src\Toolchain\Exception\DownloadFailedException;
 use Src\Toolchain\ExtensionRequirements;
 use Src\Toolchain\ExtensionVersions;
 use Src\Toolchain\Home;
@@ -14,16 +15,30 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
+use function fclose;
 use function file_put_contents;
+use function getenv;
+use function is_string;
 use function json_encode;
 use function mkdir;
 use function phpversion;
+use function putenv;
+use function stream_socket_get_name;
+use function stream_socket_server;
 use function time;
 
 use const PHP_BINARY;
 
 final class ExtensionVersionsTest extends ToolchainTestCase
 {
+    /** The variables that choose a proxy for PECL's address, as HttpProxy reads them */
+    private const array PROXY_VARIABLES = [
+        'https_proxy',
+        'HTTPS_PROXY',
+        'no_proxy',
+        'NO_PROXY',
+    ];
+
     public function testSelectsTheLatestStableReleaseThatTheInstallationAccepts(): void
     {
         $this->releases();
@@ -165,6 +180,51 @@ final class ExtensionVersionsTest extends ToolchainTestCase
                 '>=6.2.4 <6.3',
             ],
         ]), new NullOutput());
+    }
+
+    public function testRejectsAnInstallationWhoseAcceptedReleasesTheStoreDoesNotHoldWhenPeclCannotBeRead(): void
+    {
+        SourceStoreStandIn::append($this->home . '/store', 'sources-pecl', 'swoole', '6.2.3', 'swoole-6.2.3.tgz');
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($server);
+        $proxy = stream_socket_get_name($server, false);
+        self::assertIsString($proxy);
+        self::assertTrue(fclose($server));
+        $previous = [];
+
+        foreach (self::PROXY_VARIABLES as $variable) {
+            $previous[$variable] = getenv($variable);
+            putenv($variable);
+        }
+
+        // PECL is reached only through an HTTP proxy that refuses every connection, and no release list is cached.
+        putenv('https_proxy=' . $proxy);
+
+        try {
+            $this->versions()->select(new ExtensionRequirements([
+                'swoole',
+            ], [
+                'swoole' => [
+                    '>=6.3',
+                ],
+            ]), new NullOutput());
+            self::fail('A selection that neither the store nor PECL can answer must stop.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                "The parts store holds no release of swoole that the project accepts (>=6.3), and PECL's releases "
+                . 'could not be read.',
+                $exception->getMessage(),
+            );
+            $cause = $exception->getPrevious();
+            self::assertInstanceOf(DownloadFailedException::class, $cause);
+            self::assertSame('https://pecl.php.net/rest/r/swoole/allreleases.xml', $cause->url);
+        } finally {
+            foreach ($previous as $variable => $value) {
+                putenv(is_string($value) ? $variable . '=' . $value : $variable);
+            }
+        }
+
+        self::assertFileDoesNotExist($this->home . '/cache/pecl-releases.json');
     }
 
     public function testStopsWhenTheStoreCannotGiveItsIndexOfPeclReleases(): void

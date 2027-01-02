@@ -309,7 +309,7 @@ The parts store has no prebuilt parts of PHP 8.4.30 for linux-x86_64 with the re
 The parts store could not be reached: Unable to download https://github.com/super-kernel-tools/parts/releases/download/php-8.4.29-f3947991010e8765/linux-x86_64.json: github.com answered with status 503. Building PHP 8.4.29 for linux-x86_64 with static-php-cli.
 ```
 
-把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取索引，也不下载 PHP 的零件。Linux 上的构建和每次链接都需要 Zig，它仍以 `.tar.gz` 的形式来自零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像，构建所需的源码也是如此，并且各自按 SKERNEL 固定的摘要校验；两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
+把 `prebuilt` 设为 `false` 后，SKERNEL 在本机构建所有运行时，或用本机先前构建留下的零件链接出它们，既不读取预构建零件的索引，也不下载 PHP 的零件。Linux 上的构建和每次链接都需要 Zig，它仍以 `.tar.gz` 的形式来自零件仓库或 `SKERNEL_PARTS_STORE` 指定的镜像，构建所需的源码也是如此，并且各自按 SKERNEL 固定的摘要校验；两者都无法篡改 Zig，因为 Zig 会按官方归档内容的固定摘要校验。
 
 环境变量 `SKERNEL_PARTS_STORE` 可以指定零件仓库的一个镜像来代替仓库的 Releases，例如公司或某个地区自己运行的镜像。此时 SKERNEL 从镜像读取索引，并从镜像下载零件、Zig 的 `.tar.gz` 和构建所需的源码；下载提示中显示的是镜像的主机名：
 

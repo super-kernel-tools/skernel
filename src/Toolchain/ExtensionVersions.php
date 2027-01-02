@@ -77,7 +77,16 @@ final readonly class ExtensionVersions
                 }
             }
 
-            $listed = $this->pecl->newest($name, $extensions, $output);
+            try {
+                $listed = $this->pecl->newest($name, $extensions, $output);
+            } catch (RuntimeException $exception) {
+                throw new RuntimeException(sprintf(
+                    "The parts store holds no release of %s that the project accepts (%s), and PECL's releases could "
+                    . 'not be read.',
+                    $name,
+                    $extensions->describe($name),
+                ), 0, $exception);
+            }
 
             throw new RuntimeException(null === $listed ? sprintf(
                 'PECL lists no stable release of %s that the project accepts: %s.',
